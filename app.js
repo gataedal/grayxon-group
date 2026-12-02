@@ -8391,6 +8391,45 @@ async function gxEditPoll(id){
 }
 
 async function gxDeletePoll(id){if(!confirm('¿Eliminar esta encuesta y sus votos? Esta acción no se puede deshacer.'))return;const {data:existingVotes,error:voteCheckError}=await sb.from('gx_poll_votes').select('id').eq('poll_id',id).limit(1);if(voteCheckError){toast(`No se pudo verificar la encuesta: ${voteCheckError.message}`);return;}if(existingVotes?.length&&profile?.role!=='admin'){toast('Solo un administrador activo puede eliminar una encuesta que ya tiene votos.');return;}const {data:files}=await sb.from('gx_poll_attachments').select('storage_path').eq('poll_id',id);if(files?.length){const {error:storageError}=await sb.storage.from(GX_POLL_BUCKET).remove(files.map(f=>f.storage_path));if(storageError){toast(`No se pudieron eliminar los adjuntos: ${storageError.message}`);return;}}const {error}=await sb.from('gx_polls').delete().eq('id',id);if(error){toast(`No se pudo eliminar: ${error.message}`);return;}toast('Encuesta eliminada ✓');await gxLoadPolls();await gxRefreshAnnouncementUnreadCount();}
+function gxAnnouncementLinkStyles(){
+  if(document.getElementById('gx-announcement-link-preview-styles'))return;
+  const style=document.createElement('style');
+  style.id='gx-announcement-link-preview-styles';
+  style.textContent=`
+    .gx-ann-link-preview{display:flex;align-items:center;gap:12px;max-width:100%;margin:12px 0 4px;padding:12px 14px;border:1px solid rgba(37,244,238,.2);border-radius:13px;background:linear-gradient(120deg,rgba(37,244,238,.055),rgba(255,255,255,.018));color:#f4f7fa;text-decoration:none;transition:border-color .15s ease,background .15s ease}
+    .gx-ann-link-preview:hover{border-color:rgba(37,244,238,.48);background:rgba(37,244,238,.07)}
+    .gx-ann-link-preview-icon{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(37,244,238,.2);border-radius:10px;background:rgba(37,244,238,.08);font-size:17px}
+    .gx-ann-link-preview-copy{display:grid;gap:4px;min-width:0;flex:1}
+    .gx-ann-link-preview-copy strong{font-size:12px;font-weight:750;color:#f5f7fa}
+    .gx-ann-link-preview-copy small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#9da8b7;font-size:11px}
+    .gx-ann-link-preview-action{flex:0 0 auto;color:#25f4ee;font-size:11px;font-weight:750}
+    .gx-ann-link-inline{color:#65dce8;text-decoration:underline;text-decoration-color:rgba(101,220,232,.55);text-underline-offset:3px;overflow-wrap:anywhere}
+    @media(max-width:600px){.gx-ann-link-preview{gap:9px;padding:10px 11px}.gx-ann-link-preview-action{font-size:10px}}
+  `;
+  document.head.appendChild(style);
+}
+function gxAnnouncementRenderBody(value){
+  gxAnnouncementLinkStyles();
+  const text=String(value||'');
+  const urlPattern=/https?:\/\/[^\s<>"']+/gi;
+  let html='',lastIndex=0,match;
+  while((match=urlPattern.exec(text))!==null){
+    let raw=match[0],suffix='';
+    while('.,!?;:)]}'.includes(raw.slice(-1))){suffix=raw.slice(-1)+suffix;raw=raw.slice(0,-1);}
+    let parsed;
+    try{parsed=new URL(raw);}catch(_){continue;}
+    if(!['http:','https:'].includes(parsed.protocol))continue;
+    const href=gxAnnouncementEsc(parsed.href);
+    const host=gxAnnouncementEsc(parsed.hostname);
+    const display=gxAnnouncementEsc(parsed.hostname+parsed.pathname+(parsed.search?'?…':''));
+    html+=gxAnnouncementEsc(text.slice(lastIndex,match.index)).replace(/\n/g,'<br>');
+    html+=`<a class="gx-ann-link-inline" href="${href}" target="_blank" rel="noopener noreferrer nofollow">${gxAnnouncementEsc(raw)}</a>${gxAnnouncementEsc(suffix)}`;
+    html+=`<a class="gx-ann-link-preview" href="${href}" target="_blank" rel="noopener noreferrer nofollow" aria-label="Abrir enlace externo: ${host}"><span class="gx-ann-link-preview-icon" aria-hidden="true">↗</span><span class="gx-ann-link-preview-copy"><strong>${host}</strong><small>${display}</small></span><span class="gx-ann-link-preview-action">Abrir enlace ↗</span></a>`;
+    lastIndex=match.index+match[0].length;
+  }
+  html+=gxAnnouncementEsc(text.slice(lastIndex)).replace(/\n/g,'<br>');
+  return html;
+}
 async function gxLoadAnnouncements({silent=false}={}){
   const feed=$('#gxAnnFeed'); if(!feed||!session)return;
   const priorScroll=window.scrollY;
@@ -8442,7 +8481,7 @@ async function gxLoadAnnouncements({silent=false}={}){
     const own=a.author_id===session.user.id; const canDelete=profile?.role==='admin'||(profile?.role==='manager'&&own);
     const readRows=(reads||[]).filter(r=>r.announcement_id===a.id).slice().sort((x,y)=>{if(Boolean(x.has_read)!==Boolean(y.has_read))return x.has_read?-1:1;if(x.has_read&&y.has_read)return new Date(y.read_at||0)-new Date(x.read_at||0);return String(x.full_name||x.username||'').localeCompare(String(y.full_name||y.username||''),'es');});const readCount=readRows.filter(r=>r.has_read).length;const adminReads=profile?.role==='admin'?`<details class="gx-ann-reads"><summary>Lecturas · ${readCount}/${readRows.length} leyeron</summary><div class="gx-ann-read-list">${readRows.length?readRows.map(r=>`<span>${r.has_read?'✓':'○'} ${gxAnnouncementEsc(r.full_name||r.username||'Usuario')} <small>${r.has_read?`Leído ${new Date(r.read_at).toLocaleString('es-CO')}`:'Pendiente de lectura'}</small></span>`).join(''):readStatusError?`No se pudo consultar el historial: ${gxAnnouncementEsc(readStatusError.message||'error desconocido')}`:'No hay destinatarios activos para este comunicado.'}</div></details>`:'';
     const avatar=avatarByUser.get(a.author_id); const avatarMarkup=avatar?`<img src="${gxAnnouncementEsc(avatar)}" alt="" loading="lazy">`:gxAnnouncementEsc(author.trim().charAt(0).toUpperCase()||'G');
-    return `<article class="gx-ann-card" data-ann-card="${a.id}"><div class="gx-ann-card-top"><div class="gx-ann-avatar">${avatarMarkup}</div><div class="gx-ann-byline"><strong>${gxAnnouncementEsc(author)}</strong><small>${new Date(a.created_at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'})} · ${gxAnnouncementEsc(aud)}</small></div>${canDelete?`<button class="gx-ann-delete" data-ann-delete="${a.id}" title="Eliminar comunicado">Eliminar</button>`:''}</div><h3>${gxAnnouncementEsc(a.title)}</h3><div class="gx-ann-body">${gxAnnouncementEsc(a.body||'').replace(/\n/g,'<br>')}</div>${media?`<div class="gx-ann-media-grid">${media}</div>`:''}<div class="gx-ann-reactions">${emojiCounts}</div>${adminReactions}${adminReads}</article>`;
+    return `<article class="gx-ann-card" data-ann-card="${a.id}"><div class="gx-ann-card-top"><div class="gx-ann-avatar">${avatarMarkup}</div><div class="gx-ann-byline"><strong>${gxAnnouncementEsc(author)}</strong><small>${new Date(a.created_at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'})} · ${gxAnnouncementEsc(aud)}</small></div>${canDelete?`<button class="gx-ann-delete" data-ann-delete="${a.id}" title="Eliminar comunicado">Eliminar</button>`:''}</div><h3>${gxAnnouncementEsc(a.title)}</h3><div class="gx-ann-body">${gxAnnouncementRenderBody(a.body||'')}</div>${media?`<div class="gx-ann-media-grid">${media}</div>`:''}<div class="gx-ann-reactions">${emojiCounts}</div>${adminReactions}${adminReads}</article>`;
   }).join('');
   // Record the read after rendering. The unique key makes repeat visits safe.
   const unread=ids.filter(id=>!readSet.has(id)); if(!silent&&unread.length) await sb.from('announcement_reads').upsert(unread.map(announcement_id=>({announcement_id,user_id:session.user.id})),{onConflict:'announcement_id,user_id',ignoreDuplicates:true});
