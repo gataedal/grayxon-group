@@ -8411,23 +8411,23 @@ function gxAnnouncementLinkStyles(){
 function gxAnnouncementRenderBody(value){
   gxAnnouncementLinkStyles();
   const text=String(value||'');
-  const urlPattern=/https?:\\/\\/[^\\s<>"']+/gi;
+  const urlPattern=/https?:\/\/[^\s<>"']+/gi;
   let html='',lastIndex=0,match;
   while((match=urlPattern.exec(text))!==null){
     let raw=match[0],suffix='';
-    while(/[.,!?;:)\\]\\u007d]$/.test(raw)){suffix=raw.slice(-1)+suffix;raw=raw.slice(0,-1);}
+    while('.,!?;:)]}'.includes(raw.slice(-1))){suffix=raw.slice(-1)+suffix;raw=raw.slice(0,-1);}
     let parsed;
     try{parsed=new URL(raw);}catch(_){continue;}
     if(!['http:','https:'].includes(parsed.protocol))continue;
     const href=gxAnnouncementEsc(parsed.href);
     const host=gxAnnouncementEsc(parsed.hostname);
     const display=gxAnnouncementEsc(parsed.hostname+parsed.pathname+(parsed.search?'?…':''));
-    html+=gxAnnouncementEsc(text.slice(lastIndex,match.index)).replace(/\\n/g,'<br>');
+    html+=gxAnnouncementEsc(text.slice(lastIndex,match.index)).replace(/\n/g,'<br>');
     html+=`<a class="gx-ann-link-inline" href="${href}" target="_blank" rel="noopener noreferrer nofollow">${gxAnnouncementEsc(raw)}</a>${gxAnnouncementEsc(suffix)}`;
     html+=`<a class="gx-ann-link-preview" href="${href}" target="_blank" rel="noopener noreferrer nofollow" aria-label="Abrir enlace externo: ${host}"><span class="gx-ann-link-preview-icon" aria-hidden="true">↗</span><span class="gx-ann-link-preview-copy"><strong>${host}</strong><small>${display}</small></span><span class="gx-ann-link-preview-action">Abrir enlace ↗</span></a>`;
     lastIndex=match.index+match[0].length;
   }
-  html+=gxAnnouncementEsc(text.slice(lastIndex)).replace(/\\n/g,'<br>');
+  html+=gxAnnouncementEsc(text.slice(lastIndex)).replace(/\n/g,'<br>');
   return html;
 }
 async function gxLoadAnnouncements({silent=false}={}){
