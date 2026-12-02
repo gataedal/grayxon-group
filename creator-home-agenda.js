@@ -59,6 +59,40 @@ async function loadUpcomingActivities(){
  agendaRequest=(async()=>{
  try{
   const start=new Date(now()-30*24*60*60*1000),end=new Date(now()+120*24*60*60*1000),from=start.toISOString(),to=end.toISOString();
+  const isMobileAgenda=window.matchMedia('(max-width: 760px)').matches;
+  if(isMobileAgenda){
+   const [events,trainings]=await Promise.all([
+    safe(sb.from('gx_events').select('id,title,event_type,status,audience,starts_at,ends_at').in('status',['published','in_progress','scheduled','upcoming']).gte('starts_at',from).lte('starts_at',to).order('starts_at',{ascending:true})),
+    safe(sb.from('live_trainings').select('id,title,scheduled_at,status,created_by,instructor_name').in('status',['live','scheduled']).gte('scheduled_at',from).lte('scheduled_at',to).order('scheduled_at',{ascending:true}))
+   ]);
+   if(!valid())return;
+   const items=[],push=(type,title,date,meta,id,extra={})=>{const d=dateOf(date);if(!d||d.getTime()<now()-60000||d.getTime()>end.getTime())return;items.push({type,title:String(title||'Actividad'),date:d,meta:String(meta||''),id:id||'',...extra});};
+   events.forEach(e=>{const st=dateOf(e.starts_at),en=dateOf(e.ends_at);if(!st||['finished','cancelled','completed'].includes(e.status)||(en&&en.getTime()<now()))return;push('event',e.title,st.getTime()<=now()?new Date():st,e.event_type||'Evento',e.id,{eventId:e.id});});
+   trainings.forEach(t=>push('training',t.title,t.scheduled_at||new Date(),t.status==='live'?'En vivo ahora':(t.instructor_name||'Entrenamiento en vivo'),t.id,{isLive:t.status==='live'}));
+   const renderFirstActivities=()=>{const unique=new Map();items.sort((a,b)=>a.date-b.date).forEach(x=>{const k=x.type+':'+x.id+':'+x.date.toISOString().slice(0,16);if(!unique.has(k))unique.set(k,x);});renderUpcoming(host,[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2));};
+   if(items.length)renderFirstActivities();
+   const [missions,matches,tasks,detail]=await Promise.all([
+    safe(sb.from('missions').select('id,title,week_start,week_end,created_at,assigned_to,published').eq('published',true).eq('assigned_to',uid)),
+    safe(sb.from('gx_event_matches').select('id,event_id,participant_a_id,participant_b_id,scheduled_at,status').eq('status','scheduled').gte('scheduled_at',from).lte('scheduled_at',to).order('scheduled_at',{ascending:true})),
+    safe(sb.from('gx_tasks').select('id,title,status,starts_at,due_at').or('and(starts_at.gte.'+from+',starts_at.lte.'+to+'),and(due_at.gte.'+from+',due_at.lte.'+to+')')),
+    safe(sb.from('profile_details').select('birth_date').eq('user_id',uid).maybeSingle())
+   ]);
+   if(!valid())return;
+   missions.forEach(m=>{const endDate=dateOf(m.week_end),startDate=dateOf(m.week_start||m.created_at);if(endDate&&endDate.getTime()<now())return;const d=startDate&&startDate.getTime()>now()?startDate:(endDate||startDate);if(d)push('mission',m.title,d,m.week_end?'Actividad de misión':'Misión asignada',m.id);});
+   const matchParticipantIds=[...new Set(matches.flatMap(m=>[m.participant_a_id,m.participant_b_id]).filter(Boolean))];
+   const participants=matchParticipantIds.length?await safe(sb.from('gx_event_participants').select('id,user_id').in('id',matchParticipantIds)):[];
+   if(!valid())return;
+   const mine=new Set(participants.filter(p=>p.user_id===uid).map(p=>p.id));
+   matches.filter(m=>mine.has(m.participant_a_id)||mine.has(m.participant_b_id)).forEach(m=>push('battle','Batalla programada',m.scheduled_at,'Batalla',m.id,{eventId:m.event_id}));
+   tasks.forEach(t=>{if(t.status==='completed')return;const status=({pending:'Pendiente',in_progress:'En progreso',blocked:'Bloqueada',submitted:'Entregada para revisión'}[t.status]||'Tarea');if(t.starts_at)push('task',t.title,t.starts_at,'Inicio · '+status,t.id);if(t.due_at&&(!t.starts_at||String(t.due_at).slice(0,10)!==String(t.starts_at).slice(0,10)))push('task','Vence · '+t.title,t.due_at,'Fecha límite · '+status,t.id);});
+   const birth=detail?.birth_date;
+   if(birth){const p=String(birth).slice(0,10).split('-');if(p.length===3){for(const y of [new Date().getFullYear(),new Date().getFullYear()+1]){const d=new Date(y,Number(p[1])-1,Number(p[2]),12);if(d.getTime()>=now()&&d.getTime()<=end.getTime())push('birthday','Tu cumpleaños',d,'¡Celebra con Grayxon!',uid);}}}
+   if(!valid())return;
+   const unique=new Map();items.sort((a,b)=>a.date-b.date).forEach(x=>{const k=x.type+':'+x.id+':'+x.date.toISOString().slice(0,16);if(!unique.has(k))unique.set(k,x);});
+   const upcoming=[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2);
+   writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);
+   return;
+  }
   const [events,trainings,missions,matches,tasks]=await Promise.all([
    safe(sb.from('gx_events').select('id,title,event_type,status,audience,starts_at,ends_at').in('status',['published','in_progress','scheduled','upcoming']).gte('starts_at',from).lte('starts_at',to).order('starts_at',{ascending:true})),
    safe(sb.from('live_trainings').select('id,title,scheduled_at,status,created_by,instructor_name').in('status',['live','scheduled']).gte('scheduled_at',from).lte('scheduled_at',to).order('scheduled_at',{ascending:true})),
