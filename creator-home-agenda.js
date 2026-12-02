@@ -31,6 +31,8 @@ function ensureAgendaSection(){
 }
 let agendaRequest=null;
 async function loadUpcomingActivities(){
+ if(typeof ensureEventsGlobalRealtime==='function')ensureEventsGlobalRealtime();
+ if(typeof ensureCreatorDashboardTrainingRealtime==='function')ensureCreatorDashboardTrainingRealtime();
  const section=ensureAgendaSection(),host=section?.querySelector('#gxCreatorEventHighlights'),uid=session?.user?.id;
  if(!host||!uid||profile?.role!=='creator'||current!=='space')return;
  ensureStyles();if(agendaRequest){await agendaRequest;return;}
@@ -78,7 +80,7 @@ async function loadUpcomingActivities(){
  await agendaRequest;
 }
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
-window.loadCreatorDashboardTrainingHighlight=async function(){return;};
+window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
 function refreshAgenda(){if(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session'))return;const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities().catch(()=>{});}
 window.gxLoadCreatorRecentAnnouncements=async function(){
  const host=document.getElementById('gxCreatorRecentAnnouncements');if(!host||!session?.user?.id||profile?.role!=='creator')return;
