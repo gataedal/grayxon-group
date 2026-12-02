@@ -30,7 +30,7 @@ function ensureAgendaSection(){
  return section;
 }
 let agendaRequest=null,agendaLoadedAt=new Map();
-const AGENDA_CACHE_TTL=5*60*1000;
+const AGENDA_CACHE_TTL=10*60*1000;
 function readAgendaCache(uid){
  try{const raw=localStorage.getItem('gx_creator_agenda_'+uid);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||Date.now()-saved.savedAt>AGENDA_CACHE_TTL||!Array.isArray(saved.items))return null;return saved.items.map(x=>({...x,date:dateOf(x.date)})).filter(x=>x.date);}
  catch(_){return null;}
