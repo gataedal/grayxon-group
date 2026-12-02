@@ -805,7 +805,11 @@ setTimeout(()=>{updateBadge();syncActive()},250);
  const modal=document.getElementById('gxCalendarModal');if(!modal||modal.dataset.bound)return;modal.dataset.bound='1';
  const $=id=>document.getElementById(id);
  const colors={mission:'#d879c8',battle:'#e8ad62',training:'#55d8cf',birthday:'#b6a0ff',event:'#8b93a2',task:'#c7a35b'};
- let view=new Date();view.setDate(1);let selected=null,items=[],loadedKey='',busy=false;
+ let view=new Date();view.setDate(1);let selected=null,items=[],loadedKey='',busy=false,loadToken=0;
+ const CAL_CACHE_TTL=3*60*1000;
+ function cacheKey(key){return 'gx_calendar_'+(session?.user?.id||'anon')+'_'+(profile?.role||'creator')+'_'+key;}
+ function readMonthCache(key){try{const raw=localStorage.getItem(cacheKey(key));if(!raw)return null;const saved=JSON.parse(raw);if(!saved||!Array.isArray(saved.items))return null;return {items:saved.items.map(x=>({...x,date:dateFor(x.date)})).filter(x=>x.date),savedAt:Number(saved.savedAt)||0};}catch(_){return null}}
+ function writeMonthCache(key,list){try{localStorage.setItem(cacheKey(key),JSON.stringify({savedAt:Date.now(),items:list.map(x=>({...x,date:x.date.toISOString()}))}));}catch(err){console.warn('Grayxon calendar cache:',err?.message||err)}}
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const isoDay=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  const fmtDate=d=>new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(d);
@@ -814,9 +818,13 @@ setTimeout(()=>{updateBadge();syncActive()},250);
  function add(list,title,date,type,meta=''){const d=dateFor(date);if(!d)return;list.push({title:String(title||'Actividad'),date:d,day:isoDay(d),type,meta})}
  async function safe(query){try{const r=await query;if(r.error){console.warn('Grayxon calendar query:',r.error.message);return []}return r.data||[]}catch(err){console.warn('Grayxon calendar query:',err?.message||err);return []}}
  async function loadMonth(){
-  if(busy)return;busy=true;$('gxcalLoading').textContent='Cargando…';
   const key=monthKey(),start=new Date(view.getFullYear(),view.getMonth(),1),end=new Date(view.getFullYear(),view.getMonth()+1,0,23,59,59);
   const from=start.toISOString(),to=end.toISOString(),role=profile?.role||'creator',uid=session?.user?.id;
+  const token=++loadToken,cached=readMonthCache(key);
+  if(cached){items=cached.items;loadedKey=key;renderGrid();renderDay();}
+  else{items=[];loadedKey='';renderGrid();renderDay();}
+  if(cached&&Date.now()-cached.savedAt<CAL_CACHE_TTL){$('gxcalLoading').textContent='';return;}
+  busy=true;$('gxcalLoading').textContent=cached?'Actualizando…':'Cargando…';
   try{
    if(!uid)throw new Error('Inicia sesión para ver el calendario.');
    const result=[];
@@ -862,9 +870,10 @@ setTimeout(()=>{updateBadge();syncActive()},250);
    const allowedNames=names.filter(p=>role==='admin'||(role==='manager'&&(managerIds.includes(p.manager_id)||p.manager_id===profile?.manager_id))||(role==='creator'&&p.id===uid));
    const byId=new Map(allowedNames.map(p=>[p.id,p]));
    birthdays.forEach(b=>{const p=byId.get(b.user_id);if(!p||!b.birth_date)return;const parts=String(b.birth_date).slice(0,10).split('-');if(parts.length!==3)return;const date=new Date(view.getFullYear(),Number(parts[1])-1,Number(parts[2]),12);if(date.getMonth()===view.getMonth())add(result,'Cumpleaños · '+(p.full_name||p.username),date,'birthday','Cumpleaños')});
-   items=result;loadedKey=key;$('gxcalLoading').textContent='';
-  }catch(err){items=[];$('gxcalLoading').textContent='No se pudieron cargar todos los datos';console.error('Grayxon calendar load:',err)}
-  finally{busy=false;renderGrid();renderDay()}
+   if(token!==loadToken||key!==monthKey())return;
+   items=result;loadedKey=key;writeMonthCache(key,result);$('gxcalLoading').textContent='';
+  }catch(err){if(token===loadToken){$('gxcalLoading').textContent=cached?'Mostrando datos guardados':'No se pudieron cargar todos los datos';console.error('Grayxon calendar load:',err)}}
+  finally{busy=false;if(token===loadToken&&key===monthKey()){renderGrid();renderDay()}}
  }
  function renderGrid(){
   $('gxcalMonth').textContent=new Intl.DateTimeFormat('es-CO',{month:'long',year:'numeric'}).format(view);
@@ -883,7 +892,7 @@ setTimeout(()=>{updateBadge();syncActive()},250);
   const dayItems=items.filter(x=>x.day===selected).sort((a,b)=>a.date-b.date);
   $('gxcalDayItems').innerHTML=dayItems.length?dayItems.map(e=>'<div class="gxcal-item"><i class="gxcal-item-mark" style="background:'+colors[e.type]+'"></i><div class="gxcal-item-content"><span class="gxcal-item-type gxcal-type-'+esc(e.type)+'">'+esc(({mission:'Misión',battle:'Batalla',training:'Entrenamiento en vivo',birthday:'Cumpleaños',event:'Evento',task:'Tarea interna'})[e.type]||'Actividad')+'</span><div class="gxcal-item-title">'+esc(e.title)+'</div><div class="gxcal-item-meta">'+esc(e.meta||'')+' · '+esc(new Intl.DateTimeFormat('es-CO',{hour:'2-digit',minute:'2-digit'}).format(e.date))+'</div></div></div>').join(''):'<div class="gxcal-empty">No hay actividades registradas para este día.</div>';
  }
- window.grayxonOpenCalendar=function(){modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';selected=isoDay(new Date());view=new Date();view.setDate(1);loadMonth()};
+ window.grayxonOpenCalendar=function(){modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';selected=isoDay(new Date());view=new Date();view.setDate(1);$('gxcalMonth').textContent=new Intl.DateTimeFormat('es-CO',{month:'long',year:'numeric'}).format(view);loadMonth()};
  function close(){modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.style.overflow='';}
  $('gxcalClose').addEventListener('click',close);
  modal.addEventListener('click',e=>{if(e.target===modal)close()});
