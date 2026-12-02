@@ -32,7 +32,7 @@ function ensureAgendaSection(){
 let agendaRequest=null,agendaLoadedAt=new Map();
 const AGENDA_CACHE_TTL=10*60*1000;
 function readAgendaCache(uid){
- try{const raw=localStorage.getItem('gx_creator_agenda_'+uid);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||Date.now()-saved.savedAt>AGENDA_CACHE_TTL||!Array.isArray(saved.items))return null;return saved.items.map(x=>({...x,date:dateOf(x.date)})).filter(x=>x.date);}
+ try{const raw=localStorage.getItem('gx_creator_agenda_'+uid);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||!Array.isArray(saved.items))return null;const items=saved.items.map(x=>({...x,date:dateOf(x.date)})).filter(x=>x.date);items.savedAt=Number(saved.savedAt)||0;return items;}
  catch(_){return null;}
 }
 function writeAgendaCache(uid,items){
@@ -51,9 +51,13 @@ async function loadUpcomingActivities(){
  if(!host||!uid||profile?.role!=='creator'||current!=='space')return;
  ensureStyles();
  const cached=readAgendaCache(uid);
- if(cached){renderUpcoming(host,cached);agendaLoadedAt.set(uid,Date.now());return;}
+ const cacheAge=cached?Math.max(0,Date.now()-(cached.savedAt||0)):Infinity;
+ if(cached)renderUpcoming(host,cached);
+ if(cached&&cacheAge<AGENDA_CACHE_TTL){agendaLoadedAt.set(uid,cached.savedAt||Date.now());return;}
  if(agendaLoadedAt.has(uid)&&Date.now()-agendaLoadedAt.get(uid)<AGENDA_CACHE_TTL)return;
- if(agendaRequest){await agendaRequest;return;}
+ if(agendaRequest)return agendaRequest;
+ if(!cached)host.innerHTML='<div class="gx-home-agenda-empty" aria-live="polite">Cargando tus próximas actividades…</div>';
+ agendaLoadedAt.set(uid,Date.now());
  const token=navGeneration,valid=()=>host.isConnected&&current==='space'&&session?.user?.id===uid&&token===navGeneration;
  const safe=async q=>{try{const r=await q;if(r.error){console.warn('Creator home agenda:',r.error.message);return [];}return r.data||[];}catch(e){console.warn('Creator home agenda:',e?.message||e);return [];}};
  agendaRequest=(async()=>{
@@ -120,7 +124,7 @@ async function loadUpcomingActivities(){
   const unique=new Map();items.sort((a,b)=>a.date-b.date).forEach(x=>{const k=x.type+':'+x.id+':'+x.date.toISOString().slice(0,16);if(!unique.has(k))unique.set(k,x);});
   const upcoming=[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2);
   writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);
- }catch(error){console.warn('Creator home upcoming activities:',error?.message||error);if(host.isConnected)host.innerHTML='<div class="gx-home-agenda-empty">No se pudieron cargar las próximas actividades.</div>';}
+ }catch(error){console.warn('Creator home upcoming activities:',error?.message||error);if(host.isConnected&&!cached)host.innerHTML='<div class="gx-home-agenda-empty">No se pudieron cargar las próximas actividades. Volveremos a intentarlo más adelante.</div>';}
  finally{agendaRequest=null;}
  })();
  await agendaRequest;
