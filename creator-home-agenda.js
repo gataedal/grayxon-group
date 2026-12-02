@@ -94,20 +94,68 @@ async function loadUpcomingActivities(){
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
 window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
 function refreshAgenda(){if(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session'))return;const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities().catch(()=>{});}
+const ANNOUNCEMENT_CACHE_TTL=10*60*1000;
+function announcementCacheKey(uid){return 'gx_creator_announcements_'+uid+'_'+String(profile?.team_id||'no-team');}
+function readAnnouncementCache(uid){
+ try{const saved=JSON.parse(localStorage.getItem(announcementCacheKey(uid))||'null');if(!saved||!Array.isArray(saved.items))return null;return saved;}
+ catch(_){return null;}
+}
+function writeAnnouncementCache(uid,items){
+ try{localStorage.setItem(announcementCacheKey(uid),JSON.stringify({savedAt:Date.now(),items}));}catch(_){}
+}
+function announcementAge(d){
+ const h=Math.max(0,Math.floor((Date.now()-new Date(d).getTime())/3600000));
+ return h<1?'Ahora':h<24?'Hace '+h+' h':h<48?'Hace 1 día':'Hace '+Math.floor(h/24)+' días';
+}
+function renderAnnouncements(host,items){
+ if(!host?.isConnected)return;
+ if(!items.length){host.innerHTML='<div class="gx-recent-announcements-empty">Aquí aparecerán las novedades importantes de Grayxon.</div>';return;}
+ host.innerHTML=items.map(a=>{const tag=String(a.label||'').trim(),body=String(a.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();return '<button type="button" class="gx-recent-announcement-card" data-gx-announcement-open="'+esc(a.id)+'"><span class="gx-recent-announcement-meta">'+(tag?'<span class="gx-recent-announcement-tag">'+esc(tag)+'</span>':'')+'<span class="gx-recent-announcement-age">'+announcementAge(a.created_at)+'</span></span><h3>'+esc(a.title||'Comunicado Grayxon')+'</h3><p>'+esc(body||'Conoce las novedades y avisos de Grayxon.')+'</p></button>';}).join('');
+ items.forEach(a=>{if(!a.imageUrl||Number(a.imageExpiresAt||0)<=Date.now()+15000)return;const card=host.querySelector('[data-gx-announcement-open="'+CSS.escape(String(a.id))+'"]');if(card&&!card.querySelector('img')){const img=document.createElement('img');img.src=a.imageUrl;img.alt='';img.loading='lazy';card.prepend(img);}});
+}
+let announcementRequest=null;
 window.gxLoadCreatorRecentAnnouncements=async function(){
- const host=document.getElementById('gxCreatorRecentAnnouncements');if(!host||!session?.user?.id||profile?.role!=='creator')return;
+ const host=document.getElementById('gxCreatorRecentAnnouncements'),uid=session?.user?.id;
+ if(!host||!uid||profile?.role!=='creator')return;
  if(typeof gxCreatorRecentAnnouncementsStyles==='function')gxCreatorRecentAnnouncementsStyles();
- if(!document.getElementById('gx-creator-announcement-two-style')){const st=document.createElement('style');st.id='gx-creator-announcement-two-style';st.textContent='.gx-recent-announcements-track{grid-template-columns:repeat(2,minmax(0,1fr))!important}@media(max-width:560px){.gx-recent-announcements-track{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.gx-recent-announcement-card{min-height:142px;padding:39px 10px 11px}.gx-recent-announcement-card h3{font-size:12px;max-width:100%}.gx-recent-announcement-card p{font-size:9px;max-width:100%}.gx-recent-announcement-card img{width:65%;opacity:.48}}';document.head.appendChild(st);}
- const section=host.closest('.gx-recent-announcements');if(section){const heading=section.querySelector('h2,h3');if(heading&&!heading.dataset.gxMegaphone){const label=(heading.textContent.trim().replace(/^[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+/,'').trim()||'Comunicados');heading.innerHTML='<span class="gx-announcement-megaphone" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 15.2 13 21l-3.5-1L7.7 14"/><path d="M21 9v6"/></svg></span><span>'+esc(label)+'</span>';heading.dataset.gxMegaphone='1';if(!document.getElementById('gx-announcement-megaphone-style')){const st=document.createElement('style');st.id='gx-announcement-megaphone-style';st.textContent='.gx-announcement-megaphone{display:inline-flex;align-items:center;justify-content:center;flex:0 0 24px;margin-right:9px;color:#25f4ee;vertical-align:middle}.gx-recent-announcements h2,.gx-recent-announcements h3{display:flex!important;align-items:center!important;gap:0!important;transform:none!important;rotate:none!important;position:static!important;left:auto!important;top:auto!important;white-space:nowrap!important;flex-wrap:nowrap!important;max-width:calc(100% - 96px)!important;width:max-content!important;font-size:clamp(17px,4.5vw,23px)!important;line-height:1.2!important;letter-spacing:normal!important}.gx-recent-announcements h2:before,.gx-recent-announcements h2:after,.gx-recent-announcements h3:before,.gx-recent-announcements h3:after{content:none!important;display:none!important} .gx-recent-announcements h2,.gx-recent-announcements h3,.gx-recent-announcements h2 *,.gx-recent-announcements h3 *{transform:none!important;rotate:none!important;}';document.head.appendChild(st);}}if(!section.dataset.gxBound){section.dataset.gxBound='1';section.addEventListener('click',e=>{if(e.target.closest('[data-gx-announcements-all]')||e.target.closest('[data-gx-announcement-open]'))nav('announcements');});}}
- try{
-  const {data,error}=await sb.from('announcements').select('id,title,body,target_type,created_at,label,announcement_teams(team_id),announcement_attachments(id,file_name,mime_type,storage_path)').order('created_at',{ascending:false}).limit(60);if(error)throw error;
-  const nowMs=Date.now(),visible=(data||[]).filter(a=>a.target_type==='agency'?true:a.target_type==='managers'?false:(a.announcement_teams||[]).some(t=>t.team_id===profile?.team_id)).slice(0,2);
-  if(!visible.length){host.innerHTML='<div class="gx-recent-announcements-empty">Aquí aparecerán las novedades importantes de Grayxon.</div>';return;}
-  const age=d=>{const h=Math.max(0,Math.floor((nowMs-new Date(d).getTime())/3600000));return h<1?'Ahora':h<24?'Hace '+h+' h':h<48?'Hace 1 día':'Hace '+Math.floor(h/24)+' días';};
-  host.innerHTML=visible.map(a=>{const tag=String(a.label||'').trim(),body=String(a.body||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();return '<button type="button" class="gx-recent-announcement-card" data-gx-announcement-open="'+esc(a.id)+'"><span class="gx-recent-announcement-meta">'+(tag?'<span class="gx-recent-announcement-tag">'+esc(tag)+'</span>':'')+'<span class="gx-recent-announcement-age">'+age(a.created_at)+'</span></span><h3>'+esc(a.title||'Comunicado Grayxon')+'</h3><p>'+esc(body||'Conoce las novedades y avisos de Grayxon.')+'</p></button>';}).join('');
-  for(const a of visible){const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));if(!file)continue;const {data:urlData}=await sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(file.storage_path,300,{download:false});if(!urlData?.signedUrl)continue;const card=host.querySelector('[data-gx-announcement-open="'+a.id+'"]');if(card){const img=document.createElement('img');img.src=urlData.signedUrl;img.alt='';img.loading='lazy';card.prepend(img);}}
- }catch(error){console.warn('Comunicados recientes del dashboard:',error);host.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora.</div>';}
+ if(!document.getElementById('gx-creator-announcement-two-style')){const st=document.createElement('style');st.id='gx-creator-announcement-two-style';st.textContent='.gx-recent-announcements-track{grid-template-columns:repeat(2,minmax(0,1fr))!important}.gx-recent-announcements h2,.gx-recent-announcements h3{font-size:18px!important;line-height:1.25!important;letter-spacing:-.025em!important;white-space:normal!important;display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:0!important;max-width:100%!important;width:auto!important;transform:none!important;rotate:none!important;position:static!important;top:auto!important;left:auto!important}.gx-recent-announcements h2:before,.gx-recent-announcements h2:after,.gx-recent-announcements h3:before,.gx-recent-announcements h3:after{content:none!important;display:none!important}.gx-announcement-megaphone{display:inline-flex;align-items:center;justify-content:center;flex:0 0 24px;width:24px;height:24px;margin-right:9px;color:#25f4ee;vertical-align:middle}@media(max-width:560px){.gx-recent-announcements-track{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.gx-recent-announcements h2,.gx-recent-announcements h3{font-size:16px!important}.gx-recent-announcement-card{min-height:142px;padding:39px 10px 11px}.gx-recent-announcement-card h3{font-size:12px!important;max-width:100%}.gx-recent-announcement-card p{font-size:9px;max-width:100%}.gx-recent-announcement-card img{width:65%;opacity:.48}}';document.head.appendChild(st);}
+ const section=host.closest('.gx-recent-announcements');
+ if(section){
+  const heading=section.querySelector('h2,h3');
+  if(heading&&!heading.dataset.gxMegaphone){const label=(heading.textContent.trim().replace(/^[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+/,'').trim()||'Comunicados recientes');heading.innerHTML='<span class="gx-announcement-megaphone" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 15.2 13 21l-3.5-1L7.7 14"/><path d="M21 9v6"/></svg></span><span>'+esc(label)+'</span>';heading.dataset.gxMegaphone='1';}
+  if(!section.dataset.gxBound){section.dataset.gxBound='1';section.addEventListener('click',e=>{if(e.target.closest('[data-gx-announcements-all]')||e.target.closest('[data-gx-announcement-open]'))nav('announcements');});}
+ }
+ const cached=readAnnouncementCache(uid);
+ if(cached?.items?.length)renderAnnouncements(host,cached.items);
+ if(cached&&Date.now()-cached.savedAt<ANNOUNCEMENT_CACHE_TTL)return;
+ if(announcementRequest)return announcementRequest;
+ announcementRequest=(async()=>{
+  try{
+   const {data,error}=await sb.from('announcements').select('id,title,body,target_type,created_at,label,announcement_teams(team_id),announcement_attachments(id,file_name,mime_type,storage_path)').order('created_at',{ascending:false}).limit(60);
+   if(error)throw error;
+   const visible=(data||[]).filter(a=>a.target_type==='agency'?true:a.target_type==='managers'?false:(a.announcement_teams||[]).some(t=>t.team_id===profile?.team_id)).slice(0,2);
+   const items=visible.map(a=>{const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));return {id:a.id,title:a.title,body:a.body,target_type:a.target_type,created_at:a.created_at,label:a.label,imagePath:file?.storage_path||null,imageUrl:null,imageExpiresAt:0};});
+   if(!host.isConnected||session?.user?.id!==uid)return;
+   const prior=readAnnouncementCache(uid);
+   items.forEach(item=>{const old=prior?.items?.find(x=>String(x.id)===String(item.id));if(old&&old.imagePath===item.imagePath&&old.imageExpiresAt>Date.now()+15000){item.imageUrl=old.imageUrl;item.imageExpiresAt=old.imageExpiresAt;}});
+   writeAnnouncementCache(uid,items);
+   renderAnnouncements(host,items);
+   for(const item of items){
+    if(!item.imagePath||item.imageUrl&&item.imageExpiresAt>Date.now()+15000)continue;
+    try{
+     const {data:urlData,error:urlError}=await sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(item.imagePath,300,{download:false});
+     if(urlError||!urlData?.signedUrl)continue;
+     item.imageUrl=urlData.signedUrl;item.imageExpiresAt=Date.now()+280000;writeAnnouncementCache(uid,items);
+     const card=host.querySelector('[data-gx-announcement-open="'+CSS.escape(String(item.id))+'"]');
+     if(card&&!card.querySelector('img')){const img=document.createElement('img');img.src=item.imageUrl;img.alt='';img.loading='lazy';card.prepend(img);}
+    }catch(imageError){console.warn('Imagen de comunicado:',imageError?.message||imageError);}
+   }
+  }catch(error){console.warn('Comunicados recientes del dashboard:',error);if(!cached?.items?.length&&host.isConnected)host.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora.</div>';}
+  finally{announcementRequest=null;}
+ })();
+ return announcementRequest;
 };
+
 const start=()=>{ensureStyles();const space=document.getElementById('space');if(space){const observer=new MutationObserver(()=>refreshAgenda());observer.observe(space,{childList:true});}refreshAgenda();};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 window.addEventListener('focus',refreshAgenda);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAgenda();});
