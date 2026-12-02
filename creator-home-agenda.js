@@ -29,13 +29,31 @@ function ensureAgendaSection(){
  if(section){const progress=space.querySelector('.gx-progress-section');if(progress&&section.previousElementSibling!==progress)progress.after(section);const calendarButton=section.querySelector('[data-gx-open-calendar]');if(calendarButton&&!calendarButton.dataset.gxBound){calendarButton.dataset.gxBound='1';calendarButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openCalendar();});}}
  return section;
 }
-let agendaRequest=null;
+let agendaRequest=null,agendaLoadedAt=new Map();
+const AGENDA_CACHE_TTL=5*60*1000;
+function readAgendaCache(uid){
+ try{const raw=sessionStorage.getItem('gx_creator_agenda_'+uid);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||Date.now()-saved.savedAt>AGENDA_CACHE_TTL||!Array.isArray(saved.items))return null;return saved.items.map(x=>({...x,date:dateOf(x.date)})).filter(x=>x.date);}
+ catch(_){return null;}
+}
+function writeAgendaCache(uid,items){
+ try{sessionStorage.setItem('gx_creator_agenda_'+uid,JSON.stringify({savedAt:Date.now(),items:items.map(x=>({...x,date:x.date.toISOString()}))}));}catch(_){}
+}
+function renderUpcoming(host,items){
+ if(!host?.isConnected)return;
+ if(!items.length){host.innerHTML='<div class="gx-home-agenda-empty">No tienes actividades próximas programadas. Cuando haya entrenamientos, eventos o nuevas actividades, aparecerán aquí.</div>';return;}
+ host.innerHTML=items.map(x=>{const t=TYPES[x.type]||TYPES.event;return '<button type="button" class="gx-home-agenda-item" data-gx-agenda-type="'+esc(x.type)+'" data-gx-agenda-id="'+esc(x.id)+'" style="--gx-agenda-accent:'+t[2]+'"><span class="gx-home-agenda-item-top"><span class="gx-home-agenda-type">'+t[1]+' '+t[0]+'</span><span class="gx-home-agenda-date">'+esc(dateLabel(x.date))+'</span></span><strong class="gx-home-agenda-name">'+esc(x.title)+'</strong><span class="gx-home-agenda-meta">◷ '+esc(x.isLive?'EN VIVO AHORA':timeLabel(x.date))+(x.meta?' · '+esc(x.meta):'')+'</span></button>';}).join('');
+ host.querySelectorAll('[data-gx-agenda-type]').forEach(card=>card.addEventListener('click',()=>{const type=card.dataset.gxAgendaType,id=card.dataset.gxAgendaId,item=items.find(x=>x.type===type&&String(x.id)===String(id));if(type==='training'){if(item?.isLive&&typeof enterCreatorLiveTraining==='function'){const row=item;enterCreatorLiveTraining(row);}else nav('live-training');}else if(type==='event'){gxPendingEventTarget=id;gxPendingEventTab='overview';gxPendingEventMatchTarget=null;gxEventsSelectedId=null;nav('events');}else if(type==='mission'){nav('missions');}else openCalendar();}));
+}
 async function loadUpcomingActivities(){
  if(typeof ensureEventsGlobalRealtime==='function')ensureEventsGlobalRealtime();
  if(typeof ensureCreatorDashboardTrainingRealtime==='function')ensureCreatorDashboardTrainingRealtime();
  const section=ensureAgendaSection(),host=section?.querySelector('#gxCreatorEventHighlights'),uid=session?.user?.id;
  if(!host||!uid||profile?.role!=='creator'||current!=='space')return;
- ensureStyles();if(agendaRequest){await agendaRequest;return;}
+ ensureStyles();
+ const cached=readAgendaCache(uid);
+ if(cached){renderUpcoming(host,cached);agendaLoadedAt.set(uid,Date.now());return;}
+ if(agendaLoadedAt.has(uid)&&Date.now()-agendaLoadedAt.get(uid)<AGENDA_CACHE_TTL)return;
+ if(agendaRequest){await agendaRequest;return;}
  const token=navGeneration,valid=()=>host.isConnected&&current==='space'&&session?.user?.id===uid&&token===navGeneration;
  const safe=async q=>{try{const r=await q;if(r.error){console.warn('Creator home agenda:',r.error.message);return [];}return r.data||[];}catch(e){console.warn('Creator home agenda:',e?.message||e);return [];}};
  agendaRequest=(async()=>{
@@ -62,11 +80,9 @@ async function loadUpcomingActivities(){
   if(!valid())return;
   const unique=new Map();items.sort((a,b)=>a.date-b.date).forEach(x=>{const k=x.type+':'+x.id+':'+x.date.toISOString().slice(0,16);if(!unique.has(k))unique.set(k,x);});
   const upcoming=[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2);
-  if(!upcoming.length){host.innerHTML='<div class="gx-home-agenda-empty">No tienes actividades próximas programadas. Cuando haya entrenamientos, eventos o nuevas actividades, aparecerán aquí.</div>';return;}
-  host.innerHTML=upcoming.map(x=>{const t=TYPES[x.type]||TYPES.event;return '<button type="button" class="gx-home-agenda-item" data-gx-agenda-type="'+esc(x.type)+'" data-gx-agenda-id="'+esc(x.id)+'" style="--gx-agenda-accent:'+t[2]+'"><span class="gx-home-agenda-item-top"><span class="gx-home-agenda-type">'+t[1]+' '+t[0]+'</span><span class="gx-home-agenda-date">'+esc(dateLabel(x.date))+'</span></span><strong class="gx-home-agenda-name">'+esc(x.title)+'</strong><span class="gx-home-agenda-meta">◷ '+esc(x.isLive?'EN VIVO AHORA':timeLabel(x.date))+(x.meta?' · '+esc(x.meta):'')+'</span></button>';}).join('');
-  host.querySelectorAll('[data-gx-agenda-type]').forEach(card=>card.addEventListener('click',()=>{const type=card.dataset.gxAgendaType,id=card.dataset.gxAgendaId,item=upcoming.find(x=>x.type===type&&String(x.id)===String(id));if(type==='training'){if(item?.isLive){const row=trainings.find(t=>String(t.id)===String(id));if(row&&typeof enterCreatorLiveTraining==='function')enterCreatorLiveTraining(row);else nav('live-training');}else nav('live-training');}else if(type==='event'){gxPendingEventTarget=id;gxPendingEventTab='overview';gxPendingEventMatchTarget=null;gxEventsSelectedId=null;nav('events');}else if(type==='mission'){nav('missions');}else openCalendar();}));
+  writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);
  }catch(error){console.warn('Creator home upcoming activities:',error?.message||error);if(host.isConnected)host.innerHTML='<div class="gx-home-agenda-empty">No se pudieron cargar las próximas actividades.</div>';}
- finally{agendaRequest=null;}
+ finally{agendaRequest=null;agendaLoadedAt.set(uid,Date.now());}
  })();
  await agendaRequest;
 }
@@ -77,7 +93,7 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
  const host=document.getElementById('gxCreatorRecentAnnouncements');if(!host||!session?.user?.id||profile?.role!=='creator')return;
  if(typeof gxCreatorRecentAnnouncementsStyles==='function')gxCreatorRecentAnnouncementsStyles();
  if(!document.getElementById('gx-creator-announcement-two-style')){const st=document.createElement('style');st.id='gx-creator-announcement-two-style';st.textContent='.gx-recent-announcements-track{grid-template-columns:repeat(2,minmax(0,1fr))!important}@media(max-width:560px){.gx-recent-announcements-track{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.gx-recent-announcement-card{min-height:142px;padding:39px 10px 11px}.gx-recent-announcement-card h3{font-size:12px;max-width:100%}.gx-recent-announcement-card p{font-size:9px;max-width:100%}.gx-recent-announcement-card img{width:65%;opacity:.48}}';document.head.appendChild(st);}
- const section=host.closest('.gx-recent-announcements');if(section){const heading=section.querySelector('h2,h3');if(heading&&!heading.dataset.gxMegaphone){const label=heading.textContent.trim()||'Comunicados';heading.innerHTML='<span class="gx-announcement-megaphone" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 15.2 13 21l-3.5-1L7.7 14"/><path d="M21 9v6"/></svg></span><span>'+esc(label)+'</span>';heading.dataset.gxMegaphone='1';if(!document.getElementById('gx-announcement-megaphone-style')){const st=document.createElement('style');st.id='gx-announcement-megaphone-style';st.textContent='.gx-announcement-megaphone{display:inline-flex;align-items:center;justify-content:center;margin-right:9px;color:#25f4ee;vertical-align:middle}.gx-recent-announcements h2,.gx-recent-announcements h3{display:flex;align-items:center;gap:0}';document.head.appendChild(st);}}if(!section.dataset.gxBound){section.dataset.gxBound='1';section.addEventListener('click',e=>{if(e.target.closest('[data-gx-announcements-all]')||e.target.closest('[data-gx-announcement-open]'))nav('announcements');});}}
+ const section=host.closest('.gx-recent-announcements');if(section){const heading=section.querySelector('h2,h3');if(heading&&!heading.dataset.gxMegaphone){const label=(heading.textContent.trim().replace(/^[^\\p{L}\\p{N}]+/u,'').trim()||'Comunicados');heading.innerHTML='<span class="gx-announcement-megaphone" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 15.2 13 21l-3.5-1L7.7 14"/><path d="M21 9v6"/></svg></span><span>'+esc(label)+'</span>';heading.dataset.gxMegaphone='1';if(!document.getElementById('gx-announcement-megaphone-style')){const st=document.createElement('style');st.id='gx-announcement-megaphone-style';st.textContent='.gx-announcement-megaphone{display:inline-flex;align-items:center;justify-content:center;flex:0 0 24px;margin-right:9px;color:#25f4ee;vertical-align:middle}.gx-recent-announcements h2,.gx-recent-announcements h3{display:flex!important;align-items:center!important;gap:0!important;transform:none!important;rotate:none!important;position:static!important;left:auto!important;top:auto!important;white-space:nowrap!important;flex-wrap:nowrap!important;max-width:calc(100% - 96px)!important;width:max-content!important;font-size:clamp(17px,4.5vw,23px)!important;line-height:1.2!important;letter-spacing:normal!important}.gx-recent-announcements h2:before,.gx-recent-announcements h2:after,.gx-recent-announcements h3:before,.gx-recent-announcements h3:after{content:none!important;display:none!important}';document.head.appendChild(st);}}if(!section.dataset.gxBound){section.dataset.gxBound='1';section.addEventListener('click',e=>{if(e.target.closest('[data-gx-announcements-all]')||e.target.closest('[data-gx-announcement-open]'))nav('announcements');});}}
  try{
   const {data,error}=await sb.from('announcements').select('id,title,body,target_type,created_at,label,announcement_teams(team_id),announcement_attachments(id,file_name,mime_type,storage_path)').order('created_at',{ascending:false}).limit(60);if(error)throw error;
   const nowMs=Date.now(),visible=(data||[]).filter(a=>a.target_type==='agency'?true:a.target_type==='managers'?false:(a.announcement_teams||[]).some(t=>t.team_id===profile?.team_id)).slice(0,2);
