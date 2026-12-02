@@ -42,7 +42,7 @@ function renderUpcoming(host,items){
  if(!host?.isConnected)return;
  if(!items.length){host.innerHTML='<div class="gx-home-agenda-empty">No tienes actividades próximas programadas. Cuando haya entrenamientos, eventos o nuevas actividades, aparecerán aquí.</div>';return;}
  host.innerHTML=items.map(x=>{const t=TYPES[x.type]||TYPES.event;return '<button type="button" class="gx-home-agenda-item" data-gx-agenda-type="'+esc(x.type)+'" data-gx-agenda-id="'+esc(x.id)+'" style="--gx-agenda-accent:'+t[2]+'"><span class="gx-home-agenda-item-top"><span class="gx-home-agenda-type">'+t[1]+' '+t[0]+'</span><span class="gx-home-agenda-date">'+esc(dateLabel(x.date))+'</span></span><strong class="gx-home-agenda-name">'+esc(x.title)+'</strong><span class="gx-home-agenda-meta">◷ '+esc(x.isLive?'EN VIVO AHORA':timeLabel(x.date))+(x.meta?' · '+esc(x.meta):'')+'</span></button>';}).join('');
- host.querySelectorAll('[data-gx-agenda-type]').forEach(card=>card.addEventListener('click',()=>{const type=card.dataset.gxAgendaType,id=card.dataset.gxAgendaId,item=items.find(x=>x.type===type&&String(x.id)===String(id));if(type==='training'){if(item?.isLive&&typeof enterCreatorLiveTraining==='function'){const row=item;enterCreatorLiveTraining(row);}else nav('live-training');}else if(type==='event'){gxPendingEventTarget=id;gxPendingEventTab='overview';gxPendingEventMatchTarget=null;gxEventsSelectedId=null;nav('events');}else if(type==='mission'){nav('missions');}else openCalendar();}));
+ host.querySelectorAll('[data-gx-agenda-type]').forEach(card=>card.addEventListener('click',()=>{const type=card.dataset.gxAgendaType,id=card.dataset.gxAgendaId,item=items.find(x=>x.type===type&&String(x.id)===String(id));if(type==='training'){nav('live-training');}else if(type==='event'){gxPendingEventTarget=id;gxPendingEventTab='overview';gxPendingEventMatchTarget=null;gxEventsSelectedId=null;nav('events');}else if(type==='mission'){nav('missions');}else openCalendar();}));
 }
 async function loadUpcomingActivities(){
  if(typeof ensureEventsGlobalRealtime==='function')ensureEventsGlobalRealtime();
@@ -82,7 +82,7 @@ async function loadUpcomingActivities(){
   const upcoming=[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2);
   writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);
  }catch(error){console.warn('Creator home upcoming activities:',error?.message||error);if(host.isConnected)host.innerHTML='<div class="gx-home-agenda-empty">No se pudieron cargar las próximas actividades.</div>';}
- finally{agendaRequest=null;agendaLoadedAt.set(uid,Date.now());}
+ finally{agendaRequest=null;}
  })();
  await agendaRequest;
 }
