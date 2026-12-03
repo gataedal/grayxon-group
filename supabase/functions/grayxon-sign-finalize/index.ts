@@ -166,7 +166,7 @@ Deno.serve(async (req: Request) => {
       y = pageHeight - 128;
     };
     const drawWrapped = (line: string, fontToUse = font, size = 10.5) => {
-      const words = line.split(/\\s+/);
+      const words = line.split(/\s+/);
       let current = "";
       for (const word of words) {
         const test = current ? current + " " + word : word;
