@@ -4218,10 +4218,10 @@ async function creatorTrainingsTpl(){
   if(!window.__gxCreatorTrainingLibraryChannel && sb?.channel){
     window.__gxCreatorTrainingLibraryChannel=sb.channel('gx-creator-training-library')
       .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},()=>{
-        if(current==='live-training' && isCreatorSession()) creatorTrainingsTpl();
+        if(current==='live-training' && isCreatorSession() && !gxLiveKitRoom && !document.body.classList.contains('grayxon-live-training-call')) creatorTrainingsTpl();
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},()=>{
-        if(current==='live-training' && isCreatorSession()) creatorTrainingsTpl();
+        if(current==='live-training' && isCreatorSession() && !gxLiveKitRoom && !document.body.classList.contains('grayxon-live-training-call')) creatorTrainingsTpl();
       })
       .subscribe();
   }
