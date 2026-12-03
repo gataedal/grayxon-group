@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "El servicio de verificación no está configurado." }, 503);
     }
 
-    const service = createClient(url, serviceKey, {
+    const service = createClient<any>(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const tokenHash = await sha256(token);
