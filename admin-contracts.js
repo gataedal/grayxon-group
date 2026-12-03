@@ -208,7 +208,7 @@
     @media(max-width:650px){.gxc-grid{grid-template-columns:1fr}.gxc-field.full{grid-column:auto}.gxc-row{align-items:flex-start;flex-direction:column}.gxc-actions{justify-content:stretch}.gxc-actions button{flex:1}}`;
   function installStyles(){if(document.getElementById('gxc-styles'))return;const st=document.createElement('style');st.id='gxc-styles';st.textContent=styles;document.head.appendChild(st);}
   function shell(){root.innerHTML=`<div class="gxc-wrap"><div class="gxc-top"><div><h2 style="margin:0 0 5px">Gestión de contratos</h2><div class="gxc-muted">Plantillas, generación de documentos e historial administrativo</div></div><span class="gxc-status">Solo ADMIN</span></div><div class="gxc-tabs"><button class="gxc-tab" data-tab="new">＋ Generar contrato</button><button class="gxc-tab" data-tab="templates">Plantillas</button><button class="gxc-tab" data-tab="history">Historial</button></div><div id="gxc-content"></div></div>`;root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;renderTab()});}
-  async function load(){const c=client();if(!c)throw new Error('No está disponible la conexión segura con Supabase.');const [t,h,d,a]=await Promise.all([c.from('gx_contract_templates').select('*').order('created_at',{ascending:false}),c.from('gx_contracts').select('*').order('created_at',{ascending:false}).limit(100),c.from('gx_contract_signed_documents').select('id,contract_id,storage_path,sha256,verification_code,signed_at,signature_method').order('signed_at',{ascending:false}),c.from('gx_contract_admin_signatures').select('id,contract_id,signer_name,verified_email,storage_path,signature_sha256,signature_method,accepted_at,otp_verified_at').order('created_at',{ascending:false})]);if(t.error)throw t.error;if(h.error)throw h.error;if(d.error&&!['42P01','PGRST205'].includes(d.error.code))throw d.error;if(a.error)throw a.error;templates=t.data||[];contracts=h.data||[];signedDocuments=d.error?[]:(d.data||[]);adminSignatures=a.data||[];}
+  async function load(){const c=client();if(!c)throw new Error('No está disponible la conexión segura con Supabase.');const [t,h,d,a]=await Promise.all([c.from('gx_contract_templates').select('*').order('created_at',{ascending:false}),c.from('gx_contracts').select('*').is('deleted_at',null).order('created_at',{ascending:false}).limit(100),c.from('gx_contract_signed_documents').select('id,contract_id,storage_path,sha256,verification_code,signed_at,signature_method').order('signed_at',{ascending:false}),c.from('gx_contract_admin_signatures').select('id,contract_id,signer_name,verified_email,storage_path,signature_sha256,signature_method,accepted_at,otp_verified_at').order('created_at',{ascending:false})]);if(t.error)throw t.error;if(h.error)throw h.error;if(d.error&&!['42P01','PGRST205'].includes(d.error.code))throw d.error;if(a.error)throw a.error;templates=t.data||[];contracts=h.data||[];signedDocuments=d.error?[]:(d.data||[]);adminSignatures=a.data||[];}
   function field(name,label,type='text',full=false,required=false,value=''){return `<div class="gxc-field ${full?'full':''}"><label for="gxc-${name}">${label}</label><input id="gxc-${name}" name="${name}" type="${type}" ${required?'required':''} value="${esc(value)}"></div>`;}
   function renderTab(){
     root.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
@@ -243,10 +243,10 @@
   async function toggleTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const {error}=await client().from('gx_contract_templates').update({active:!t.active,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert(error.message);await refresh();}
   async function deleteContract(id){
     const c=contracts.find(x=>x.id===id);if(!c)return;
-    if(!confirm('¿Eliminar definitivamente el contrato '+c.contract_number+' de '+c.party_name+'? Esta acción no se puede deshacer.'))return;
-    const {error}=await client().from('gx_contracts').delete().eq('id',id);
-    if(error)return alert('No fue posible eliminar el contrato: '+error.message);
-    await refresh();alert('Contrato eliminado.');
+    if(!confirm('¿Retirar el contrato '+c.contract_number+' de '+c.party_name+' del historial? Se revocarán invitaciones pendientes. Los registros de auditoría se conservarán. Los contratos con firmas no se pueden eliminar.'))return;
+    const {error}=await client().rpc('gx_soft_delete_contract',{p_contract_id:id});
+    if(error)return alert('No fue posible retirar el contrato: '+error.message);
+    await refresh();alert('Contrato retirado del historial. La evidencia de auditoría se conservó.');
   }
   async function deleteTemplate(id){
     const t=templates.find(x=>x.id===id);if(!t)return;
