@@ -129,30 +129,67 @@ Deno.serve(async (req: Request) => {
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
     const italic = await pdf.embedFont(StandardFonts.HelveticaOblique);
     const pageWidth = 595.28, pageHeight = 841.89, margin = 54, lineHeight = 15;
+    let brandLogo: any = null;
+    try {
+      const logoResponse = await fetch("https://www.grayxongroup.com/assets/grayxon-logo.png");
+      if (logoResponse.ok) {
+        const logoBytes = new Uint8Array(await logoResponse.arrayBuffer());
+        if (logoBytes.length <= 2 * 1024 * 1024) brandLogo = await pdf.embedPng(logoBytes);
+      }
+    } catch (logoError) {
+      console.warn("grayxon-sign-finalize: corporate logo could not be embedded", logoError);
+    }
+    let pageNumber = 0;
     let page = pdf.addPage([pageWidth, pageHeight]);
-    let y = pageHeight - margin;
-    const addPage = () => { page = pdf.addPage([pageWidth, pageHeight]); y = pageHeight - margin; };
+    let y = pageHeight - 128;
+    const drawPageChrome = (target: typeof page) => {
+      target.drawRectangle({ x: 0, y: pageHeight - 88, width: pageWidth, height: 88, color: rgb(0.055,0.06,0.07) });
+      target.drawRectangle({ x: 0, y: pageHeight - 92, width: pageWidth, height: 4, color: rgb(0.89,0.70,0.31) });
+      if (brandLogo) {
+        const dims = brandLogo.scale(Math.min(1, 230 / brandLogo.width, 54 / brandLogo.height));
+        target.drawImage(brandLogo, { x: margin, y: pageHeight - 72 - dims.height / 2, width: dims.width, height: dims.height });
+      } else {
+        target.drawText("GRAYXON GROUP S.A.S.", { x: margin, y: pageHeight - 53, size: 16, font: bold, color: rgb(0.96,0.96,0.95) });
+      }
+      target.drawText("NIT 901.941.999-8", { x: pageWidth - margin - 112, y: pageHeight - 53, size: 9, font, color: rgb(0.92,0.92,0.92) });
+      target.drawRectangle({ x: 0, y: 48, width: pageWidth, height: 3, color: rgb(0.89,0.70,0.31) });
+      target.drawRectangle({ x: 0, y: 0, width: pageWidth, height: 48, color: rgb(0.055,0.06,0.07) });
+      target.drawText("gerencia@grayxongroup.com  |  301 749 9132", { x: margin, y: 19, size: 8, font, color: rgb(0.93,0.93,0.93) });
+      target.drawText("GRAYXON SIGN  ·  " + String(pageNumber), { x: pageWidth - margin - 94, y: 19, size: 8, font, color: rgb(0.83,0.68,0.39) });
+    };
+    pageNumber = 1;
+    drawPageChrome(page);
+    const addPage = () => {
+      page = pdf.addPage([pageWidth, pageHeight]);
+      pageNumber++;
+      drawPageChrome(page);
+      y = pageHeight - 128;
+    };
     const drawWrapped = (line: string, fontToUse = font, size = 10.5) => {
-      const words = line.split(/\s+/);
+      const words = line.split(/\\s+/);
       let current = "";
       for (const word of words) {
         const test = current ? current + " " + word : word;
         if (fontToUse.widthOfTextAtSize(test, size) > pageWidth - margin * 2 && current) {
-          if (y < margin + lineHeight) addPage();
+          if (y < 68 + lineHeight) addPage();
           page.drawText(current, { x: margin, y, size, font: fontToUse, color: rgb(0.12,0.13,0.15) });
           y -= lineHeight; current = word;
         } else current = test;
       }
       if (current) {
-        if (y < margin + lineHeight) addPage();
+        if (y < 68 + lineHeight) addPage();
         page.drawText(current, { x: margin, y, size, font: fontToUse, color: rgb(0.12,0.13,0.15) });
         y -= lineHeight;
       }
     };
 
-    page.drawText("GRAYXON GROUP S.A.S.", { x: margin, y, size: 13, font: bold, color: rgb(0.12,0.13,0.15) });
-    y -= 25;
-    page.drawText(`Contrato ${String(contract.contract_number || "")}`, { x: margin, y, size: 10, font: bold, color: rgb(0.35,0.36,0.38) });
+    page.drawText("CONTRATO DE PRESTACIÓN DE SERVICIOS", {
+      x: margin, y, size: 13, font: bold, color: rgb(0.12,0.13,0.15),
+    });
+    y -= 23;
+    page.drawText(`Documento: ${String(contract.contract_number || "")}  ·  Firmado electrónicamente`, {
+      x: margin, y, size: 9, font, color: rgb(0.42,0.43,0.45),
+    });
     y -= 28;
 
     const grayxonData = typeof contract.variables?.firma_grayxon === "string" ? contract.variables.firma_grayxon : "";
@@ -181,7 +218,7 @@ Deno.serve(async (req: Request) => {
       const line = lines[lineIndex].trimEnd();
       if (lineIndex === grayxonSignatureLineIndex) {
         drawWrapped(line || "Firma:", bold, 10);
-        if (y < margin + 90) addPage();
+        if (y < 155) addPage();
         const dims = grayxonImage.scale(Math.min(1, 165 / grayxonImage.width, 48 / grayxonImage.height));
         page.drawImage(grayxonImage, { x: margin, y: y - dims.height - 5, width: dims.width, height: dims.height });
         y -= dims.height + 12;
@@ -194,7 +231,7 @@ Deno.serve(async (req: Request) => {
       }
       if (lineIndex === recipientSignatureLineIndex) {
         drawWrapped(line || "Firma del contratista:", bold, 10);
-        if (y < margin + 100) addPage();
+        if (y < 165) addPage();
         if (signerImage.type === "typed") {
           page.drawText(signerName, { x: margin, y: y - 24, size: 24, font: italic, color: rgb(0.12,0.13,0.15) });
         } else {
@@ -210,13 +247,13 @@ Deno.serve(async (req: Request) => {
         recipientSignatureAdded = true;
         continue;
       }
-      if (!line.trim()) { y -= 8; if (y < margin + lineHeight) addPage(); continue; }
+      if (!line.trim()) { y -= 8; if (y < 68 + lineHeight) addPage(); continue; }
       const heading = /^(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/i.test(line.trim());
       drawWrapped(line, heading ? bold : font, heading ? 10.5 : 9.8);
     }
 
     if (!grayxonSignatureAdded) {
-      if (y < margin + 90) addPage();
+      if (y < 155) addPage();
       y -= 15;
       page.drawImage(grayxonImage, { x: margin, y: y - 42, width: 145, height: 42 });
       y -= 55;
@@ -239,7 +276,7 @@ Deno.serve(async (req: Request) => {
       page.drawText(signerName, { x: margin, y, size: 9, font: bold });
     }
 
-    if (y < margin + 190) addPage();
+    if (y < 255) addPage();
     y -= 12;
     drawWrapped("CONSTANCIA DE FIRMA ELECTRÓNICA", bold, 9.5);
     drawWrapped(`Fecha y hora de firma: ${new Date(signedAt).toLocaleString("es-CO", { timeZone: "America/Bogota" })} (hora de Colombia)`, font, 8.5);
@@ -257,7 +294,7 @@ Deno.serve(async (req: Request) => {
     });
     const qrBytes = decodeDataUrl(qrDataUrl);
     const qrImage = await pdf.embedPng(qrBytes.bytes);
-    if (y < margin + 105) addPage();
+    if (y < 170) addPage();
     y -= 12;
     page.drawText("VERIFICACIÓN DEL DOCUMENTO", { x: margin, y, size: 8, font: bold });
     y -= 92;
