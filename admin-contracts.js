@@ -243,10 +243,16 @@
   async function toggleTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const {error}=await client().from('gx_contract_templates').update({active:!t.active,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert(error.message);await refresh();}
   async function deleteContract(id){
     const c=contracts.find(x=>x.id===id);if(!c)return;
-    if(!confirm('¿Eliminar definitivamente el contrato '+c.contract_number+' de '+c.party_name+'? Esta acción no se puede deshacer.'))return;
-    const {error}=await client().from('gx_contracts').delete().eq('id',id);
+    if(!confirm('¿Eliminar DEFINITIVAMENTE el contrato '+c.contract_number+' de '+c.party_name+' y todos sus datos de prueba en Grayxon Sign? Se borrarán invitaciones, códigos OTP, eventos, firmas y PDF asociados. Esta acción no se puede deshacer.'))return;
+    const {data:paths,error}=await client().rpc('gx_admin_delete_contract',{p_contract_id:id});
     if(error)return alert('No fue posible eliminar el contrato: '+error.message);
-    await refresh();alert('Contrato eliminado.');
+    let storageWarning='';
+    const files=Array.isArray(paths)?paths.filter(Boolean):[];
+    if(files.length){
+      const {error:storageError}=await client().storage.from('gx-contract-documents').remove(files);
+      if(storageError)storageWarning='\n\nAdvertencia: los registros se eliminaron, pero algunos archivos almacenados podrían requerir limpieza: '+storageError.message;
+    }
+    await refresh();alert('Contrato y registros asociados eliminados.'+storageWarning);
   }
   async function deleteTemplate(id){
     const t=templates.find(x=>x.id===id);if(!t)return;
