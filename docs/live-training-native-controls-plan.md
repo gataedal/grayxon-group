@@ -21,19 +21,33 @@ No desplegar cambios a producción ni ejecutar migraciones/Edge Functions durant
 - El backend ya genera tokens LiveKit mediante `generate-livekit-token`, valida usuario, estado, audiencia y permisos, y emite identidades únicas por conexión.
 - La gestión administrativa y los registros de asistencia están separados de la capa visual de la llamada. Esto permite evaluar un reemplazo de la interfaz sin rediseñar el módulo administrativo.
 
-## Google Meet: resultado de la comprobación documental
+## Google Meet: estado actualizado de la investigación
 
-La documentación oficial actual presenta dos vías principales:
-1. Meet REST API: crear/administrar espacios de reunión y consultar información de conferencias.
-2. Meet Add-ons SDK: insertar la aplicación de Grayxon dentro de la interfaz de Google Meet.
+Se identificó una tecnología distinta de Meet Add-ons SDK: **Meet Embed SDK Web**.
 
-Ninguna de esas dos vías equivale a insertar la interfaz nativa completa de una llamada de Google Meet dentro de Grayxon. Por tanto, no se debe implementar un iframe de Meet ni basar el producto en un supuesto SDK de llamada embebida sin una confirmación oficial de soporte y pruebas reales en escritorio y móvil.
+- Las notas oficiales de Google Workspace del 11 de agosto de 2023 mencionan la clase `MeetApp`, inserción de Meet en sitios web, consentimiento mostrado por Meet y acceso de participantes anónimos mediante nombre.
+- La referencia oficial actual de Meet REST API todavía incluye `SpaceConfig.entryPointAccess`. El valor `CREATOR_APP_ONLY` restringe la entrada a aplicaciones pertenecientes al proyecto de Google Cloud que creó el espacio y menciona expresamente Meet Embed SDK Web y los SDK móviles.
+- Esto demuestra que Google todavía reconoce el Embed SDK en su modelo de acceso a reuniones, pero no confirma que el SDK web esté disponible para nuevos proyectos, que se pueda usar en producción o que no tenga costos/restricciones.
+- La documentación principal actual de Meet solo presenta Meet REST API y Meet Add-ons SDK. La guía histórica de Embed SDK no se ha podido localizar en la documentación actual y parece devolver 404.
+- Una consulta publicada en el foro oficial de Google Workspace Developers el 26 de octubre de 2026 pregunta por acceso, estado, producción, participantes externos y precios; no se encontró una respuesta oficial que resuelva esos puntos.
 
-Referencias oficiales:
+Referencias:
+- https://developers.google.com/workspace/release-notes
+- https://developers.google.com/workspace/meet/api/reference/rest/v2/spaces
 - https://developers.google.com/workspace/meet/overview
-- https://developers.google.com/workspace/meet/add-ons/guides/overview
+- https://discuss.google.dev/t/meet-embed-sdk-web-current-access-production-availability-and-pricing/408526
 
-## LiveKit: alternativa más alineada con el objetivo
+Diferencias:
+1. Meet Embed SDK Web: la tecnología que potencialmente inserta la experiencia de llamada de Meet dentro de una aplicación externa.
+2. Meet REST API: crea/gestiona espacios y consulta datos de conferencias; no inserta la interfaz visual.
+3. Meet Add-ons SDK: inserta la aplicación de Grayxon dentro de Meet; no inserta Meet dentro de Grayxon.
+4. Meet Media API: no es una alternativa para construir la sala; Google anunció que sus endpoints se apagarán el 15 de enero de 2027.
+
+**Decisión:** no crear un iframe manual de `meet.google.com`, no inventar URLs o nombres de paquetes, ni integrar un script no verificado. Antes de prototipar se requiere documentación vigente o confirmación escrita de Google sobre disponibilidad, acceso, uso en producción, usuarios externos, navegadores, requisitos de Workspace/Cloud, costos y cuotas, además de un script/paquete verificable.
+
+La investigación detallada está en `docs/google-meet-embed-sdk-investigation.md`.
+
+## LiveKit: alternativa técnica existente, condicionada por costos
 
 LiveKit ofrece componentes prefabricados para videoconferencia, incluyendo `VideoConference`, `PreJoin` y `ControlBar`. Su aplicación oficial LiveKit Meet está construida con Next.js y React sobre esos componentes.
 
@@ -42,18 +56,17 @@ Referencias:
 - https://docs.livekit.io/reference/components/react/component/videoconference/
 - https://github.com/livekit-examples/meet
 
-Limitación arquitectónica: los componentes prefabricados oficiales documentados son componentes React; no son un reemplazo directo de la UI actual en JavaScript vanilla. La aplicación Grayxon no tiene un proyecto React/build en la raíz. Para evitar una reescritura del portal, la opción más aislada sería una pequeña aplicación de sala separada (basada en LiveKit Meet/Components), servida bajo un subdominio o ruta dedicada e integrada visualmente en el portal. Esto requiere definir y probar el alojamiento antes de tocar la experiencia productiva.
+Limitación arquitectónica: los componentes prefabricados oficiales documentados son componentes React; no son un reemplazo directo de la UI actual en JavaScript vanilla. La aplicación Grayxon no tiene un proyecto React/build en la raíz. Para evitar una reescritura del portal, la opción más aislada sería una pequeña aplicación de sala separada (basada en LiveKit Meet/Components), servida bajo un subdominio o ruta dedicada e integrada visualmente en el portal. Esto requiere definir y probar el alojamiento antes de tocar la experiencia productiva. Esta vía no resuelve el requisito actual de cero gasto recurrente mientras se dependa de LiveKit Cloud.
 
-## Arquitectura propuesta para la siguiente fase
+## Arquitectura protegida
 
 1. Mantener Grayxon como sistema de administración, programación, publicación y audiencias.
-2. Mantener `generate-livekit-token` como autoridad de autenticación y permisos; nunca incluir secretos LiveKit ni tokens de larga duración en URLs.
-3. Sustituir únicamente el interior de la sala por una interfaz oficial/preconstruida de LiveKit, con controles estándar para cámara, micrófono, compartir pantalla, participantes y salida.
-4. Mantener la capa de integración con Grayxon para registrar entrada/salida y sincronizar el estado de asistencia, sin recrear controles de llamada.
-5. Asegurar comunicación segura entre el portal y la sala aislada (orígenes permitidos, validación estricta de mensajes y transferencia segura de credenciales).
-6. Validar en navegador de escritorio y móvil: permisos de cámara/micrófono, audio, compartir pantalla, reconexión, salida, anfitrión, invitado, dos dispositivos con una cuenta y retorno al portal.
-7. Solo después de completar pruebas y revisar el diff, abrir PR para revisión. No fusionar ni desplegar automáticamente.
+2. Mantener las validaciones de autenticación, audiencia y permisos del backend.
+3. Sustituir, si se valida un proveedor, únicamente el interior de la sala por la interfaz nativa/prefabricada del proveedor.
+4. Mantener la capa de integración con Grayxon para registrar entrada/salida y sincronizar asistencia.
+5. No reconstruir controles de cámara/micrófono/participantes si el proveedor ofrece interfaz nativa completa.
+6. Probar escritorio y móvil antes de abrir PR. No fusionar ni desplegar automáticamente.
 
 ## Decisión de esta fase
 
-No se cambia todavía el proveedor ni se reemplaza código de producción. Google Meet no queda validado como una experiencia de llamada embebida nativa en Grayxon. La ruta técnica más prometedora es conservar LiveKit como transporte y reemplazar la interfaz personalizada por la UI oficial de LiveKit en una sala aislada. Antes de implementar esa sala hace falta confirmar dónde se alojará y cómo se integrará de forma segura con el token existente.
+No se cambia todavía el proveedor ni se reemplaza código de producción. La opción Google Meet Embed SDK queda **en investigación**: hay evidencia oficial de que Google reconoce el SDK, pero no suficiente evidencia de acceso y soporte para implementar. No modificar `main`, producción, Supabase, formularios, programación, audiencias, permisos, notificaciones ni historial durante esta fase.
