@@ -38,7 +38,7 @@ const safeIp = (value: string | null) => {
     return parts.every((part) => part >= 0 && part <= 255) ? candidate : null;
   }
   if (!candidate.includes(":") || !/^[0-9a-fA-F:.]+$/.test(candidate)) return null;
-  try { new URL(\`http://[\${candidate}]/\`); return candidate; } catch { return null; }
+  try { new URL("http://[" + candidate + "]/"); return candidate; } catch { return null; }
 };
 
 Deno.serve(async (req: Request) => {
