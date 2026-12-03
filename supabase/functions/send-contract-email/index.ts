@@ -68,15 +68,15 @@ Deno.serve(async (req: Request) => {
     if (contractError || !contract) return json({ error: "No se encontró el contrato." }, 404);
     if (!contract.party_email) return json({ error: "Este contrato no tiene un correo electrónico de destinatario." }, 400);
     const signatureData = typeof contract.variables?.firma_grayxon === "string" ? contract.variables.firma_grayxon : "";
-    const signatureMatch = signatureData.match(/^data:image\\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+    const signatureMatch = signatureData.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
     if (!signatureMatch) return json({ error: "El contrato debe tener la firma del representante legal antes de enviarse." }, 400);
 
     const contractText = String(contract.rendered_body || "");
     let signatureInserted = false;
-    const htmlBody = contractText.split(/\\r?\\n/).map((line) => {
+    const htmlBody = contractText.split(/\r?\n/).map((line) => {
       const safe = escapeHtml(line);
       if (!line.trim()) return '<div style="height:8px"></div>';
-      if (!signatureInserted && /^\\s*Firma:/i.test(line)) {
+      if (!signatureInserted && /^\s*Firma:/i.test(line)) {
         signatureInserted = true;
         return `<div style="margin:38px 0 8px"><img src="cid:grayxon-signature" alt="Firma del representante legal" style="display:block;max-width:190px;max-height:70px;object-fit:contain"><div style="font-size:12px">${safe}</div></div>`;
       }
