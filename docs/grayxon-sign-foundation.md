@@ -8,7 +8,7 @@ This foundation adds signing-specific storage and metadata without changing the 
 
 - `gx_contract_signing_invitations`: recipient snapshot, hashed one-time invitation token, expiry and lifecycle state. A partial unique index permits only one pending invitation per contract.
 - `gx_contract_signing_otps`: one current challenge per invitation, stored as a hash with expiry, resend gate and bounded attempt counter. No authenticated or anonymous client role receives table access.
-- OTP protections are cumulative per invitation: at most five failed guesses across all codes (the fifth revokes the invitation), a 60-second resend cooldown, and at most ten sends in a rolling 24-hour window. These counters are enforced atomically in PostgreSQL and cannot be reset by requesting another code.
+- OTP protections are cumulative per invitation: at most five failed guesses across all codes (the fifth revokes the invitation), a 60-second resend cooldown, and at most ten sends in a 24-hour window counted from the first send. These counters are enforced atomically in PostgreSQL and cannot be reset by requesting another code.
 - `gx_contract_signing_events`: append-oriented audit events with signer/verification evidence, timestamp, IP and user-agent fields. Client roles receive read-only access for administrators; no client write policy exists.
 - `gx_contract_signed_documents`: final document storage path, SHA-256, verification code, signer identity, signature method and acceptance evidence. One finalized document is allowed per contract.
 
