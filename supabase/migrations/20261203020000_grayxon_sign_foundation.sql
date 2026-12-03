@@ -358,6 +358,7 @@ begin
      or invitation_row.status <> 'pending'
      or invitation_row.expires_at <= p_signed_at
      or invitation_row.email_verified_at is null
+     or invitation_row.email_verification_expires_at is null
      or invitation_row.email_verification_expires_at <= p_signed_at then
     return false;
   end if;
