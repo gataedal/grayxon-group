@@ -240,6 +240,24 @@
   async function saveTemplate(e){e.preventDefault();const f=new FormData(e.currentTarget),id=f.get('id');const payload={name:f.get('name').trim(),description:f.get('description').trim()||null,body:f.get('body'),updated_at:new Date().toISOString()};const q=id?client().from('gx_contract_templates').update(payload).eq('id',id):client().from('gx_contract_templates').insert(payload);const {error}=await q;if(error)return alert(error.message);await refresh();alert('Plantilla guardada correctamente.');}
   function editTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const f=$(root,'#gxc-template-form');for(const k of ['id','name','description','body'])f.elements[k].value=t[k]||'';f.scrollIntoView({behavior:'smooth',block:'start'});}
   async function toggleTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const {error}=await client().from('gx_contract_templates').update({active:!t.active,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert(error.message);await refresh();}
+  async function deleteContract(id){
+    const c=contracts.find(x=>x.id===id);if(!c)return;
+    if(!confirm('¿Eliminar definitivamente el contrato '+c.contract_number+' de '+c.party_name+'? Esta acción no se puede deshacer.'))return;
+    const {error}=await client().from('gx_contracts').delete().eq('id',id);
+    if(error)return alert('No fue posible eliminar el contrato: '+error.message);
+    await refresh();alert('Contrato eliminado.');
+  }
+  async function deleteTemplate(id){
+    const t=templates.find(x=>x.id===id);if(!t)return;
+    const linked=contracts.filter(c=>c.template_id===id).length;
+    const message=linked?'Esta plantilla está asociada a '+linked+' contrato(s). Se eliminará la plantilla, pero los contratos históricos se conservarán sin vínculo a ella. ¿Continuar?':'¿Eliminar definitivamente la plantilla «'+t.name+'»? Esta acción no se puede deshacer.';
+    if(!confirm(message))return;
+    const db=client();
+    if(linked){const {error:unlinkError}=await db.from('gx_contracts').update({template_id:null}).eq('template_id',id);if(unlinkError)return alert('No se pudo desvincular la plantilla de los contratos históricos: '+unlinkError.message);}
+    const {error}=await db.from('gx_contract_templates').delete().eq('id',id);
+    if(error)return alert('No fue posible eliminar la plantilla: '+error.message);
+    await refresh();alert('Plantilla eliminada. Los contratos históricos se conservaron.');
+  }
   async function generateContract(e){
     e.preventDefault();
     const f=new FormData(e.currentTarget),template=templates.find(t=>t.id===f.get('template_id'));
