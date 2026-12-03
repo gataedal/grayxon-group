@@ -29,8 +29,8 @@ function ensureAgendaSection(){
  if(section){const progress=space.querySelector('.gx-progress-section');if(progress&&section.previousElementSibling!==progress)progress.after(section);const calendarButton=section.querySelector('[data-gx-open-calendar]');if(calendarButton&&!calendarButton.dataset.gxBound){calendarButton.dataset.gxBound='1';calendarButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openCalendar();});}}
  return section;
 }
-let agendaRequest=null,agendaLoadedAt=new Map();
-const AGENDA_CACHE_TTL=10*60*1000;
+let agendaRequest=null,agendaLoadedAt=new Map(),agendaRefreshQueued=false;
+const AGENDA_CACHE_TTL=30*1000;
 function readAgendaCache(uid){
  try{const raw=localStorage.getItem('gx_creator_agenda_'+uid);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||!Array.isArray(saved.items))return null;const items=saved.items.map(x=>({...x,date:dateOf(x.date)})).filter(x=>x.date);items.savedAt=Number(saved.savedAt)||0;return items;}
  catch(_){return null;}
@@ -44,18 +44,19 @@ function renderUpcoming(host,items){
  host.innerHTML=items.map(x=>{const t=TYPES[x.type]||TYPES.event;return '<button type="button" class="gx-home-agenda-item" data-gx-agenda-type="'+esc(x.type)+'" data-gx-agenda-id="'+esc(x.id)+'" style="--gx-agenda-accent:'+t[2]+'"><span class="gx-home-agenda-item-top"><span class="gx-home-agenda-type">'+t[1]+' '+t[0]+'</span></span><strong class="gx-home-agenda-name">'+esc(x.title)+'</strong><span class="gx-home-agenda-meta"><span class="gx-home-agenda-date">'+esc(dateLabel(x.date))+'</span><span>◷ '+esc(x.isLive?'EN VIVO AHORA':timeLabel(x.date))+(x.meta?' · '+esc(x.meta):'')+'</span></span></button>';}).join('');
  host.querySelectorAll('[data-gx-agenda-type]').forEach(card=>card.addEventListener('click',()=>{const type=card.dataset.gxAgendaType,id=card.dataset.gxAgendaId,item=items.find(x=>x.type===type&&String(x.id)===String(id));if(type==='training'){nav('live-training');}else if(type==='event'){gxPendingEventTarget=id;gxPendingEventTab='overview';gxPendingEventMatchTarget=null;gxEventsSelectedId=null;nav('events');}else if(type==='mission'){nav('missions');}else openCalendar();}));
 }
-async function loadUpcomingActivities(){
+async function loadUpcomingActivities(forceRefresh=false){
  if(typeof ensureEventsGlobalRealtime==='function')ensureEventsGlobalRealtime();
  if(typeof ensureCreatorDashboardTrainingRealtime==='function')ensureCreatorDashboardTrainingRealtime();
  const section=ensureAgendaSection(),host=section?.querySelector('#gxCreatorEventHighlights'),uid=session?.user?.id;
  if(!host||!uid||profile?.role!=='creator'||current!=='space')return;
  ensureStyles();
+ if(forceRefresh){agendaLoadedAt.delete(uid);try{localStorage.removeItem('gx_creator_agenda_'+uid);}catch(_){}}
  const cached=readAgendaCache(uid);
  const cacheAge=cached?Math.max(0,Date.now()-(cached.savedAt||0)):Infinity;
  if(cached)renderUpcoming(host,cached);
  if(cached&&cacheAge<AGENDA_CACHE_TTL){agendaLoadedAt.set(uid,cached.savedAt||Date.now());return;}
  if(agendaLoadedAt.has(uid)&&Date.now()-agendaLoadedAt.get(uid)<AGENDA_CACHE_TTL)return;
- if(agendaRequest)return agendaRequest;
+ if(agendaRequest){if(forceRefresh)agendaRefreshQueued=true;return agendaRequest;}
  if(!cached)host.innerHTML='<div class="gx-home-agenda-empty" aria-live="polite">Cargando tus próximas actividades…</div>';
  agendaLoadedAt.set(uid,Date.now());
  const token=navGeneration,valid=()=>host.isConnected&&current==='space'&&session?.user?.id===uid&&token===navGeneration;
@@ -125,13 +126,24 @@ async function loadUpcomingActivities(){
   const upcoming=[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2);
   writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);
  }catch(error){console.warn('Creator home upcoming activities:',error?.message||error);if(host.isConnected&&!cached)host.innerHTML='<div class="gx-home-agenda-empty">No se pudieron cargar las próximas actividades. Volveremos a intentarlo más adelante.</div>';}
- finally{agendaRequest=null;}
+ finally{agendaRequest=null;if(agendaRefreshQueued){agendaRefreshQueued=false;Promise.resolve().then(()=>loadUpcomingActivities(true)).catch(()=>{});}}
  })();
  await agendaRequest;
 }
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
 window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
-function refreshAgenda(){if(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session'))return;const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities().catch(()=>{});}
+function refreshAgenda(forceRefresh=false){if(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session'))return;const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
+function bindAgendaRealtime(){
+ if(window.__gxCreatorHomeAgendaRealtime||!sb?.channel)return;
+ try{
+  const invalidate=()=>{const uid=session?.user?.id;if(!uid)return;agendaLoadedAt.delete(uid);try{localStorage.removeItem('gx_creator_agenda_'+uid);}catch(_){}refreshAgenda(true);};
+  window.__gxCreatorHomeAgendaRealtime=sb.channel('gx-creator-home-agenda-refresh')
+   .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},invalidate)
+   .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},invalidate)
+   .on('postgres_changes',{event:'*',schema:'public',table:'gx_events'},invalidate)
+   .subscribe();
+ }catch(error){console.warn('Creator home agenda realtime:',error?.message||error);}
+}
 const ANNOUNCEMENT_CACHE_TTL=10*60*1000;
 function announcementCacheKey(uid){return 'gx_creator_announcements_'+uid+'_'+String(profile?.team_id||'no-team');}
 function readAnnouncementCache(uid){
@@ -196,7 +208,7 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
  return announcementRequest;
 };
 
-const start=()=>{ensureStyles();const space=document.getElementById('space');if(space){const observer=new MutationObserver(()=>refreshAgenda());observer.observe(space,{childList:true});}refreshAgenda();};
+const start=()=>{ensureStyles();bindAgendaRealtime();const space=document.getElementById('space');if(space){const observer=new MutationObserver(()=>refreshAgenda());observer.observe(space,{childList:true});}refreshAgenda();};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 window.addEventListener('focus',refreshAgenda);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAgenda();});
 })();
