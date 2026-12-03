@@ -227,3 +227,102 @@ revoke all on function public.gx_store_sign_otp(uuid, text, timestamptz, timesta
   from public, anon, authenticated;
 grant execute on function public.gx_store_sign_otp(uuid, text, timestamptz, timestamptz, timestamptz)
   to service_role;
+
+-- Commit the signed record, consume the invitation, update contract status and append
+-- evidence in one transaction. This prevents two concurrent finalization requests.
+create or replace function public.gx_commit_signed_contract(
+  p_contract_id uuid,
+  p_invitation_id uuid,
+  p_storage_path text,
+  p_sha256 text,
+  p_verification_code text,
+  p_signer_name text,
+  p_verified_email text,
+  p_signature_method text,
+  p_acceptance_version text,
+  p_acceptance_text_sha256 text,
+  p_signed_at timestamptz,
+  p_ip_address inet,
+  p_user_agent text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  invitation_row public.gx_contract_signing_invitations%rowtype;
+begin
+  select * into invitation_row
+    from public.gx_contract_signing_invitations
+   where id = p_invitation_id
+     and contract_id = p_contract_id
+   for update;
+
+  if not found
+     or invitation_row.status <> 'pending'
+     or invitation_row.expires_at <= p_signed_at
+     or invitation_row.email_verified_at is null
+     or invitation_row.email_verification_expires_at <= p_signed_at then
+    return false;
+  end if;
+
+  if exists (
+    select 1 from public.gx_contract_signed_documents
+     where contract_id = p_contract_id or invitation_id = p_invitation_id
+  ) then
+    return false;
+  end if;
+
+  insert into public.gx_contract_signed_documents (
+    contract_id, invitation_id, storage_path, sha256, verification_code,
+    signer_name, verified_email, signature_method, acceptance_version,
+    acceptance_text_sha256, accepted_at, signed_at
+  ) values (
+    p_contract_id, p_invitation_id, p_storage_path, p_sha256, p_verification_code,
+    p_signer_name, p_verified_email, p_signature_method, p_acceptance_version,
+    p_acceptance_text_sha256, p_signed_at, p_signed_at
+  );
+
+  update public.gx_contract_signing_invitations
+     set status = 'signed', consumed_at = p_signed_at, updated_at = p_signed_at
+   where id = p_invitation_id and status = 'pending';
+
+  update public.gx_contracts
+     set status = 'signed', updated_at = p_signed_at
+   where id = p_contract_id;
+
+  insert into public.gx_contract_signing_events (
+    invitation_id, contract_id, event_type, signer_name, verified_email,
+    signature_method, accepted_at, ip_address, user_agent, metadata, created_at
+  ) values
+  (
+    p_invitation_id, p_contract_id, 'signature_submitted', p_signer_name,
+    p_verified_email, p_signature_method, p_signed_at, p_ip_address,
+    p_user_agent, jsonb_build_object('sha256', p_sha256), p_signed_at
+  ),
+  (
+    p_invitation_id, p_contract_id, 'acceptance_recorded', p_signer_name,
+    p_verified_email, p_signature_method, p_signed_at, p_ip_address,
+    p_user_agent, jsonb_build_object('acceptance_version', p_acceptance_version), p_signed_at
+  ),
+  (
+    p_invitation_id, p_contract_id, 'document_finalized', p_signer_name,
+    p_verified_email, p_signature_method, p_signed_at, p_ip_address,
+    p_user_agent, jsonb_build_object(
+      'sha256', p_sha256,
+      'verification_code', p_verification_code,
+      'storage_path', p_storage_path
+    ), p_signed_at
+  );
+
+  return true;
+end;
+$$;
+
+revoke all on function public.gx_commit_signed_contract(
+  uuid, uuid, text, text, text, text, text, text, text, text, timestamptz, inet, text
+) from public, anon, authenticated;
+grant execute on function public.gx_commit_signed_contract(
+  uuid, uuid, text, text, text, text, text, text, text, text, timestamptz, inet, text
+) to service_role;
