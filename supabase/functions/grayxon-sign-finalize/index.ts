@@ -30,6 +30,17 @@ const safeEqual = (a: string, b: string) => {
 };
 const clean = (s: string) => s.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
 
+const safeIp = (value: string | null) => {
+  if (!value) return null;
+  const candidate = value.trim();
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(candidate)) {
+    const parts = candidate.split(".").map(Number);
+    return parts.every((part) => part >= 0 && part <= 255) ? candidate : null;
+  }
+  if (!candidate.includes(":") || !/^[0-9a-fA-F:.]+$/.test(candidate)) return null;
+  try { new URL(\`http://[\${candidate}]/\`); return candidate; } catch { return null; }
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
@@ -253,7 +264,7 @@ Deno.serve(async (req: Request) => {
     const acceptanceText = "Declaro que he revisado el contrato, que la firma incorporada corresponde a mi voluntad y que acepto utilizar este mecanismo de firma electrónica para manifestar mi consentimiento. Reconozco que este proceso constituye una firma electrónica propia de Grayxon Group y no una firma digital certificada por una entidad de certificación acreditada.";
     const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
     const rawIp = req.headers.get("cf-connecting-ip") || forwarded;
-    const ipAddress = rawIp && /^[0-9a-fA-F:.]+$/.test(rawIp) ? rawIp : null;
+    const ipAddress = safeIp(rawIp);
     const userAgent = (req.headers.get("user-agent") || "").slice(0, 1000) || null;
     const { data: committed, error: commitError } = await service.rpc("gx_commit_signed_contract", {
       p_contract_id: invitation.contract_id,
