@@ -102,9 +102,24 @@ Deno.serve(async (req: Request) => {
       }
       await service.from("gx_contract_signing_events").insert({
         invitation_id: invitation.id, contract_id: invitation.contract_id,
-        event_type: "otp_failed", metadata: { attempts: attempt.attempts },
+        event_type: "otp_failed", metadata: {
+          attempts_for_code: attempt.attempts,
+          total_failed_attempts: attempt.total_attempts,
+          invitation_locked: attempt.invitation_locked,
+        },
       });
-      return json({ error: "El código ingresado es incorrecto.", attempts_remaining: Math.max(0, attempt.max_attempts - attempt.attempts) }, 400);
+      if (attempt.invitation_locked) {
+        return json({
+          error: "Se alcanzó el límite de intentos. Por seguridad, esta invitación fue bloqueada. Solicita a Grayxon que envíe una nueva invitación.",
+          invitation_locked: true,
+          attempts_remaining: 0,
+        }, 429);
+      }
+      return json({
+        error: "El código ingresado es incorrecto.",
+        attempts_remaining: Math.max(0, attempt.max_attempts - attempt.attempts),
+        total_attempts_remaining: Math.max(0, attempt.total_max_attempts - attempt.total_attempts),
+      }, 400);
     }
 
     const verifiedAt = now.toISOString();
