@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !serviceKey) return json({ error: "Servicio temporalmente no disponible." }, 503);
 
-    const service = createClient(url, serviceKey, {
+    const service = createClient<any>(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: invitation, error } = await service
