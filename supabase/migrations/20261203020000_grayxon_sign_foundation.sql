@@ -176,7 +176,7 @@ create policy gx_contract_documents_admin_read
 
 -- Increment OTP attempts atomically across all codes for an invitation.
 -- Five failed guesses revoke the invitation; a new invitation is then required.
-create or replace function public.gx_increment_sign_otp_attempt(p_invitation_id uuid)
+create or replace function public.gx_increment_sign_otp_attempt(p_invitation_id uuid, p_expected_code_hash text)
 returns table(attempts integer, max_attempts integer, total_attempts integer, total_max_attempts integer, invitation_locked boolean)
 language plpgsql
 security definer
@@ -191,6 +191,7 @@ begin
   select * into otp_row
     from public.gx_contract_signing_otps
    where invitation_id = p_invitation_id
+     and code_hash = p_expected_code_hash
    for update;
   if not found then return; end if;
 
@@ -222,8 +223,8 @@ begin
 end;
 $$;
 
-revoke all on function public.gx_increment_sign_otp_attempt(uuid) from public, anon, authenticated;
-grant execute on function public.gx_increment_sign_otp_attempt(uuid) to service_role;
+revoke all on function public.gx_increment_sign_otp_attempt(uuid, text) from public, anon, authenticated;
+grant execute on function public.gx_increment_sign_otp_attempt(uuid, text) to service_role;
 
 -- Atomically enforce a 60-second cooldown and a maximum of 10 OTP emails per 24 hours.
 -- The counters belong to the invitation, so requesting a new code cannot reset them.
