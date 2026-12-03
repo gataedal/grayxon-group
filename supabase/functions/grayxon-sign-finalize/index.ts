@@ -94,13 +94,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "El nombre escrito debe coincidir con el nombre registrado en el contrato." }, 400);
       }
       signerName = typedName;
-      const pdf = await PDFDocument.create();
-      const page = pdf.addPage([1, 1]);
-      const font = await pdf.embedFont(StandardFonts.HelveticaOblique);
-      page.drawText(typedName, { x: 0, y: 0, size: 1, font });
-      const png = await page.renderToBuffer?.();
-      void png;
-      // Typed signature is rendered directly into the final PDF with a cursive-style italic font.
+      // Typed signature is rendered directly into the final PDF with an italic handwritten-style font.
       signerImage = { type: "typed", bytes: new TextEncoder().encode(typedName) };
     } else {
       signerImage = decodeDataUrl(signatureData);
