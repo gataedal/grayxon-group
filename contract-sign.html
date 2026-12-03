@@ -121,8 +121,24 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
     $("signButton").disabled=!valid;
   }
   $("signButton").addEventListener("click", async () => {
-    // Finalization is deliberately disabled until the server-side immutable PDF signer is installed.
-    $("signMessage").textContent="La firma final aún no está habilitada. Grayxon está terminando la validación segura del documento; por favor, no cierres ni envíes una firma todavía.";
+    if (!verified || !$("acceptElectronic").checked) return;
+    let signatureData = "";
+    let signerName = contractData.party_name;
+    if (mode === "draw") signatureData = canvas.toDataURL("image/png");
+    if (mode === "upload") signatureData = uploadedData || "";
+    if (mode === "typed") signerName = $("typedName").value.trim();
+    $("signButton").disabled = true; $("signMessage").textContent = "Preparando el documento firmado…";
+    try {
+      const result = await call("grayxon-sign-finalize", {
+        token, method: mode, signature_data: signatureData,
+        signer_name: signerName, acceptance: true
+      });
+      $("signPanel").classList.add("hidden"); $("completePanel").classList.remove("hidden");
+      $("verificationCode").textContent = "Código de verificación: " + result.verification_code + " · Huella SHA-256: " + result.sha256;
+    } catch (error) {
+      $("signMessage").textContent = error.message;
+      $("signButton").disabled = false;
+    }
   });
   init();
 })();
