@@ -124,30 +124,15 @@ Deno.serve(async (req: Request) => {
 
     const verifiedAt = now.toISOString();
     const verificationExpiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
-    const { data: consumedChallenge, error: consumeError } = await service.from("gx_contract_signing_otps")
-      .update({ consumed_at: verifiedAt })
-      .eq("invitation_id", invitation.id)
-      .is("consumed_at", null)
-      .lt("attempts", challenge.max_attempts)
-      .select("invitation_id").maybeSingle();
+    const { data: consumed, error: consumeError } = await service.rpc("gx_consume_sign_otp", {
+      p_invitation_id: invitation.id,
+      p_code_hash: expectedHash,
+      p_verified_at: verifiedAt,
+      p_verification_expires_at: verificationExpiresAt,
+    });
     if (consumeError) throw consumeError;
-    if (!consumedChallenge) return json({ error: "Este código ya fue utilizado o alcanzó el límite de intentos. Solicita uno nuevo." }, 409);
-
-    const { data: verifiedInvitation, error: verificationError } = await service.from("gx_contract_signing_invitations")
-      .update({
-        email_verified_at: verifiedAt,
-        email_verification_expires_at: verificationExpiresAt,
-        updated_at: verifiedAt,
-      })
-      .eq("id", invitation.id)
-      .eq("status", "pending")
-      .lt("otp_failed_attempts", 5)
-      .gt("expires_at", verifiedAt)
-      .select("id")
-      .maybeSingle();
-    if (verificationError) throw verificationError;
-    if (!verifiedInvitation) {
-      return json({ error: "La invitación ya no está disponible. Solicita a Grayxon que envíe una nueva invitación." }, 409);
+    if (consumed !== true) {
+      return json({ error: "El código ya fue utilizado, reemplazado o la invitación ya no está disponible. Solicita un nuevo código o una nueva invitación." }, 409);
     }
 
     const { error: eventError } = await service.from("gx_contract_signing_events").insert({
