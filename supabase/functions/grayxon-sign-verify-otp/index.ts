@@ -19,6 +19,16 @@ const otpHash = async (code: string, pepper: string) => {
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(code));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 };
+const safeIp = (value: string | null) => {
+  if (!value) return null;
+  const candidate = value.trim();
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(candidate)) {
+    const parts = candidate.split(".").map(Number);
+    return parts.every((part) => part >= 0 && part <= 255) ? candidate : null;
+  }
+  if (!candidate.includes(":") || !/^[0-9a-fA-F:.]+$/.test(candidate)) return null;
+  try { new URL(\`http://[\${candidate}]/\`); return candidate; } catch { return null; }
+};
 const safeEqual = (a: string, b: string) => {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -117,6 +127,9 @@ Deno.serve(async (req: Request) => {
     const { error: eventError } = await service.from("gx_contract_signing_events").insert({
       invitation_id: invitation.id, contract_id: invitation.contract_id,
       event_type: "otp_verified",
+      verified_email: invitation.recipient_email,
+      ip_address: safeIp(req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null),
+      user_agent: (req.headers.get("user-agent") || "").slice(0, 1000) || null,
       metadata: { verification_expires_at: verificationExpiresAt },
     });
     if (eventError) throw eventError;
