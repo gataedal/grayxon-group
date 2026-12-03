@@ -105,7 +105,7 @@ Deno.serve(async (req: Request) => {
     }).eq("id", invitation.id);
 
     const transporter = nodemailer.createTransport({
-      host: "smtppro.zoho.com", port: 465, secure: true,
+      host: "smtp.zoho.com", port: 465, secure: true,
       auth: { user: "gerencia@grayxongroup.com", pass: smtpPass },
       connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 20000,
     });
