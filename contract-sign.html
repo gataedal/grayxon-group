@@ -84,6 +84,9 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
       let grayxonSignatureInserted = false;
       for (const line of documentLines) {
         if (/^\s*Firma:\s*/i.test(line) && !grayxonSignatureInserted) {
+          const label = document.createElement("div");
+          label.textContent = line;
+          documentHost.appendChild(label);
           const slot = document.createElement("div");
           slot.style.cssText = "min-height:86px;display:flex;align-items:flex-end;padding:8px 0";
           if (contractData.grayxon_signature) {
@@ -94,9 +97,6 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
             slot.appendChild(image);
           }
           documentHost.appendChild(slot);
-          const label = document.createElement("div");
-          label.textContent = line;
-          documentHost.appendChild(label);
           grayxonSignatureInserted = true;
           continue;
         }
