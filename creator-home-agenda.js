@@ -30,7 +30,7 @@ function ensureAgendaSection(){
  return section;
 }
 let agendaRequest=null,agendaLoadedAt=new Map(),agendaRefreshQueued=false;
-const AGENDA_CACHE_TTL=30*1000;
+const AGENDA_CACHE_TTL=2*60*1000;
 function readAgendaCache(uid){
  try{const raw=localStorage.getItem('gx_creator_agenda_'+uid);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||!Array.isArray(saved.items))return null;const items=saved.items.map(x=>({...x,date:dateOf(x.date)})).filter(x=>x.date);items.savedAt=Number(saved.savedAt)||0;return items;}
  catch(_){return null;}
@@ -45,8 +45,6 @@ function renderUpcoming(host,items){
  host.querySelectorAll('[data-gx-agenda-type]').forEach(card=>card.addEventListener('click',()=>{const type=card.dataset.gxAgendaType,id=card.dataset.gxAgendaId,item=items.find(x=>x.type===type&&String(x.id)===String(id));if(type==='training'){nav('live-training');}else if(type==='event'){gxPendingEventTarget=id;gxPendingEventTab='overview';gxPendingEventMatchTarget=null;gxEventsSelectedId=null;nav('events');}else if(type==='mission'){nav('missions');}else openCalendar();}));
 }
 async function loadUpcomingActivities(forceRefresh=false){
- if(typeof ensureEventsGlobalRealtime==='function')ensureEventsGlobalRealtime();
- if(typeof ensureCreatorDashboardTrainingRealtime==='function')ensureCreatorDashboardTrainingRealtime();
  const section=ensureAgendaSection(),host=section?.querySelector('#gxCreatorEventHighlights'),uid=session?.user?.id;
  if(!host||!uid||profile?.role!=='creator'||current!=='space')return;
  ensureStyles();
