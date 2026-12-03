@@ -427,3 +427,64 @@ revoke all on function public.gx_commit_signed_contract(
 grant execute on function public.gx_commit_signed_contract(
   uuid, uuid, text, text, text, text, text, text, text, text, timestamptz, inet, text
 ) to service_role;
+
+
+-- Consume the currently stored OTP and mark email verification in one transaction.
+-- Re-check the hash under the same row locks used by resend/failed-attempt RPCs,
+-- so a stale code cannot consume a newer challenge during a concurrent resend.
+create or replace function public.gx_consume_sign_otp(
+  p_invitation_id uuid,
+  p_code_hash text,
+  p_verified_at timestamptz,
+  p_verification_expires_at timestamptz
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  otp_row public.gx_contract_signing_otps%rowtype;
+  invitation_row public.gx_contract_signing_invitations%rowtype;
+begin
+  select * into otp_row
+    from public.gx_contract_signing_otps
+   where invitation_id = p_invitation_id
+   for update;
+  if not found then return false; end if;
+
+  select * into invitation_row
+    from public.gx_contract_signing_invitations
+   where id = p_invitation_id
+   for update;
+  if not found
+     or invitation_row.status <> 'pending'
+     or invitation_row.expires_at <= p_verified_at
+     or invitation_row.otp_failed_attempts >= 5
+     or otp_row.code_hash <> p_code_hash
+     or otp_row.consumed_at is not null
+     or otp_row.expires_at <= p_verified_at
+     or otp_row.attempts >= otp_row.max_attempts then
+    return false;
+  end if;
+
+  update public.gx_contract_signing_otps
+     set consumed_at = p_verified_at
+   where invitation_id = p_invitation_id
+     and consumed_at is null;
+
+  update public.gx_contract_signing_invitations
+     set email_verified_at = p_verified_at,
+         email_verification_expires_at = p_verification_expires_at,
+         updated_at = p_verified_at
+   where id = p_invitation_id
+     and status = 'pending';
+
+  return true;
+end;
+$$;
+
+revoke all on function public.gx_consume_sign_otp(uuid, text, timestamptz, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.gx_consume_sign_otp(uuid, text, timestamptz, timestamptz)
+  to service_role;
