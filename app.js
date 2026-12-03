@@ -3616,6 +3616,14 @@ async function startGrayxonLiveKitTraining(training, options={}){
       mini.title=enabled?(kind==='audio'?'Micrófono encendido':'Cámara encendida'):(kind==='audio'?'Micrófono apagado':'Cámara apagada');
     }
   };
+  const syncLocalMediaControls=()=>{
+    const local=room?.localParticipant;
+    if(!local)return;
+    audioEnabled=!!local.isMicrophoneEnabled;
+    videoEnabled=!!local.isCameraEnabled;
+    setButton('audio',audioEnabled,'Micrófono encendido','Micrófono apagado');
+    setButton('video',videoEnabled,'Cámara encendida','Cámara apagada');
+  };
   const onTrack=(track,participant)=>{
     if(!track||!stage)return;
     if(track.kind==='video'){renderGrayxonLiveKitTrack(track,participant,stage);return;}
@@ -3730,21 +3738,57 @@ async function startGrayxonLiveKitTraining(training, options={}){
       if(video)video.style.display='block';
       if(video&&avatar)avatar.style.display='none';
     });
+    let screenShareActionBusy=false;
+    const getPublishedScreenShare=()=>{
+      const publication=room.localParticipant.getTrackPublication?.(LK.Track.Source.ScreenShare);
+      return publication?.track&&publication.track.mediaStreamTrack?.readyState!=='ended'?publication:null;
+    };
     const updateShareControl=active=>{
       shareTrack=!!active;
-      const label=active?'Dejar de compartir pantalla':'Compartir pantalla';
-      document.querySelectorAll('[data-gx-more="share"]').forEach(button=>{button.textContent=label;button.setAttribute('aria-pressed',String(!!active));});
+      const label=shareTrack?'Dejar de compartir pantalla':'Compartir pantalla';
+      document.querySelectorAll('[data-gx-more="share"]').forEach(button=>{
+        button.textContent=label;
+        button.setAttribute('aria-pressed',String(shareTrack));
+        button.setAttribute('aria-label',label);
+      });
+    };
+    const toggleScreenShare=async()=>{
+      if(screenShareActionBusy)return;
+      screenShareActionBusy=true;
+      const button=document.querySelector('[data-gx-more="share"]');
+      if(button)button.disabled=true;
+      try{
+        const active=!!getPublishedScreenShare();
+        await room.localParticipant.setScreenShareEnabled(!active);
+        updateShareControl(!!getPublishedScreenShare());
+      }catch(error){
+        updateShareControl(!!getPublishedScreenShare());
+        throw error;
+      }finally{
+        screenShareActionBusy=false;
+        if(button)button.disabled=false;
+      }
     };
     room.on(LK.RoomEvent.LocalTrackPublished,(publication,participant)=>{
       if(publication?.kind==='video'&&publication.track)renderGrayxonLiveKitTrack(publication.track,participant||room.localParticipant,stage);
       if(publication?.source===LK.Track.Source.ScreenShare||publication?.track?.source===LK.Track.Source.ScreenShare)updateShareControl(true);
       else if(publication?.source===LK.Track.Source.Camera&&mirrorEnabled)void applyMirror(true);
+      if(publication?.source===LK.Track.Source.Microphone||publication?.source===LK.Track.Source.Camera)syncLocalMediaControls();
     });
     room.on(LK.RoomEvent.LocalTrackUnpublished,publication=>{
       if(publication?.source===LK.Track.Source.ScreenShare||publication?.track?.source===LK.Track.Source.ScreenShare){
         updateShareControl(false);
         void restoreLocalCameraAfterShare(publication?.track);
       }
+      if(publication?.source===LK.Track.Source.Microphone||publication?.source===LK.Track.Source.Camera)syncLocalMediaControls();
+    });
+    // Keep local controls aligned even when LiveKit mutes/unmutes a track
+    // without publishing or unpublishing it.
+    room.on(LK.RoomEvent.TrackMuted,(_publication,participant)=>{
+      if(participant===room.localParticipant)syncLocalMediaControls();
+    });
+    room.on(LK.RoomEvent.TrackUnmuted,(_publication,participant)=>{
+      if(participant===room.localParticipant)syncLocalMediaControls();
     });
     room.on(LK.RoomEvent.ParticipantDisconnected,participant=>{const departedId=String(participant?.identity||participant?.sid||'');if(departedId)grayxonRaisedHands.delete(departedId);removeParticipant(participant);syncGrayxonLiveKitHandTiles(stage);});
     room.on(LK.RoomEvent.ParticipantConnected,participant=>{
@@ -3794,9 +3838,14 @@ async function startGrayxonLiveKitTraining(training, options={}){
           if(action==='chat'){const panel=$('.gx-chat-panel');if(!panel)return;const open=panel.hidden;panel.hidden=!open;panel.classList.toggle('hidden',!open);document.body.classList.toggle('gx-chat-open',open);button.setAttribute('aria-pressed',String(open));if(open){gxLiveChatMessageCount=0;updateGrayxonChatCounter();$('#gx-chat-input')?.focus();}return;}
           if(action==='reactions'){const menu=$('.gx-reactions-menu');const open=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!open));if(menu){menu.hidden=open;menu.classList.toggle('hidden',open);}return;}
           if(!joined){toast('La llamada todavía se está conectando…');return;}
-          if(action==='audio'){audioEnabled=!audioEnabled;await room.localParticipant.setMicrophoneEnabled(audioEnabled);setButton('audio',audioEnabled,'Micrófono encendido','Micrófono apagado');return;}
+          if(action==='audio'){
+            const next=!room.localParticipant.isMicrophoneEnabled;
+            await room.localParticipant.setMicrophoneEnabled(next);
+            syncLocalMediaControls();
+            return;
+          }
           if(action==='video'){
-            const previous=videoEnabled,next=!previous;
+            const previous=!!room.localParticipant.isCameraEnabled,next=!previous;
             const localTile=stage?.querySelector('[data-gx-livekit-tile="gx-livekit-local"]');
             const localAvatar=localTile?.querySelector('.gx-livekit-avatar');
             videoEnabled=next;
@@ -3818,7 +3867,7 @@ async function startGrayxonLiveKitTraining(training, options={}){
             }
             return;
           }
-          if(action==='share'){if(shareTrack){await room.localParticipant.setScreenShareEnabled(false);shareTrack=null;}else{await room.localParticipant.setScreenShareEnabled(true);shareTrack=true;}return;}
+          if(action==='share'){await toggleScreenShare();return;}
           if(action==='hand'){
             const previous=gxHandRaised;
             const next=!previous;
@@ -3940,39 +3989,37 @@ async function startGrayxonLiveKitTraining(training, options={}){
         toast('No se pudo aplicar el reflejo a la transmisión.');
       }
     };
-    const restoreLocalCameraAfterShare=async shareTrack=>{
+    const restoreLocalCameraAfterShare=async screenShareTrack=>{
       const localTile=stage?.querySelector('[data-gx-livekit-tile="gx-livekit-local"]');
       if(!localTile)return;
-      try{shareTrack?.detach?.().forEach(element=>element.remove());}catch(_){}
-      const cameraPublication=room.localParticipant.getTrackPublication?.(LK.Track.Source.Camera);
-      let cameraTrack=cameraPublication?.track;
-      // LiveKit puede dejar viva la pista local aunque los demás hayan perdido
-      // la publicación de cámara al cerrar la pantalla compartida. Si la cámara
-      // estaba encendida, forzamos una nueva publicación para todos.
-      if(room.localParticipant.isCameraEnabled){
-        try{
-          await room.localParticipant.setCameraEnabled(false);
-          await room.localParticipant.setCameraEnabled(true);
-          cameraTrack=room.localParticipant.getTrackPublication?.(LK.Track.Source.Camera)?.track;
-        }catch(error){console.warn('No se pudo volver a publicar la cámara al terminar de compartir pantalla:',error);}
-      }
+      try{screenShareTrack?.detach?.().forEach(element=>element.remove());}catch(_){}
+      const localIdentity=String(room.localParticipant.identity||'');
+      stage?.querySelectorAll('[data-gx-livekit-tile]').forEach(tile=>{
+        if(tile.dataset.gxLivekitIdentity===localIdentity&&tile.dataset.gxLivekitScreenShare==='true')tile.remove();
+      });
+      // Camera and screen sharing are independent publications. Do not stop
+      // and restart the camera when sharing ends: doing so can trigger device
+      // permission prompts, black frames and out-of-sync controls.
+      const cameraTrack=room.localParticipant.getTrackPublication?.(LK.Track.Source.Camera)?.track;
       const cameraKey=String(cameraTrack?.sid||cameraTrack?.mediaStreamTrack?.id||'');
+      const cameraOn=!!room.localParticipant.isCameraEnabled&&!!cameraTrack&&cameraTrack.mediaStreamTrack?.readyState!=='ended';
       localTile.querySelectorAll('video').forEach(video=>{
-        if(!cameraTrack||!cameraKey||video.dataset.gxLivekitTrack!==cameraKey)video.remove();
+        if(video.dataset.gxScreenShare==='true'||video.dataset.gxLivekitTrack!==cameraKey)video.remove();
       });
       const avatar=localTile.querySelector('.gx-livekit-avatar');
-      const cameraOn=!!room.localParticipant.isCameraEnabled&&!!cameraTrack&&cameraTrack.mediaStreamTrack?.readyState!=='ended';
       if(cameraOn){
         if(!localTile.querySelector('video[data-gx-livekit-track="'+CSS.escape(cameraKey)+'"]'))renderGrayxonLiveKitTrack(cameraTrack,room.localParticipant,stage);
         const cameraVideo=(cameraKey&&localTile.querySelector('video[data-gx-livekit-track="'+CSS.escape(cameraKey)+'"]'))||getLocalCameraVideo(localTile,cameraTrack);
-        if(cameraVideo){cameraVideo.style.display='block';cameraVideo.style.visibility='visible';cameraVideo.style.transform='';}
+        if(cameraVideo){cameraVideo.style.display='block';cameraVideo.style.visibility='visible';}
         if(avatar){avatar.style.display='none';avatar.style.visibility='hidden';}
-        if(mirrorEnabled)await applyMirror(true);
       }else{
         localTile.querySelectorAll('video').forEach(video=>video.remove());
         if(avatar){avatar.style.display='flex';avatar.style.visibility='visible';}
       }
+      syncLocalMediaControls();
     };
+    syncLocalMediaControls();
+    updateShareControl(!!getPublishedScreenShare());
     if(mirrorEnabled&&room.localParticipant.getTrackPublication?.(LK.Track.Source.Camera)?.track)void applyMirror(true);
     const fillDevices=async()=>{
       const cameraSelect=$('[data-gx-device-camera]'),micSelect=$('[data-gx-device-microphone]'),note=$('[data-gx-device-note]');
@@ -3995,7 +4042,7 @@ async function startGrayxonLiveKitTraining(training, options={}){
       }catch(error){if(note)note.textContent='No se pudieron listar los dispositivos: '+(error?.message||'permiso no disponible');}
     };
     const openDevices=async()=>{closeMoreMenu();closeModal(settingsModal);openModal(deviceModal);if(!document.getElementById('gx-device-settings-style')){const style=document.createElement('style');style.id='gx-device-settings-style';style.textContent='.gx-device-settings-modal,.gx-call-settings-modal{position:fixed;inset:0;z-index:100500;display:grid;place-items:center;padding:16px;background:#000b;box-sizing:border-box}.gx-device-settings-modal[hidden],.gx-call-settings-modal[hidden]{display:none!important}.gx-device-settings-card{width:min(100%,440px);max-height:min(85dvh,720px);overflow:auto;display:grid;gap:14px;padding:20px;border:1px solid #ffffff20;border-radius:18px;background:#101319;color:#f7f9fb;box-shadow:0 20px 60px #0009;font:14px/1.45 system-ui,sans-serif}.gx-device-settings-head{display:flex;align-items:center;justify-content:space-between;font-size:18px}.gx-device-settings-card label{display:grid;gap:7px;color:#cbd5e1}.gx-device-settings-card select{width:100%;min-height:44px;padding:10px;border:1px solid #39414c;border-radius:10px;background:#080b0f;color:#fff;font:inherit}.gx-device-settings-card button{min-height:42px;padding:10px 13px;border:1px solid #39414c;border-radius:10px;background:#171d25;color:#fff;font:inherit;font-weight:650}.gx-device-settings-card .gx-device-settings-head button{min-width:42px}.gx-device-settings-card .gx-device-check{display:flex;align-items:center;gap:10px}.gx-device-settings-actions{display:flex;gap:10px;flex-wrap:wrap}.gx-device-settings-actions button:last-child{background:#25F4EE;color:#061012;border-color:#25F4EE}.gx-device-settings-card p{margin:0;color:#aab5c4;font-size:12px}';document.head.appendChild(style);}await fillDevices();};
-    $('.gx-call-more-menu')?.querySelectorAll('[data-gx-more]').forEach(button=>{button.onclick=async()=>{const action=button.getAttribute('data-gx-more');try{if(action==='share'){await room.localParticipant.setScreenShareEnabled(!shareTrack);if(!shareTrack)updateShareControl(true);}else if(action==='participants'){toast('Participantes conectados: '+(room.remoteParticipants.size+1));}else if(action==='devices'){await openDevices();return;}else if(action==='settings'){closeMoreMenu();openModal(settingsModal);return;}}catch(e){console.warn('No se pudo ejecutar la opción de llamada:',action,e);toast(e?.message||'No se pudo completar la acción.');}closeMoreMenu();};});
+    $('.gx-call-more-menu')?.querySelectorAll('[data-gx-more]').forEach(button=>{button.onclick=async()=>{const action=button.getAttribute('data-gx-more');try{if(action==='share'){await toggleScreenShare();}else if(action==='participants'){toast('Participantes conectados: '+(room.remoteParticipants.size+1));}else if(action==='devices'){await openDevices();return;}else if(action==='settings'){closeMoreMenu();openModal(settingsModal);return;}}catch(e){console.warn('No se pudo ejecutar la opción de llamada:',action,e);toast(e?.message||'No se pudo completar la acción.');}closeMoreMenu();};});
     $('[data-gx-device-close]')?.addEventListener('click',()=>closeModal(deviceModal));
     $('[data-gx-settings-close]')?.addEventListener('click',()=>closeModal(settingsModal));
     $('[data-gx-settings-devices]')?.addEventListener('click',openDevices);
