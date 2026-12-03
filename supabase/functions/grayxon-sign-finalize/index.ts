@@ -217,7 +217,7 @@ Deno.serve(async (req: Request) => {
         const dims = adminSignatureImage.scale(Math.min(1, 165 / adminSignatureImage.width, 48 / adminSignatureImage.height));
         page.drawImage(adminSignatureImage, { x: margin, y: y - dims.height - 5, width: dims.width, height: dims.height });
         y -= dims.height + 12;
-        page.drawText("\${adminSignature.signer_name} · Representante legal", {
+        page.drawText(adminSignature.signer_name + " · Representante legal", {
           x: margin, y, size: 8, font, color: rgb(0.35,0.36,0.38),
         });
         y -= 20;
