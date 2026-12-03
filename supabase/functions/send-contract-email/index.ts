@@ -98,7 +98,17 @@ Deno.serve(async (req: Request) => {
       html: `<!doctype html><html lang="es"><body style="margin:0;background:#f4f4f4;padding:28px 12px;font-family:Arial,sans-serif;color:#171717"><div style="max-width:760px;margin:0 auto;background:#fff;padding:32px;border-radius:10px"><div style="border-bottom:3px solid #b58b42;padding-bottom:14px;margin-bottom:22px"><strong style="font-size:20px;letter-spacing:1px">GRAYXON GROUP</strong><div style="font-size:12px;color:#666;margin-top:5px">Documento contractual · ${escapeHtml(contract.contract_number)}</div></div><p>Hola ${escapeHtml(contract.party_name)},</p><p>Compartimos contigo el contrato generado para tu revisión. Por favor, verifica cuidadosamente la información y coordina con Grayxon cualquier ajuste antes de firmarlo.</p><hr style="border:0;border-top:1px solid #ddd;margin:24px 0"><div>${htmlBody}</div><hr style="border:0;border-top:1px solid #ddd;margin:24px 0"><p style="font-size:12px;color:#666">Grayxon Group S.A.S. · gerencia@grayxongroup.com · 301 749 9132</p></div></body></html>`,
     });
 
-    return json({ ok: true, message: `Contrato enviado a ${contract.party_email}.` });
+    const { error: statusError } = await supabase
+      .from("gx_contracts")
+      .update({ status: "sent", updated_at: new Date().toISOString() })
+      .eq("id", contractId);
+
+    if (statusError) {
+      console.error("send-contract-email: email sent but contract status update failed", statusError);
+      return json({ ok: true, warning: "El correo fue enviado, pero no se pudo actualizar el estado del contrato.", message: `Contrato enviado a ${contract.party_email}.` });
+    }
+
+    return json({ ok: true, message: `Contrato enviado a ${contract.party_email}. El estado quedó actualizado como enviado.` });
   } catch (error) {
     console.error("send-contract-email:", error);
     return json({ error: "No fue posible enviar el contrato. Revisa la configuración SMTP y los registros de la función." }, 500);
