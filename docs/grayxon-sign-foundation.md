@@ -28,6 +28,20 @@ The `gx-contract-documents` bucket is private. It accepts PDF, PNG and JPEG file
 
 The OTP functions require a new Supabase secret named `GRAYXON_OTP_PEPPER`, with at least 32 random characters. It is used as an HMAC key so a database-only disclosure does not make six-digit OTP hashes directly brute-forceable. This secret is not created or deployed by this branch; it must be configured securely before the OTP functions are deployed.
 
-## Follow-up implementation
+## Implemented in the current review branch
 
-This migration is only the data/security foundation. Invitation creation, OTP delivery/validation, public signing UI, PDF finalization, QR verification and admin UI integration must be implemented in subsequent isolated changes. Do not apply this migration to production until the complete flow and its security review are approved.
+The current branch adds the invitation and OTP Edge Functions, the public contract review/signing page, server-side PDF finalization, QR verification, and the limited admin contract-module integration. The finalization metadata and invitation consumption are committed through a single database function to prevent duplicate concurrent signatures.
+
+The admin module can create a short-lived signed URL for an administrator to download the final PDF. Public verification returns only the contract number, signed timestamp, verification code and SHA-256; it does not return the PDF or signer email.
+
+## Deployment and validation gates
+
+- Public functions `grayxon-sign-get-contract`, `grayxon-sign-otp`, `grayxon-sign-verify-otp`, `grayxon-sign-finalize`, and `grayxon-sign-verify-document` must be deployed with JWT verification disabled at the Edge Function gateway because they are invoked by unauthenticated recipients using the publishable key. Their own invitation-token and OTP checks remain mandatory.
+- `grayxon-sign-invite` must retain JWT verification and its server-side active-admin check.
+- Configure `GRAYXON_OTP_PEPPER` with at least 32 random characters before deploying OTP functions. Keep `SMTP_PASS` unchanged.
+- No migration or function has been deployed from this branch. No end-to-end or Deno type-check has yet been completed for these new functions.
+- The PDF is currently reconstructed from `rendered_body` using a new PDF layout. It does not yet reproduce the exact visual layout of the existing admin contract preview. This is a release blocker until checked against approved real contract samples and corrected or explicitly accepted.
+- The typed-name method currently uses a standard italic font, not a true handwritten font. This also requires visual review before production.
+- Validate concurrency, expiration, revocation, private storage, signed URL permissions, email delivery, and full signing/recovery flows in a non-production environment before any production migration or deployment.
+
+Do not apply this migration to production until all gates above are resolved and the user explicitly approves deployment.
