@@ -287,17 +287,17 @@
     if(!w)return alert('El navegador bloqueó la ventana. Permite ventanas emergentes para generar el documento.');
     const date=esc(c.variables?.FECHA_CONTRATO||new Date(c.created_at||Date.now()).toLocaleDateString('es-CO'));
     w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(c.contract_number)}</title><style>
-      @page{size:letter;margin:37mm 17mm 23mm}
+      @page{size:letter;margin:27mm 17mm 17mm}
       *{box-sizing:border-box}
       html,body{margin:0;padding:0;background:#fff}
-      body{font-family:Arial,Helvetica,sans-serif;color:#191919;font-size:9.6pt;line-height:1.43}
-      .page-header{position:fixed;top:-37mm;left:-17mm;right:-17mm;height:32mm;background-color:#171819;background-image:radial-gradient(ellipse at 18% 15%,rgba(255,255,255,.10),transparent 42%),repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(115deg,#101112 0%,#292a2b 48%,#101112 100%);overflow:hidden}
-      .page-header img{position:absolute;left:7mm;top:2.5mm;width:86mm;height:25mm;object-fit:contain;object-position:left center;z-index:1}
-      .page-header .nit{position:absolute;right:8mm;top:13mm;color:#e1e1e1;font-size:10pt;letter-spacing:.2px;z-index:1}
-      .page-header:after{content:'';position:absolute;left:0;right:0;bottom:0;height:1mm;background:#e4b34e}
+      body{font-family:Arial,Helvetica,sans-serif;color:#191919;font-size:9.5pt;line-height:1.42}
+      .page-header{position:fixed;top:-27mm;left:-17mm;right:-17mm;height:23mm;background-color:#171819;background-image:radial-gradient(ellipse at 18% 15%,rgba(255,255,255,.10),transparent 42%),repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(115deg,#101112 0%,#292a2b 48%,#101112 100%);overflow:hidden}
+      .page-header img{position:absolute;left:6mm;top:1mm;width:89mm;height:20mm;object-fit:contain;object-position:left center;z-index:1}
+      .page-header .nit{position:absolute;right:6mm;top:11mm;color:#e1e1e1;font-size:10pt;letter-spacing:.2px;z-index:1}
+      .page-header:after{content:'';position:absolute;left:0;right:0;bottom:0;height:.8mm;background:#e4b34e}
       .page-date{display:none}
-      .page-footer{position:fixed;bottom:-23mm;left:-17mm;right:-17mm;height:14mm;background-color:#171819;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(110deg,#101112,#292a2b 50%,#101112);border-top:1mm solid #e4b34e;color:#e2e2e2;display:flex;align-items:center;justify-content:center;font-size:9pt;letter-spacing:.1px}
-      .content{overflow-wrap:anywhere;font-size:9.6pt;line-height:1.43}
+      .page-footer{position:fixed;bottom:-17mm;left:-17mm;right:-17mm;height:12mm;background-color:#171819;background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px),linear-gradient(110deg,#101112,#292a2b 50%,#101112);border-top:.8mm solid #e4b34e;color:#e2e2e2;display:flex;align-items:center;justify-content:center;font-size:9pt;letter-spacing:.1px}
+      .content{overflow-wrap:anywhere;font-size:9.5pt;line-height:1.42}
       .doc-title{text-align:center;font-size:15pt;font-weight:800;letter-spacing:.2px;margin:0 0 1.5mm}
       .doc-subtitle{text-align:center;font-size:10.5pt;font-weight:700;margin:0 0 5mm}
       .clause-heading{font-weight:800;margin:3.6mm 0 1.3mm;break-after:avoid;page-break-after:avoid}
@@ -313,16 +313,16 @@
       .signature-line{margin:12mm 0 2mm;font-size:8.5pt;white-space:normal}
       .sig-gap{height:1mm}
       .contract-meta{font-size:8pt;color:#777;text-align:right;margin-bottom:3mm}
-      .page-number{position:fixed;bottom:-19mm;right:0;font-size:7.5pt;color:#ddd}
+      .page-number{position:fixed;bottom:-14mm;right:0;font-size:7.5pt;color:#ddd}
       .page-number:after{content:'Página ' counter(page)}
       @media screen{
-        body{width:215.9mm;min-height:279.4mm;margin:0 auto;padding:37mm 17mm 23mm;box-shadow:0 0 14px #999;position:relative}
-        .page-header{top:0;left:0;right:0;height:32mm}
+        body{width:215.9mm;min-height:279.4mm;margin:0 auto;padding:27mm 17mm 17mm;box-shadow:0 0 14px #999;position:relative}
+        .page-header{top:0;left:0;right:0;height:23mm}
         .page-footer{bottom:0;left:0;right:0}
-        .content{min-height:219mm}
+        .content{min-height:235mm}
       }
       @media print{.content{orphans:3;widows:3}}
-      </style></head><body><header class="page-header"><img src="${window.location.origin}/assets/grayxon-logo.png" alt="Grayxon Group"><div class="nit">NIT 901.941.999-8</div></header><main><div class="contract-meta">Documento: ${esc(c.contract_number)} · Generado: ${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div><div class="content">${formatContractBody(c.rendered_body)}</div></main><footer class="page-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer><div class="page-number"></div><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
+      </style></head><body><header class="page-header"><img src="${window.location.origin}/assets/grayxon-logo.png" alt="Grayxon Group"><div class="nit">NIT 901.941.999-8</div></header><main><div class="contract-meta">Documento: ${esc(c.contract_number)} · Generado: ${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div><div class="content">${formatContractBody(c.rendered_body)}</div></main><footer class="page-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer><div class="page-number"></div><script>window.onload=()=>{const logo=document.querySelector('.page-header img');const ready=logo?.decode?logo.decode().catch(()=>{}):Promise.resolve();ready.then(()=>setTimeout(()=>window.print(),500));};<\/script></body></html>`);
     w.document.close();
   }
   async function refresh(){try{await load();renderTab()}catch(e){root.innerHTML='<div class="gxc-empty">No fue posible cargar los contratos: '+esc(e.message)+'</div>';}}
