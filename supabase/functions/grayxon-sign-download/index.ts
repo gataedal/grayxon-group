@@ -34,12 +34,12 @@ Deno.serve(async (req: Request) => {
     });
     const { data: invitation, error: invitationError } = await service
       .from("gx_contract_signing_invitations")
-      .select("id, status, consumed_at, expires_at")
+      .select("id, status, consumed_at, email_verified_at, email_verification_expires_at")
       .eq("token_hash", await sha256(token))
       .maybeSingle();
 
     if (invitationError) throw invitationError;
-    if (!invitation || invitation.status !== "signed" || !invitation.consumed_at) {
+    if (!invitation || invitation.status !== "signed" || !invitation.consumed_at || !invitation.email_verified_at || !invitation.email_verification_expires_at || new Date(invitation.email_verification_expires_at).getTime() <= Date.now()) {
       return json({ error: "Este contrato todavía no tiene una firma finalizada." }, 403);
     }
 
