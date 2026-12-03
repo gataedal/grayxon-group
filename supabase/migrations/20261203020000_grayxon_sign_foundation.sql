@@ -188,6 +188,10 @@ declare
   next_attempt integer;
   next_total integer;
 begin
+  -- Serialize every OTP operation for this invitation, including first-send races
+  -- where the OTP row does not exist yet and therefore cannot be row-locked.
+  perform pg_advisory_xact_lock(hashtextextended(p_invitation_id::text, 0));
+
   select * into otp_row
     from public.gx_contract_signing_otps
    where invitation_id = p_invitation_id
@@ -247,6 +251,10 @@ declare
   window_start timestamptz;
   send_count integer;
 begin
+  -- Serialize every OTP operation for this invitation, including first-send races
+  -- where the OTP row does not exist yet and therefore cannot be row-locked.
+  perform pg_advisory_xact_lock(hashtextextended(p_invitation_id::text, 0));
+
   select * into otp_row
     from public.gx_contract_signing_otps
    where invitation_id = p_invitation_id
@@ -448,6 +456,10 @@ declare
   otp_row public.gx_contract_signing_otps%rowtype;
   invitation_row public.gx_contract_signing_invitations%rowtype;
 begin
+  -- Serialize every OTP operation for this invitation, including first-send races
+  -- where the OTP row does not exist yet and therefore cannot be row-locked.
+  perform pg_advisory_xact_lock(hashtextextended(p_invitation_id::text, 0));
+
   select * into otp_row
     from public.gx_contract_signing_otps
    where invitation_id = p_invitation_id
