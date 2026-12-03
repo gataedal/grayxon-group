@@ -222,7 +222,7 @@
       *{box-sizing:border-box}
       body{font-family:Arial,Helvetica,sans-serif;color:#151515;margin:0;font-size:10.5pt;line-height:1.48}
       .page-header{position:fixed;top:-35mm;left:-18mm;right:-18mm;height:31mm;background:#111;overflow:hidden}
-      .page-header img{width:100%;height:100%;object-fit:cover;display:block}
+      .page-header img{position:absolute;left:9mm;top:3mm;width:66mm;height:24mm;object-fit:contain;object-position:left center;display:block}.page-header:after{content:'';position:absolute;left:9mm;right:9mm;bottom:3mm;height:1px;background:#ddd;opacity:.85}
       .page-date{position:absolute;right:18mm;top:13mm;width:43%;text-align:center;color:#eee;font-family:Georgia,serif;font-size:12pt;text-shadow:0 1px 2px #000}
       .page-footer{position:fixed;bottom:-18mm;left:-18mm;right:-18mm;height:12mm;background:#111;color:#eee;border-top:2px solid #b58b42;display:flex;align-items:center;justify-content:center;font-size:9pt;letter-spacing:.2px}
       .content{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10.2pt;line-height:1.5}
