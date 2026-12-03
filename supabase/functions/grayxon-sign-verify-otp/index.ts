@@ -1,0 +1,124 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
+  status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+});
+const sha256 = async (value: string) => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+};
+const otpHash = async (code: string, pepper: string) => {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(code));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+};
+const safeEqual = (a: string, b: string) => {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
+
+  try {
+    const { token, code } = await req.json().catch(() => ({}));
+    if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token) ||
+        typeof code !== "string" || !/^\d{6}$/.test(code)) {
+      return json({ error: "El enlace o el código no son válidos." }, 400);
+    }
+
+    const url = Deno.env.get("SUPABASE_URL");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const pepper = Deno.env.get("GRAYXON_OTP_PEPPER");
+    if (!url || !serviceKey || !pepper || pepper.length < 32) {
+      return json({ error: "El servicio de verificación no está disponible." }, 503);
+    }
+    const service = createClient(url, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const tokenHash = await sha256(token);
+    const { data: invitation, error: invitationError } = await service
+      .from("gx_contract_signing_invitations")
+      .select("id, contract_id, status, expires_at")
+      .eq("token_hash", tokenHash).maybeSingle();
+    if (invitationError || !invitation || invitation.status !== "pending") {
+      return json({ error: "No fue posible validar el enlace." }, 404);
+    }
+
+    const now = new Date();
+    if (new Date(invitation.expires_at).getTime() <= now.getTime()) {
+      await service.from("gx_contract_signing_invitations")
+        .update({ status: "expired", updated_at: now.toISOString() }).eq("id", invitation.id);
+      await service.from("gx_contract_signing_events").insert({
+        invitation_id: invitation.id, contract_id: invitation.contract_id,
+        event_type: "invitation_expired",
+      });
+      return json({ error: "La invitación venció. Solicita una nueva a Grayxon." }, 410);
+    }
+
+    const { data: challenge, error: challengeError } = await service
+      .from("gx_contract_signing_otps")
+      .select("code_hash, expires_at, attempts, max_attempts, consumed_at")
+      .eq("invitation_id", invitation.id).maybeSingle();
+    if (challengeError) throw challengeError;
+    if (!challenge || challenge.consumed_at) {
+      return json({ error: "Solicita un nuevo código de verificación." }, 409);
+    }
+    if (challenge.attempts >= challenge.max_attempts) {
+      return json({ error: "Se alcanzó el máximo de intentos. Solicita un nuevo código más tarde." }, 429);
+    }
+    if (new Date(challenge.expires_at).getTime() <= now.getTime()) {
+      return json({ error: "El código venció. Solicita uno nuevo." }, 410);
+    }
+
+    const expectedHash = await otpHash(code, pepper);
+    if (!safeEqual(expectedHash, challenge.code_hash)) {
+      const attempts = challenge.attempts + 1;
+      await service.from("gx_contract_signing_otps")
+        .update({ attempts }).eq("invitation_id", invitation.id);
+      await service.from("gx_contract_signing_events").insert({
+        invitation_id: invitation.id, contract_id: invitation.contract_id,
+        event_type: "otp_failed", metadata: { attempts },
+      });
+      return json({ error: "El código ingresado es incorrecto.", attempts_remaining: Math.max(0, challenge.max_attempts - attempts) }, 400);
+    }
+
+    const verifiedAt = now.toISOString();
+    const verificationExpiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+    const { error: consumeError } = await service.from("gx_contract_signing_otps")
+      .update({ consumed_at: verifiedAt })
+      .eq("invitation_id", invitation.id).is("consumed_at", null);
+    if (consumeError) throw consumeError;
+
+    const { error: verificationError } = await service.from("gx_contract_signing_invitations")
+      .update({
+        email_verified_at: verifiedAt,
+        email_verification_expires_at: verificationExpiresAt,
+        updated_at: verifiedAt,
+      }).eq("id", invitation.id).eq("status", "pending");
+    if (verificationError) throw verificationError;
+
+    const { error: eventError } = await service.from("gx_contract_signing_events").insert({
+      invitation_id: invitation.id, contract_id: invitation.contract_id,
+      event_type: "otp_verified",
+      verified_email: undefined,
+      metadata: { verification_expires_at: verificationExpiresAt },
+    });
+    if (eventError) throw eventError;
+
+    return json({ ok: true, verified: true, verification_expires_at: verificationExpiresAt });
+  } catch (error) {
+    console.error("grayxon-sign-verify-otp:", error);
+    return json({ error: "No fue posible validar el código." }, 500);
+  }
+});
