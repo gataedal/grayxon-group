@@ -286,10 +286,10 @@
     root.querySelector('.gxc-preview-overlay')?.remove();
     const overlay=document.createElement('div');
     overlay.className='gxc-preview-overlay';
-    overlay.innerHTML=`<div class="gxc-preview-shell"><div class="gxc-preview-toolbar"><div><strong>Vista previa del contrato</strong><div class="gxc-muted">${esc(c.contract_number)} · ${esc(c.party_name)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="gxc-btn primary" data-sign-send>${c.variables?.firma_grayxon?'Enviar contrato firmado':'Firmar contrato'}</button><button type="button" class="gxc-btn" data-close-preview>Cerrar</button></div></div><article class="gxc-document"><header class="gxc-document-header"><img src="${window.location.origin}/assets/grayxon-logo.png" alt="Grayxon Group"><div class="gxc-document-nit">NIT 901.941.999-8</div></header><main class="gxc-document-content"><div class="contract-meta">Documento: ${esc(c.contract_number)} · Generado: ${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div>${formatContractBody(c.rendered_body,c.variables?.firma_grayxon)}</main><footer class="gxc-document-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer></article></div>`;
+    overlay.innerHTML=`<div class="gxc-preview-shell"><div class="gxc-preview-toolbar"><div><strong>Vista previa del contrato</strong><div class="gxc-muted">${esc(c.contract_number)} · ${esc(c.party_name)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="gxc-btn primary" data-sign-send>${c.variables?.firma_grayxon?'Enviar invitación de firma':'Firmar contrato Grayxon'}</button><button type="button" class="gxc-btn" data-close-preview>Cerrar</button></div></div><article class="gxc-document"><header class="gxc-document-header"><img src="${window.location.origin}/assets/grayxon-logo.png" alt="Grayxon Group"><div class="gxc-document-nit">NIT 901.941.999-8</div></header><main class="gxc-document-content"><div class="contract-meta">Documento: ${esc(c.contract_number)} · Generado: ${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div>${formatContractBody(c.rendered_body,c.variables?.firma_grayxon)}</main><footer class="gxc-document-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer></article></div>`;
     root.appendChild(overlay);
     overlay.querySelector('[data-close-preview]').onclick=()=>overlay.remove();
-    overlay.querySelector('[data-sign-send]').onclick=()=>{if(c.variables?.firma_grayxon){sendSignedContract(c.id,overlay.querySelector('[data-sign-send]'));}else openSignatureDialog(c,overlay);};
+    overlay.querySelector('[data-sign-send]').onclick=()=>{if(c.variables?.firma_grayxon){sendSigningInvitation(c.id,overlay.querySelector('[data-sign-send]'));}else openSignatureDialog(c,overlay);};
     overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
     const closeOnEscape=event=>{if(event.key==='Escape'){overlay.remove();document.removeEventListener('keydown',closeOnEscape);}};
     document.addEventListener('keydown',closeOnEscape);
@@ -309,8 +309,20 @@
     modal.querySelector('[data-cancel-sign]').onclick=()=>modal.remove();
     modal.querySelector('[data-confirm-sign]').onclick=async()=>{if(!hasInk)return alert('Agrega tu firma antes de continuar.');const signature=canvas.toDataURL('image/png');const btn=modal.querySelector('[data-confirm-sign]');btn.disabled=true;btn.textContent='Guardando firma…';try{const current=contracts.find(x=>x.id===c.id)||c;const trimmedSignature=await trimSignatureData(signature);const variables={...(current.variables||{}),firma_grayxon:trimmedSignature};const {error}=await client().from('gx_contracts').update({variables,updated_at:new Date().toISOString()}).eq('id',c.id);if(error)throw error;const updated={...current,variables};Object.assign(c,updated);const idx=contracts.findIndex(x=>x.id===c.id);if(idx>=0)contracts[idx]=updated;modal.remove();previewOverlay.remove();showContractPreview(updated);await refresh();}catch(error){btn.disabled=false;btn.textContent='Confirmar firma';alert('No fue posible guardar la firma: '+(error.message||''));}};
   }
-  async function invokeContractSend(id){const {data,error}=await client().functions.invoke('send-contract-email',{body:{contract_id:id}});if(error)throw error;if(data?.error)throw new Error(data.error);return {data};}
-  async function sendSignedContract(id,button){if(!confirm('¿Enviar el contrato firmado a '+(contracts.find(x=>x.id===id)?.party_email||'el correo registrado')+'?'))return;button.disabled=true;try{const result=await invokeContractSend(id);await refresh();alert([result.data?.message||'Contrato enviado correctamente.',result.data?.warning].filter(Boolean).join('\\n'));}catch(error){alert('No fue posible enviar el contrato: '+(error.message||'Error desconocido'));}finally{button.disabled=false;}}
+  async function sendSigningInvitation(id,button){
+    const contract=contracts.find(x=>x.id===id);
+    if(!contract?.party_email)return alert('Este contrato no tiene un correo de destinatario.');
+    if(!confirm('¿Enviar una invitación segura para revisar y firmar el contrato a '+contract.party_email+'?'))return;
+    button.disabled=true;
+    try{
+      const {data,error}=await client().functions.invoke('grayxon-sign-invite',{body:{contract_id:id}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      await refresh();
+      alert(data?.message||'Invitación de firma enviada correctamente.');
+    }catch(error){alert('No fue posible enviar la invitación: '+(error.message||'Error desconocido'));}
+    finally{button.disabled=false;}
+  }
   function trimSignatureData(dataUrl){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{try{const source=document.createElement('canvas');source.width=img.naturalWidth;source.height=img.naturalHeight;const sourceCtx=source.getContext('2d',{willReadFrequently:true});sourceCtx.drawImage(img,0,0);const pixels=sourceCtx.getImageData(0,0,source.width,source.height).data;let minX=source.width,minY=source.height,maxX=-1,maxY=-1;for(let y=0;y<source.height;y++){for(let x=0;x<source.width;x++){const i=(y*source.width+x)*4;if(pixels[i+3]>24&&(pixels[i]<242||pixels[i+1]<242||pixels[i+2]<242)){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}}}if(maxX<0)return resolve(dataUrl);const pad=Math.max(8,Math.round(Math.max(maxX-minX+1,maxY-minY+1)*.06));minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);maxX=Math.min(source.width-1,maxX+pad);maxY=Math.min(source.height-1,maxY+pad);const out=document.createElement('canvas');out.width=maxX-minX+1;out.height=maxY-minY+1;out.getContext('2d').drawImage(source,minX,minY,out.width,out.height,0,0,out.width,out.height);resolve(out.toDataURL('image/png'));}catch(e){reject(e);}};img.onerror=reject;img.src=dataUrl;});}
   function formatContractBody(text,signatureData){
     const lines=String(text||'').split(/\r?\n/);
