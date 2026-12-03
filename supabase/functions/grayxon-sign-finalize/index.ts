@@ -297,6 +297,26 @@ Deno.serve(async (req: Request) => {
       p_user_agent: userAgent,
     });
     if (commitError) {
+      // A transport error can happen after Postgres committed the transaction.
+      // Check the durable record before deleting the uploaded PDF.
+      const { data: committedDocument, error: confirmationError } = await service
+        .from("gx_contract_signed_documents")
+        .select("id, sha256, verification_code, signed_at")
+        .eq("invitation_id", invitation.id)
+        .maybeSingle();
+      if (confirmationError) {
+        console.error("grayxon-sign-finalize: commit confirmation failed", confirmationError);
+        return json({ error: "La firma quedó pendiente de confirmación. Conservamos el documento para evitar perder el registro; contacta a Grayxon antes de volver a firmar." }, 503);
+      }
+      if (committedDocument && committedDocument.sha256 === documentHash) {
+        return json({
+          ok: true,
+          signed: true,
+          verification_code: committedDocument.verification_code,
+          sha256: committedDocument.sha256,
+          signed_at: committedDocument.signed_at,
+        });
+      }
       await service.storage.from("gx-contract-documents").remove([storagePath]);
       throw commitError;
     }
