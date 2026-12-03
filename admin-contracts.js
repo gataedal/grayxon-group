@@ -335,7 +335,17 @@
       if(data?.error)throw new Error(data.error);
       await refresh();
       alert(data?.message||'Invitación de firma enviada correctamente.');
-    }catch(error){alert('No fue posible enviar la invitación: '+(error.message||'Error desconocido'));}
+    }catch(error){
+      let message=error.message||'Error desconocido';
+      const response=error.context;
+      if(response&&typeof response.clone==='function'){
+        try{
+          const payload=await response.clone().json();
+          if(payload?.error)message=payload.error;
+        }catch(_){}
+      }
+      alert('No fue posible enviar la invitación: '+message);
+    }
     finally{button.disabled=false;}
   }
   function trimSignatureData(dataUrl){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{try{const source=document.createElement('canvas');source.width=img.naturalWidth;source.height=img.naturalHeight;const sourceCtx=source.getContext('2d',{willReadFrequently:true});sourceCtx.drawImage(img,0,0);const pixels=sourceCtx.getImageData(0,0,source.width,source.height).data;let minX=source.width,minY=source.height,maxX=-1,maxY=-1;for(let y=0;y<source.height;y++){for(let x=0;x<source.width;x++){const i=(y*source.width+x)*4;if(pixels[i+3]>24&&(pixels[i]<242||pixels[i+1]<242||pixels[i+2]<242)){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}}}if(maxX<0)return resolve(dataUrl);const pad=Math.max(8,Math.round(Math.max(maxX-minX+1,maxY-minY+1)*.06));minX=Math.max(0,minX-pad);minY=Math.max(0,minY-pad);maxX=Math.min(source.width-1,maxX+pad);maxY=Math.min(source.height-1,maxY+pad);const out=document.createElement('canvas');out.width=maxX-minX+1;out.height=maxY-minY+1;out.getContext('2d').drawImage(source,minX,minY,out.width,out.height,0,0,out.width,out.height);resolve(out.toDataURL('image/png'));}catch(e){reject(e);}};img.onerror=reject;img.src=dataUrl;});}
