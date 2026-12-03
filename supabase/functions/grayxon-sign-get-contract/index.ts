@@ -15,7 +15,7 @@ const sha256 = async (value: string) => {
 const safeIp = (value: string | null) => {
   if (!value) return null;
   const candidate = value.trim();
-  if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(candidate)) {
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(candidate)) {
     const parts = candidate.split(".").map(Number);
     return parts.every((part) => part >= 0 && part <= 255) ? candidate : null;
   }
