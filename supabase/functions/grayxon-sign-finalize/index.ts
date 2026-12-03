@@ -134,18 +134,43 @@ Deno.serve(async (req: Request) => {
     page.drawText(`Contrato ${String(contract.contract_number || "")}`, { x: margin, y, size: 10, font: bold, color: rgb(0.35,0.36,0.38) });
     y -= 28;
 
+    const grayxonData = typeof contract.variables?.firma_grayxon === "string" ? contract.variables.firma_grayxon : "";
+    const grayxonMatch = grayxonData.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+    if (!grayxonMatch) return json({ error: "El contrato no contiene la firma del representante legal." }, 422);
+    const grayxonRaw = atob(grayxonMatch[2]);
+    if (grayxonRaw.length > 2 * 1024 * 1024) return json({ error: "La firma de Grayxon supera el tamaño permitido." }, 422);
+    const grayxonBytes = Uint8Array.from(grayxonRaw, (c) => c.charCodeAt(0));
+    const grayxonImage = grayxonMatch[1] === "png"
+      ? await pdf.embedPng(grayxonBytes)
+      : await pdf.embedJpg(grayxonBytes);
+
     const lines = contractText.split(/\r?\n/);
     const signatureLineIndexes = lines.reduce((indexes, line, index) => {
       if (/^\s*Firma:\s*/i.test(line)) indexes.push(index);
       return indexes;
     }, [] as number[]);
+    const grayxonSignatureLineIndex = signatureLineIndexes[0];
     const recipientSignatureLineIndex = signatureLineIndexes.length > 1
       ? signatureLineIndexes[signatureLineIndexes.length - 1]
-      : signatureLineIndexes[0];
+      : undefined;
+    let grayxonSignatureAdded = false;
     let recipientSignatureAdded = false;
     for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
       const line = lines[lineIndex].trimEnd();
-      if (lineIndex === recipientSignatureLineIndex && !recipientSignatureAdded) {
+      if (lineIndex === grayxonSignatureLineIndex) {
+        drawWrapped(line || "Firma:", bold, 10);
+        if (y < margin + 90) addPage();
+        const dims = grayxonImage.scale(Math.min(1, 165 / grayxonImage.width, 48 / grayxonImage.height));
+        page.drawImage(grayxonImage, { x: margin, y: y - dims.height - 5, width: dims.width, height: dims.height });
+        y -= dims.height + 12;
+        page.drawText("Edwar Alejandro Graciano Taborda · Representante legal", {
+          x: margin, y, size: 8, font, color: rgb(0.35,0.36,0.38),
+        });
+        y -= 20;
+        grayxonSignatureAdded = true;
+        continue;
+      }
+      if (lineIndex === recipientSignatureLineIndex) {
         drawWrapped(line || "Firma del contratista:", bold, 10);
         if (y < margin + 100) addPage();
         if (signerImage.type === "typed") {
@@ -168,9 +193,17 @@ Deno.serve(async (req: Request) => {
       drawWrapped(line, heading ? bold : font, heading ? 10.5 : 9.8);
     }
 
+    if (!grayxonSignatureAdded) {
+      if (y < margin + 90) addPage();
+      y -= 15;
+      page.drawImage(grayxonImage, { x: margin, y: y - 42, width: 145, height: 42 });
+      y -= 55;
+      page.drawText("Edwar Alejandro Graciano Taborda · Representante legal", { x: margin, y, size: 8, font });
+      y -= 18;
+    }
     if (!recipientSignatureAdded) {
-      if (y < margin + 150) addPage();
-      y -= 20;
+      if (y < margin + 120) addPage();
+      y -= 15;
       page.drawText("FIRMA DEL CONTRATISTA", { x: margin, y, size: 9, font: bold });
       y -= 18;
       if (signerImage.type === "typed") {
@@ -182,24 +215,6 @@ Deno.serve(async (req: Request) => {
       }
       y -= 75;
       page.drawText(signerName, { x: margin, y, size: 9, font: bold });
-    }
-
-    const grayxonData = typeof contract.variables?.firma_grayxon === "string" ? contract.variables.firma_grayxon : "";
-    const grayxonMatch = grayxonData.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
-    if (grayxonMatch) {
-      const raw = atob(grayxonMatch[2]);
-      if (raw.length <= 2 * 1024 * 1024) {
-        const bytes = Uint8Array.from(raw, (c) => c.charCodeAt(0));
-        const img = grayxonMatch[1] === "png" ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
-        const dims = img.scale(Math.min(1, 165 / img.width, 48 / img.height));
-        if (y < margin + dims.height + 35) addPage();
-        y -= 15;
-        page.drawText("POR GRAYXON GROUP S.A.S.", { x: margin, y, size: 9, font: bold });
-        y -= 8 + dims.height;
-        page.drawImage(img, { x: margin, y, width: dims.width, height: dims.height });
-        y -= 14;
-        page.drawText("Representante legal", { x: margin, y, size: 8, font });
-      }
     }
 
     const signedAt = now.toISOString();
