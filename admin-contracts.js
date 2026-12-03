@@ -175,7 +175,7 @@
     "Correo: gerencia@grayxongroup.com",
     "Teléfono: 301 749 9132"
   ].join('\n');
-  let root=null,templates=[],contracts=[],signedDocuments=[],adminSignatures=[],activeTab='new';
+  let root=null,templates=[],contracts=[],signedDocuments=[],adminSignatures=[],activeTab='new',signingStatusTimer=null;
   const vars=['NOMBRE_COMPLETO','DOCUMENTO','FECHA_CONTRATO','DIA_INICIO','MES_INICIO','ANIO_INICIO'];
   const styles=`
     .gxc-wrap{display:grid;gap:16px;color:#f3f4f6}.gxc-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.gxc-tabs{display:flex;gap:7px;flex-wrap:wrap}.gxc-tab,.gxc-btn{border:1px solid #343941;border-radius:10px;background:#15181d;color:#e8ebef;padding:10px 13px;font-weight:700;cursor:pointer}.gxc-tab.active,.gxc-btn.primary{background:#e6e7e9;color:#090a0b;border-color:#e6e7e9}.gxc-panel{border:1px solid #30343b;background:#0d0f12;border-radius:15px;padding:17px}.gxc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gxc-field{display:grid;gap:6px;min-width:0}.gxc-field.full{grid-column:1/-1}.gxc-field label{font-size:12px;color:#aeb5bf}.gxc-field input,.gxc-field select,.gxc-field textarea{width:100%;min-width:0;background:#080a0d;border:1px solid #39404a;border-radius:9px;padding:11px;color:#f5f6f8}.gxc-field textarea{min-height:180px;resize:vertical;line-height:1.5}.gxc-field textarea.gxc-template-body{min-height:430px;font-family:ui-monospace,monospace;font-size:12px}.gxc-muted{color:#9ba3af;font-size:12px;line-height:1.55}.gxc-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}.gxc-list{display:grid;gap:9px}.gxc-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #2b3038;border-radius:11px;padding:12px;background:#101318}.gxc-row strong{display:block;font-size:13px}.gxc-row small{display:block;color:#9ba3af;margin-top:4px}.gxc-empty{border:1px dashed #39404a;border-radius:12px;padding:25px;text-align:center;color:#9ba3af}.gxc-status{font-size:10px;border:1px solid #46505c;border-radius:99px;padding:5px 8px;color:#c9d0d9;white-space:nowrap}.gxc-note{padding:11px;border:1px solid #6b552b;background:#1c180f;border-radius:10px;color:#e5d3a4;font-size:12px;line-height:1.5;margin-bottom:12px}
@@ -297,15 +297,29 @@
   function showSavedContract(id){const c=contracts.find(x=>x.id===id);if(c)showContractPreview(c);}
   async function showContractPreview(c){
     root.querySelector('.gxc-preview-overlay')?.remove();
+    const signedRecord=signedDocuments.find(s=>s.contract_id===c.id);
+    let signedPdfUrl='';
+    if(signedRecord?.storage_path){
+      const {data}=await client().storage.from('gx-contract-documents').createSignedUrl(signedRecord.storage_path,120);
+      signedPdfUrl=data?.signedUrl||'';
+    }
     let adminSignaturePreview='';
     const adminSignatureRecord=adminSignatures.find(s=>s.contract_id===c.id);
-    if(adminSignatureRecord?.storage_path){const {data}=await client().storage.from('gx-contract-documents').createSignedUrl(adminSignatureRecord.storage_path,60);adminSignaturePreview=data?.signedUrl||'';}
+    if(adminSignatureRecord?.storage_path&&!signedRecord){
+      const {data}=await client().storage.from('gx-contract-documents').createSignedUrl(adminSignatureRecord.storage_path,60);
+      adminSignaturePreview=data?.signedUrl||'';
+    }
     const overlay=document.createElement('div');
     overlay.className='gxc-preview-overlay';
-    overlay.innerHTML=`<div class="gxc-preview-shell"><div class="gxc-preview-toolbar"><div><strong>Vista previa del contrato</strong><div class="gxc-muted">${esc(c.contract_number)} · ${esc(c.party_name)}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button type="button" class="gxc-btn primary" data-sign-send>${adminSignatures.some(s=>s.contract_id===c.id)?'Enviar invitación de firma':'Firmar como representante legal'}</button><button type="button" class="gxc-btn" data-close-preview>Cerrar</button></div></div><article class="gxc-document"><header class="gxc-document-header"><img src="${window.location.origin}/assets/grayxon-logo.png" alt="Grayxon Group"><div class="gxc-document-nit">NIT 901.941.999-8</div></header><main class="gxc-document-content"><div class="contract-meta">Documento: ${esc(c.contract_number)} · Generado: ${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div>${formatContractBody(c.rendered_body,adminSignaturePreview)}</main><footer class="gxc-document-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer></article></div>`;
+    overlay.dataset.contractId=c.id;
+    const signedView=signedRecord&&signedPdfUrl
+      ? '<iframe title="Contrato firmado por ambas partes" src="'+esc(signedPdfUrl)+'#toolbar=1&navpanes=0" style="display:block;width:100%;height:min(82vh,1100px);border:0;background:#fff"></iframe>'
+      : '<article class="gxc-document"><header class="gxc-document-header"><img src="'+window.location.origin+'/assets/grayxon-logo.png" alt="Grayxon Group"><div class="gxc-document-nit">NIT 901.941.999-8</div></header><main class="gxc-document-content"><div class="contract-meta">Documento: '+esc(c.contract_number)+' · Generado: '+new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')+'</div>'+formatContractBody(c.rendered_body,adminSignaturePreview)+'</main><footer class="gxc-document-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer></article>';
+    overlay.innerHTML='<div class="gxc-preview-shell"><div class="gxc-preview-toolbar"><div><strong>'+(signedRecord?'Documento firmado por ambas partes':'Vista previa del contrato')+'</strong><div class="gxc-muted">'+esc(c.contract_number)+' · '+esc(c.party_name)+(signedRecord?'<br>Firma de Grayxon y del contratista verificadas':'')+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">'+(signedRecord?'<button type="button" class="gxc-btn primary" data-download-final>Descargar PDF firmado</button>':'<button type="button" class="gxc-btn primary" data-sign-send>'+(adminSignatureRecord?'Enviar invitación de firma':'Firmar como representante legal')+'</button>')+'<button type="button" class="gxc-btn" data-close-preview>Cerrar</button></div></div>'+signedView+'</div>';
     root.appendChild(overlay);
     overlay.querySelector('[data-close-preview]').onclick=()=>overlay.remove();
-    overlay.querySelector('[data-sign-send]').onclick=()=>{if(adminSignatures.some(s=>s.contract_id===c.id)){sendSigningInvitation(c.id,overlay.querySelector('[data-sign-send]'));}else openSignatureDialog(c,overlay);};
+    overlay.querySelector('[data-sign-send]')?.addEventListener('click',()=>{if(adminSignatureRecord){sendSigningInvitation(c.id,overlay.querySelector('[data-sign-send]'));}else openSignatureDialog(c,overlay);});
+    overlay.querySelector('[data-download-final]')?.addEventListener('click',()=>downloadSignedDocument(c.id,overlay.querySelector('[data-download-final]')));
     overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
     const closeOnEscape=event=>{if(event.key==='Escape'){overlay.remove();document.removeEventListener('keydown',closeOnEscape);}};
     document.addEventListener('keydown',closeOnEscape);
@@ -385,6 +399,27 @@
     return html;
   }
   async function refresh(){try{await load();renderTab()}catch(e){root.innerHTML='<div class="gxc-empty">No fue posible cargar los contratos: '+esc(e.message)+'</div>';}}
+  function startSigningStatusRefresh(){
+    if(signingStatusTimer)clearInterval(signingStatusTimer);
+    signingStatusTimer=setInterval(async()=>{
+      if(!root||!root.isConnected)return;
+      const preview=root.querySelector('.gxc-preview-overlay[data-contract-id]');
+      const previewId=preview?.dataset.contractId||null;
+      const previousSigned=signedDocuments.map(d=>d.contract_id).sort().join('|');
+      const previousAdmin=adminSignatures.map(d=>d.contract_id).sort().join('|');
+      try{
+        await load();
+        const nextSigned=signedDocuments.map(d=>d.contract_id).sort().join('|');
+        const nextAdmin=adminSignatures.map(d=>d.contract_id).sort().join('|');
+        if(activeTab==='history'&&(previousSigned!==nextSigned||previousAdmin!==nextAdmin))renderTab();
+        if(previewId&&previousSigned!==nextSigned){
+          const updatedContract=contracts.find(item=>item.id===previewId);
+          if(updatedContract)await showContractPreview(updatedContract);
+        }
+      }catch(error){console.warn('Grayxon Sign: no fue posible actualizar el estado de firma automáticamente.',error);}
+    },12000);
+  }
   async function mount(){root=document.getElementById('gxContractsModule');if(!root)return;installStyles();root.innerHTML='<div class="gxc-empty">Cargando módulo de contratos…</div>';try{await load();shell();renderTab()}catch(e){root.innerHTML='<div class="gxc-empty">No fue posible cargar el módulo. Verifica que la migración de contratos esté instalada en Supabase. <br><small>'+esc(e.message)+'</small></div>';}}
+  startSigningStatusRefresh();
   window.GXContracts={mount};
 })();
