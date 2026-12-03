@@ -135,10 +135,17 @@ Deno.serve(async (req: Request) => {
     y -= 28;
 
     const lines = contractText.split(/\r?\n/);
+    const signatureLineIndexes = lines.reduce((indexes, line, index) => {
+      if (/^\s*Firma:\s*/i.test(line)) indexes.push(index);
+      return indexes;
+    }, [] as number[]);
+    const recipientSignatureLineIndex = signatureLineIndexes.length > 1
+      ? signatureLineIndexes[signatureLineIndexes.length - 1]
+      : signatureLineIndexes[0];
     let recipientSignatureAdded = false;
-    for (const rawLine of lines) {
-      const line = rawLine.trimEnd();
-      if (/^\s*Firma:\s*/i.test(line) && !recipientSignatureAdded) {
+    for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+      const line = lines[lineIndex].trimEnd();
+      if (lineIndex === recipientSignatureLineIndex && !recipientSignatureAdded) {
         drawWrapped(line || "Firma del contratista:", bold, 10);
         if (y < margin + 100) addPage();
         if (signerImage.type === "typed") {
