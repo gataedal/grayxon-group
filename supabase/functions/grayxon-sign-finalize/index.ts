@@ -291,6 +291,8 @@ Deno.serve(async (req: Request) => {
         : await (signerImage.type === "png" ? pdf.embedPng(signerImage.bytes) : pdf.embedJpg(signerImage.bytes)),
       signerImage.type === "typed",
     );
+    // La constancia continúa debajo del bloque de firmas, sin superponerse.
+    y = 500;
 
     if (y < 255) addPage();
     y -= 12;
