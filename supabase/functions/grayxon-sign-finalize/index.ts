@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
     const tokenHash = await sha256(new TextEncoder().encode(token));
     const { data: invitation, error: invitationError } = await service
       .from("gx_contract_signing_invitations")
-      .select("id, contract_id, recipient_name, recipient_email, status, expires_at, email_verified_at, email_verification_expires_at")
+      .select("id, contract_id, recipient_name, recipient_email, contract_snapshot, status, expires_at, email_verified_at, email_verification_expires_at")
       .eq("token_hash", tokenHash).maybeSingle();
     if (invitationError || !invitation || invitation.status !== "pending") {
       return json({ error: "La invitación ya no está disponible." }, 404);
@@ -84,16 +84,20 @@ Deno.serve(async (req: Request) => {
       return json({ error: "La verificación del correo venció. Debes verificarlo nuevamente." }, 403);
     }
 
-    const { data: contract, error: contractError } = await service
+    const { data: currentContract, error: contractError } = await service
       .from("gx_contracts")
-      .select("contract_number, party_name, party_email, rendered_body, variables, status")
+      .select("party_name, party_email, status")
       .eq("id", invitation.contract_id).maybeSingle();
-    if (contractError || !contract) return json({ error: "No se encontró el contrato." }, 404);
-    if (String(contract.party_email).toLowerCase() !== String(invitation.recipient_email).toLowerCase() ||
-        String(contract.party_name).trim() !== String(invitation.recipient_name).trim()) {
+    if (contractError || !currentContract) return json({ error: "No se encontró el contrato." }, 404);
+    const contract = invitation.contract_snapshot;
+    if (!contract || typeof contract.rendered_body !== "string" ||
+        String(contract.party_email).toLowerCase() !== String(invitation.recipient_email).toLowerCase() ||
+        String(contract.party_name).trim() !== String(invitation.recipient_name).trim() ||
+        String(currentContract.party_email).toLowerCase() !== String(invitation.recipient_email).toLowerCase() ||
+        String(currentContract.party_name).trim() !== String(invitation.recipient_name).trim()) {
       return json({ error: "Los datos del contrato cambiaron. Solicita una nueva invitación." }, 409);
     }
-    if (["signed", "cancelled"].includes(String(contract.status).toLowerCase())) {
+    if (["signed", "cancelled"].includes(String(currentContract.status).toLowerCase())) {
       return json({ error: "El contrato ya no está disponible para firma." }, 409);
     }
 
