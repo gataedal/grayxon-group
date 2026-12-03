@@ -226,7 +226,7 @@
       .page-date{position:absolute;right:18mm;top:13mm;width:43%;text-align:center;color:#eee;font-family:Georgia,serif;font-size:12pt;text-shadow:0 1px 2px #000}
       .page-footer{position:fixed;bottom:-18mm;left:-18mm;right:-18mm;height:12mm;background:#111;color:#eee;border-top:2px solid #b58b42;display:flex;align-items:center;justify-content:center;font-size:9pt;letter-spacing:.2px}
       .content{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10.2pt;line-height:1.5}
-      .contract-meta{font-size:8.5pt;color:#555;text-align:right;margin-bottom:5mm}
+      .contract-meta{font-size:8.5pt;color:#555;text-align:right;margin-bottom:5mm}.page-number{position:fixed;bottom:-10mm;right:0;font-size:9pt;color:#333}.page-number:after{content:'Página ' counter(page)}
       @media screen{body{max-width:210mm;margin:0 auto;padding:39mm 18mm 23mm;box-shadow:0 0 12px #aaa}.page-header{top:0;left:0;right:0;height:31mm}.page-footer{bottom:0;left:0;right:0}}
       @media print{.content{orphans:3;widows:3}}
       </style></head><body><header class="page-header"><img src="/assets/grayxon-logo.png" alt="Grayxon Group"><div class="page-date">\${date}</div></header><main><div class="contract-meta">Documento: \${esc(c.contract_number)} · Generado: \${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div><div class="content">\${esc(c.rendered_body)}</div></main><footer class="page-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
