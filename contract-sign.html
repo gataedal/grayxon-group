@@ -78,7 +78,32 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
       contractData = data.contract;
       $("recipient").textContent = escapeText(contractData.party_name);
       $("contractNumber").textContent = escapeText(contractData.contract_number);
-      $("document").textContent = escapeText(contractData.rendered_body);
+      const documentHost = $("document");
+      documentHost.replaceChildren();
+      const documentLines = String(contractData.rendered_body || "").split(/\\r?\\n/);
+      let grayxonSignatureInserted = false;
+      for (const line of documentLines) {
+        if (/^\\s*Firma:\\s*/i.test(line) && !grayxonSignatureInserted) {
+          const slot = document.createElement("div");
+          slot.style.cssText = "min-height:86px;display:flex;align-items:flex-end;padding:8px 0";
+          if (contractData.grayxon_signature) {
+            const image = document.createElement("img");
+            image.src = contractData.grayxon_signature;
+            image.alt = "Firma del representante legal de Grayxon";
+            image.style.cssText = "max-width:220px;max-height:76px;object-fit:contain;object-position:left bottom";
+            slot.appendChild(image);
+          }
+          documentHost.appendChild(slot);
+          const label = document.createElement("div");
+          label.textContent = line;
+          documentHost.appendChild(label);
+          grayxonSignatureInserted = true;
+          continue;
+        }
+        const row = document.createElement("div");
+        row.textContent = line || " ";
+        documentHost.appendChild(row);
+      }
       $("loading").classList.add("hidden"); $("workflow").classList.remove("hidden");
     } catch (error) { showFatal(error.message); }
   }
