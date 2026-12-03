@@ -178,8 +178,8 @@ as $$
   update public.gx_contract_signing_otps
      set attempts = gx_contract_signing_otps.attempts + 1
    where invitation_id = p_invitation_id
-     and attempts < max_attempts
-     and consumed_at is null
+     and gx_contract_signing_otps.attempts < gx_contract_signing_otps.max_attempts
+     and gx_contract_signing_otps.consumed_at is null
      and expires_at > now()
   returning gx_contract_signing_otps.attempts, gx_contract_signing_otps.max_attempts;
 $$;
