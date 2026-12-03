@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: invitation, error } = await service
       .from("gx_contract_signing_invitations")
-      .select("id, contract_id, status, expires_at, recipient_name")
+      .select("id, contract_id, status, expires_at, recipient_name, contract_snapshot")
       .eq("token_hash", await sha256(token)).maybeSingle();
 
     if (error || !invitation || invitation.status !== "pending") {
@@ -63,11 +63,14 @@ Deno.serve(async (req: Request) => {
       return json({ error: "La invitación venció. Solicita una nueva a Grayxon." }, 410);
     }
 
-    const { data: contract, error: contractError } = await service
+    const { data: currentContract, error: contractError } = await service
       .from("gx_contracts")
-      .select("contract_number, party_name, rendered_body, variables, status")
+      .select("status")
       .eq("id", invitation.contract_id).maybeSingle();
-    if (contractError || !contract || ["signed", "cancelled"].includes(String(contract.status).toLowerCase())) {
+    const contract = invitation.contract_snapshot;
+    if (contractError || !currentContract || !contract ||
+        typeof contract.rendered_body !== "string" ||
+        ["signed", "cancelled"].includes(String(currentContract.status).toLowerCase())) {
       return json({ error: "El contrato ya no está disponible para firma." }, 409);
     }
 
