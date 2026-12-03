@@ -1,0 +1,22 @@
+project_id = "vxyakhelhuikutepdjyn"
+
+# Public recipient endpoints authenticate through the single-use invitation token
+# and OTP challenge inside the function, not through a Supabase user session.
+[functions.grayxon-sign-get-contract]
+verify_jwt = false
+
+[functions.grayxon-sign-otp]
+verify_jwt = false
+
+[functions.grayxon-sign-verify-otp]
+verify_jwt = false
+
+[functions.grayxon-sign-finalize]
+verify_jwt = false
+
+[functions.grayxon-sign-verify-document]
+verify_jwt = false
+
+# Invitation creation remains restricted to an authenticated active administrator.
+[functions.grayxon-sign-invite]
+verify_jwt = true
