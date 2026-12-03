@@ -61,17 +61,25 @@ Deno.serve(async (req: Request) => {
 
     const { data: contract, error: contractError } = await supabase
       .from("gx_contracts")
-      .select("contract_number, party_name, party_email, template_name, rendered_body, created_at")
+      .select("contract_number, party_name, party_email, template_name, rendered_body, variables, created_at")
       .eq("id", contractId)
       .single();
 
     if (contractError || !contract) return json({ error: "No se encontró el contrato." }, 404);
     if (!contract.party_email) return json({ error: "Este contrato no tiene un correo electrónico de destinatario." }, 400);
+    const signatureData = typeof contract.variables?.firma_grayxon === "string" ? contract.variables.firma_grayxon : "";
+    const signatureMatch = signatureData.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+    if (!signatureMatch) return json({ error: "El contrato debe tener la firma del representante legal antes de enviarse." }, 400);
 
     const contractText = String(contract.rendered_body || "");
+    let signatureInserted = false;
     const htmlBody = contractText.split(/\r?\n/).map((line) => {
       const safe = escapeHtml(line);
       if (!line.trim()) return '<div style="height:8px"></div>';
+      if (!signatureInserted && /^\s*Firma:/i.test(line)) {
+        signatureInserted = true;
+        return `<div style="margin:38px 0 8px"><img src="cid:grayxon-signature" alt="Firma del representante legal" style="display:block;max-width:190px;max-height:70px;object-fit:contain"><div style="font-size:12px">${safe}</div></div>`;
+      }
       if (/^(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/.test(line.trim()) ||
           /^DÉCIMA (PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/.test(line.trim())) {
         return `<h3 style="font-size:15px;margin:22px 0 8px;color:#171717">${safe}</h3>`;
@@ -94,7 +102,8 @@ Deno.serve(async (req: Request) => {
       from: { name: "Grayxon Group", address: smtpFrom },
       to: { name: contract.party_name, address: contract.party_email },
       subject: `Contrato de prestación de servicios — ${contract.contract_number}`,
-      text: contractText,
+      text: contractText.replace(/Firma:/i, "Firma: [Firma del representante legal]"),
+      attachments: [{ filename: "firma-grayxon.png", content: signatureMatch[2], encoding: "base64", contentType: signatureMatch[1] === "jpeg" ? "image/jpeg" : "image/png", cid: "grayxon-signature" }],
       html: `<!doctype html><html lang="es"><body style="margin:0;background:#f4f4f4;padding:28px 12px;font-family:Arial,sans-serif;color:#171717"><div style="max-width:760px;margin:0 auto;background:#fff;padding:32px;border-radius:10px"><div style="border-bottom:3px solid #b58b42;padding-bottom:14px;margin-bottom:22px"><strong style="font-size:20px;letter-spacing:1px">GRAYXON GROUP</strong><div style="font-size:12px;color:#666;margin-top:5px">Documento contractual · ${escapeHtml(contract.contract_number)}</div></div><p>Hola ${escapeHtml(contract.party_name)},</p><p>Compartimos contigo el contrato generado para tu revisión. Por favor, verifica cuidadosamente la información y coordina con Grayxon cualquier ajuste antes de firmarlo.</p><hr style="border:0;border-top:1px solid #ddd;margin:24px 0"><div>${htmlBody}</div><hr style="border:0;border-top:1px solid #ddd;margin:24px 0"><p style="font-size:12px;color:#666">Grayxon Group S.A.S. · gerencia@grayxongroup.com · 301 749 9132</p></div></body></html>`,
     });
 
