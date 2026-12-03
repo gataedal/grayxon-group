@@ -12,6 +12,21 @@ const sha256 = async (value: string) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 };
+const safeIp = (value: string | null) => {
+  if (!value) return null;
+  const candidate = value.trim();
+  if (/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(candidate)) {
+    const parts = candidate.split(".").map(Number);
+    return parts.every((part) => part >= 0 && part <= 255) ? candidate : null;
+  }
+  if (!candidate.includes(":") || !/^[0-9a-fA-F:.]+$/.test(candidate)) return null;
+  try {
+    new URL(`http://[${candidate}]/`);
+    return candidate;
+  } catch {
+    return null;
+  }
+};
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -57,7 +72,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-    const ip = req.headers.get("cf-connecting-ip") || forwarded || null;
+    const ip = safeIp(req.headers.get("cf-connecting-ip") || forwarded || null);
     const userAgent = req.headers.get("user-agent") || null;
     await service.from("gx_contract_signing_events").insert({
       invitation_id: invitation.id,
