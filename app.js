@@ -9117,7 +9117,7 @@ function ensureEventsGlobalRealtime(){
       const changed=payload?.new?.id||payload?.old?.id;
       if(payload?.eventType==='DELETE'&&changed)gxEventsCache=gxEventsCache.filter(ev=>ev.id!==changed);
       else if(payload?.new?.id){const index=gxEventsCache.findIndex(ev=>ev.id===payload.new.id);if(index>=0)gxEventsCache[index]=payload.new;else gxEventsCache.push(payload.new);}
-      if(profile?.role==='creator'&&current==='space')loadCreatorDashboardEventHighlights().catch(e=>console.warn('Eventos dashboard Realtime:',e));
+      // Creator agenda refresh is handled by its dedicated, cache-aware Realtime channel.
       if(current==='events'){
         if(gxEventsSelectedId){
           const eventId=gxEventsSelectedId;
