@@ -338,8 +338,9 @@ Deno.serve(async (req: Request) => {
     page.drawText(verificationCode, {
       x: margin + 92, y: y + 36, size: 9, font: bold,
     });
-    const verificationUrl = `https://www.grayxongroup.com/contract-sign.html?verify=${verificationCode}`;
-    drawWrapped(verificationUrl, font, 6.5);
+    page.drawText(`https://www.grayxongroup.com/contract-sign.html?verify=${verificationCode}`, {
+      x: margin + 92, y: y + 10, size: 6.5, font,
+    });
     const pdfBytes = await pdf.save();
     const documentHash = await sha256(pdfBytes);
     const storagePath = `signed/${invitation.contract_id}/${crypto.randomUUID()}.pdf`;
