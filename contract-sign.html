@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#08090b">
 <title>Revisión y firma de contrato | Grayxon Group</title>
 <link rel="icon" type="image/png" href="./assets/favicon-32.png">
@@ -52,6 +53,7 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
   const params = new URLSearchParams(location.search);
   const token = params.get("token") || "";
   const verifyCode = params.get("verify") || "";
+  if (token) history.replaceState(null, "", location.pathname);
   let client, contractData = null, verified = false, mode = "draw", uploadedData = null, drawing = false, hasInk = false;
   const showFatal = (message) => { $("loading").classList.add("hidden"); $("workflow").classList.add("hidden"); $("errorPanel").classList.remove("hidden"); $("fatalError").textContent = message; };
   const call = async (name, body) => {
