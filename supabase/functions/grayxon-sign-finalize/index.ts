@@ -112,6 +112,7 @@ Deno.serve(async (req: Request) => {
       signerImage = decodeDataUrl(signatureData);
     }
 
+    const acceptanceText = "Declaro que he revisado el contrato, que la firma incorporada corresponde a mi voluntad y que acepto utilizar este mecanismo de firma electrónica para manifestar mi consentimiento. Reconozco que este proceso constituye una firma electrónica propia de Grayxon Group y no una firma digital certificada por una entidad de certificación acreditada.";
     const contractText = clean(String(contract.rendered_body || ""));
     if (!contractText.trim()) return json({ error: "El contrato no contiene texto para generar el documento final." }, 422);
     const signedAt = now.toISOString();
@@ -276,7 +277,6 @@ Deno.serve(async (req: Request) => {
       .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: false });
     if (uploadError) throw uploadError;
 
-    const acceptanceText = "Declaro que he revisado el contrato, que la firma incorporada corresponde a mi voluntad y que acepto utilizar este mecanismo de firma electrónica para manifestar mi consentimiento. Reconozco que este proceso constituye una firma electrónica propia de Grayxon Group y no una firma digital certificada por una entidad de certificación acreditada.";
     const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
     const rawIp = req.headers.get("cf-connecting-ip") || forwarded;
     const ipAddress = safeIp(rawIp);
