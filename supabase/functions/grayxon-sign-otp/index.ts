@@ -86,17 +86,17 @@ Deno.serve(async (req: Request) => {
     const code = makeCode();
     const expiresAt = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
     const resendAfter = new Date(now.getTime() + 60 * 1000).toISOString();
-    const { error: upsertError } = await service.from("gx_contract_signing_otps").upsert({
-      invitation_id: invitation.id,
-      code_hash: await otpHash(code, pepper),
-      expires_at: expiresAt,
-      sent_at: now.toISOString(),
-      resend_after: resendAfter,
-      attempts: 0,
-      max_attempts: 5,
-      consumed_at: null,
-    }, { onConflict: "invitation_id" });
-    if (upsertError) throw upsertError;
+    const { data: stored, error: storeError } = await service.rpc("gx_store_sign_otp", {
+      p_invitation_id: invitation.id,
+      p_code_hash: await otpHash(code, pepper),
+      p_expires_at: expiresAt,
+      p_sent_at: now.toISOString(),
+      p_resend_after: resendAfter,
+    });
+    if (storeError) throw storeError;
+    if (stored !== true) {
+      return json({ error: "Espera un momento antes de solicitar otro código." }, 429);
+    }
 
     await service.from("gx_contract_signing_invitations").update({
       email_verified_at: null,
