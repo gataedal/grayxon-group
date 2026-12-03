@@ -9,7 +9,7 @@ on:
       - "supabase/config.toml"
       - "supabase/functions/grayxon-sign-*/**"
       - "supabase/migrations/*grayxon_sign*"
-      - "supabase/tests/grayxon-sign-*.sql"
+      - "supabase/tests/grayxon-sign*"
       - ".github/workflows/grayxon-sign-checks.yml"
   push:
     branches: [feature/grayxon-sign-foundation-2026-12-03]
@@ -19,7 +19,7 @@ on:
       - "supabase/config.toml"
       - "supabase/functions/grayxon-sign-*/**"
       - "supabase/migrations/*grayxon_sign*"
-      - "supabase/tests/grayxon-sign-*.sql"
+      - "supabase/tests/grayxon-sign*"
       - ".github/workflows/grayxon-sign-checks.yml"
   workflow_dispatch:
 
