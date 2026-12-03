@@ -98,7 +98,6 @@
     "- Estructura operativa.",
     "- Bases de datos.",
     "",
-    "Esta obligación se mantiene incluso después de la terminación del contrato.",
     "",
     "DÉCIMA PRIMERA — Exclusividad y conflicto de intereses",
     "",
