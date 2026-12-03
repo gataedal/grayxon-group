@@ -24,6 +24,10 @@ The `gx-contract-documents` bucket is private. It accepts PDF, PNG and JPEG file
 - Audit records are written by trusted server-side functions. The application must not accept client-supplied IP addresses as authoritative; Edge Functions should derive request metadata.
 - Public verification must query by the verification code through a narrowly scoped server function and return only non-sensitive verification status. It must never return the document, recipient email, token, OTP, or audit metadata.
 
+## Required Edge Function secret
+
+The OTP functions require a new Supabase secret named `GRAYXON_OTP_PEPPER`, with at least 32 random characters. It is used as an HMAC key so a database-only disclosure does not make six-digit OTP hashes directly brute-forceable. This secret is not created or deployed by this branch; it must be configured securely before the OTP functions are deployed.
+
 ## Follow-up implementation
 
 This migration is only the data/security foundation. Invitation creation, OTP delivery/validation, public signing UI, PDF finalization, QR verification and admin UI integration must be implemented in subsequent isolated changes. Do not apply this migration to production until the complete flow and its security review are approved.
