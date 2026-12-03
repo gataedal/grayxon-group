@@ -28,16 +28,14 @@ Deno.serve(async (req: Request) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    const smtpHost = Deno.env.get("SMTP_HOST");
-    const smtpPort = Number(Deno.env.get("SMTP_PORT") || "465");
-    const smtpUser = Deno.env.get("SMTP_USER");
+    const smtpHost = "smtppro.zoho.com";
+    const smtpPort = 465;
+    const smtpUser = "gerencia@grayxongroup.com";
     const smtpPass = Deno.env.get("SMTP_PASS");
-    const smtpFrom = Deno.env.get("SMTP_FROM") || "gerencia@grayxongroup.com";
+    const smtpFrom = "gerencia@grayxongroup.com";
 
     if (!supabaseUrl || !supabaseAnonKey) return json({ error: "Configuración de Supabase incompleta." }, 500);
-    if (!smtpHost || !smtpUser || !smtpPass || ![465, 587].includes(smtpPort)) {
-      return json({ error: "Falta configurar SMTP_HOST, SMTP_PORT, SMTP_USER o SMTP_PASS." }, 503);
-    }
+    if (!smtpPass) return json({ error: "Falta configurar el secreto SMTP_PASS en Supabase." }, 503);
 
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authorization } },
