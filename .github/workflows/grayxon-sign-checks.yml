@@ -10,6 +10,15 @@ on:
       - "supabase/functions/grayxon-sign-*/**"
       - "supabase/migrations/*grayxon_sign*"
       - ".github/workflows/grayxon-sign-checks.yml"
+  push:
+    branches: [feature/grayxon-sign-foundation-2026-12-03]
+    paths:
+      - "admin-contracts.js"
+      - "contract-sign.html"
+      - "supabase/config.toml"
+      - "supabase/functions/grayxon-sign-*/**"
+      - "supabase/migrations/*grayxon_sign*"
+      - ".github/workflows/grayxon-sign-checks.yml"
   workflow_dispatch:
 
 permissions:
