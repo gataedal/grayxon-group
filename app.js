@@ -5654,7 +5654,8 @@ async function adminTpl(c) {
     ['manager_tasks','📋','Asignar tareas','Organiza las tareas de los managers.'],
     ['live_trainings','📡','Entrenamientos en vivo','Gestiona las sesiones LIVE de la agencia.'],
     ['formation','🎓','Formación','Administra módulos, lecciones y videos.'],
-    ['payments','💸','Pagos','Registra pagos para usuarios y beneficiarios externos.']
+    ['payments','💸','Pagos','Registra pagos para usuarios y beneficiarios externos.'],
+    ['contracts','📄','Contratos','Genera y administra contratos desde plantillas.']
   ];
   const accessSource='<div class="gx-internal-access-source" hidden>'+adminSections.map(([id,icon,title])=>'<button type="button" data-admin="'+id+'"><span class="admin-dashboard-card-icon">'+icon+'</span><span class="admin-dashboard-card-copy"><strong>'+esc(title)+'</strong></span></button>').join('')+'<button type="button" data-page="announcements"><span class="admin-dashboard-card-icon">📣</span><span class="admin-dashboard-card-copy"><strong>Centro de comunicados</strong></span></button><button type="button" data-page="events"><span class="admin-dashboard-card-icon">🎉</span><span class="admin-dashboard-card-copy"><strong>Eventos Matrix</strong></span></button></div>';
   let body = '';
@@ -5670,11 +5671,13 @@ async function adminTpl(c) {
     else if (adminView === 'manager_tasks') body = await adminManagerTasks();
     else if (adminView === 'live_trainings') body = await liveTrainingManagementTpl('admin');
     else if (adminView === 'payments') { ensurePaymentsPage(); body = '<div class="card"><p>Abre el módulo de pagos desde el panel.</p><button class="primary" data-open-payments>Gestionar pagos</button></div>'; }
+    else if (adminView === 'contracts') body = '<div id="gxContractsModule"></div>';
     else body = await adminFormation();
     const sectionTitle = adminSections.find(x=>x[0]===adminView)?.[2] || 'Administración';
     body = `<div class="admin-subpage"><div class="admin-subpage-header"><div class="admin-subpage-title"><h1>${sectionTitle}</h1></div></div>${body}</div>`;
   }
   $('#admin').innerHTML = `<div class="admin-main">${body}${accessSource}</div>`;
+  if (adminView === 'contracts') window.GXContracts?.mount?.();
 }
 
 function field(id, label, val, area = false) {

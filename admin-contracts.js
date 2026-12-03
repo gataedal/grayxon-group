@@ -1,0 +1,294 @@
+(()=> {
+  const client=()=>window.GRAYXON_SUPABASE_CLIENT;
+  const $=(root,sel)=>root.querySelector(sel);
+  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+  const defaultBody=[
+    "CONTRATO DE PRESTACIÓN DE SERVICIOS",
+    "MANAGER DE CREADORES – TIKTOK LIVE",
+    "Fecha: {{FECHA_CONTRATO}}",
+    "",
+    "Entre los suscritos a saber:",
+    "",
+    "GRAYXON GROUP S.A.S., sociedad legalmente constituida conforme a las leyes de la República de Colombia, identificada con NIT 901.941.999-8, representada legalmente por Edwar Alejandro Graciano Taborda, identificado con cédula de ciudadanía No. 1.036.957.250, quien para efectos del presente contrato se denominará GRAYXON;",
+    "",
+    "Y por otra parte:",
+    "",
+    "{{NOMBRE_COMPLETO}}, identificado(a) con cédula de ciudadanía No. {{DOCUMENTO}}, quien en adelante se denominará EL CONTRATISTA;",
+    "",
+    "Se celebra el presente Contrato de Prestación de Servicios, el cual se regirá por las siguientes cláusulas:",
+    "",
+    "PRIMERA — Objeto",
+    "",
+    "EL CONTRATISTA se obliga a prestar sus servicios a GRAYXON como Manager de creadores de TikTok LIVE, desarrollando actividades de reclutamiento, vinculación, acompañamiento, seguimiento, gestión y fortalecimiento del desempeño de los creadores asignados.",
+    "",
+    "SEGUNDA — Funciones",
+    "",
+    "EL CONTRATISTA deberá:",
+    "- Vincular un mínimo de cinco (5) nuevos creadores mensuales a GRAYXON, procurando que cumplan los requisitos establecidos por la agencia.",
+    "- Realizar el proceso de contacto, orientación y acompañamiento inicial de los nuevos creadores hasta completar su vinculación.",
+    "- Gestionar y acompañar de manera continua a los creadores que conformen su equipo.",
+    "- Hacer seguimiento al desempeño, actividad y resultados de los creadores asignados.",
+    "- Incentivar la participación en dinámicas, eventos y estrategias de la agencia.",
+    "- Realizar retroalimentaciones periódicas a los creadores.",
+    "- Mantener comunicación activa y continua con su equipo.",
+    "- Reportar novedades relevantes a la operación.",
+    "- Conservar registro de conversaciones y gestión realizada con los creadores.",
+    "- Cumplir los lineamientos operativos definidos por GRAYXON.",
+    "- Participar en los procesos de capacitación y formación establecidos.",
+    "- Reportar métricas de desempeño de los creadores asignados.",
+    "- Cumplir con los sistemas de seguimiento y control definidos por GRAYXON.",
+    "",
+    "Parágrafo primero — Permanencia de los creadores vinculados: Los creadores que sean vinculados por EL CONTRATISTA y asignados a su equipo permanecerán bajo su gestión y harán parte de este de manera permanente. Su retiro de dicho equipo únicamente podrá realizarse cuando existan causas justificadas que lo hagan necesario, como infracciones a las normas de la plataforma, incumplimientos, sanciones, expulsiones u otras situaciones que ameriten su desvinculación conforme a los lineamientos de GRAYXON.",
+    "",
+    "Parágrafo segundo: La meta de cinco (5) vinculaciones mensuales corresponde a creadores nuevos efectivamente vinculados a GRAYXON, no únicamente a personas contactadas o prospectos.",
+    "",
+    "TERCERA — Modalidad",
+    "",
+    "El servicio será ejecutado de manera remota, mediante el uso de herramientas digitales y canales definidos por GRAYXON.",
+    "",
+    "CUARTA — Duración",
+    "",
+    "El presente contrato tendrá una duración indefinida y permanecerá vigente hasta que cualquiera de las partes decida darlo por terminado conforme a lo establecido en este contrato.",
+    "",
+    "QUINTA — Inducción y capacitación",
+    "",
+    "EL CONTRATISTA recibirá capacitación inicial y acompañamiento progresivo por parte de GRAYXON, así como acceso a herramientas, archivos y lineamientos necesarios para el desarrollo de sus funciones.",
+    "",
+    "SEXTA — Honorarios",
+    "",
+    "EL CONTRATISTA recibirá como compensación el CUARENTA POR CIENTO (40%) del saldo resultante una vez se hayan pagado los valores correspondientes a los creadores y las bonificaciones aplicables, de acuerdo con la operación de los creadores asignados a su gestión.",
+    "",
+    "Parágrafo:",
+    "- El saldo se determinará después de efectuar los pagos a los creadores y las bonificaciones aplicables.",
+    "- Del saldo resultante, corresponderá el CUARENTA POR CIENTO (40%) al CONTRATISTA y el SESENTA POR CIENTO (60%) a GRAYXON.",
+    "- Los gastos operativos generales de GRAYXON serán asumidos con cargo a la participación del SESENTA POR CIENTO (60%) de la empresa y no se descontarán previamente para calcular la participación del CONTRATISTA.",
+    "",
+    "SÉPTIMA — Forma de pago",
+    "",
+    "Los pagos estarán sujetos a:",
+    "- La recepción efectiva de ingresos por parte de la empresa.",
+    "- La validación de la información operativa y financiera.",
+    "",
+    "GRAYXON realizará los pagos dentro de los plazos establecidos por la compañía.",
+    "",
+    "OCTAVA — Seguridad social",
+    "",
+    "EL CONTRATISTA será responsable de realizar sus aportes a seguridad social como trabajador independiente, conforme a la ley.",
+    "",
+    "NOVENA — Uso de accesos y herramientas",
+    "",
+    "GRAYXON podrá otorgar accesos a herramientas como:",
+    "- Backstage de TikTok.",
+    "- WhatsApp corporativo.",
+    "- Sistemas internos.",
+    "",
+    "EL CONTRATISTA se compromete a:",
+    "- Utilizar los accesos exclusivamente para fines de la operación.",
+    "- No compartir credenciales.",
+    "- No modificar configuraciones sin autorización.",
+    "- No hacer uso indebido de la información.",
+    "",
+    "DÉCIMA — Confidencialidad",
+    "",
+    "EL CONTRATISTA se compromete a mantener absoluta reserva sobre toda la información de GRAYXON, incluyendo:",
+    "- Información de creadores.",
+    "- Ingresos.",
+    "- Estrategias.",
+    "- Estructura operativa.",
+    "- Bases de datos.",
+    "",
+    "",
+    "DÉCIMA PRIMERA — Exclusividad y conflicto de intereses",
+    "",
+    "EL CONTRATISTA no podrá:",
+    "- Trabajar con agencias similares sin autorización.",
+    "- Prestar servicios a terceros utilizando información de GRAYXON.",
+    "- Participar en actividades que representen conflicto de interés.",
+    "",
+    "DÉCIMA SEGUNDA — Protección de la operación",
+    "",
+    "EL CONTRATISTA se compromete a:",
+    "- No captar creadores de GRAYXON para proyectos externos.",
+    "- No redirigir creadores a otras agencias.",
+    "- No utilizar información de la empresa para beneficio propio o de terceros.",
+    "",
+    "Esta obligación se mantiene incluso después de la terminación del contrato.",
+    "",
+    "DÉCIMA TERCERA — Cláusula penal",
+    "",
+    "El incumplimiento dará lugar al pago de una suma equivalente a diez (10) salarios mínimos legales mensuales vigentes, sin perjuicio de acciones adicionales.",
+    "",
+    "DÉCIMA CUARTA — Terminación",
+    "",
+    "El contrato podrá darse por terminado por cualquiera de las partes mediante notificación escrita con una antelación mínima de cinco (5) días hábiles, salvo casos de incumplimiento grave.",
+    "",
+    "DÉCIMA QUINTA — Naturaleza del contrato",
+    "",
+    "El presente contrato es de prestación de servicios y no genera relación laboral.",
+    "",
+    "DÉCIMA SEXTA — Legislación aplicable",
+    "",
+    "El contrato se regirá por las leyes de la República de Colombia.",
+    "",
+    "DÉCIMA SÉPTIMA — Entrega de información y empalme",
+    "",
+    "EL CONTRATISTA se obliga a:",
+    "- Notificar su decisión por escrito.",
+    "- Realizar empalme con el nuevo responsable.",
+    "- Entregar toda la información de su gestión.",
+    "- Garantizar continuidad operativa.",
+    "",
+    "DÉCIMA OCTAVA — Propiedad de la operación",
+    "",
+    "Se deja constancia de que:",
+    "- Los creadores pertenecen a GRAYXON.",
+    "- Las cuentas, accesos y bases de datos son propiedad de la empresa.",
+    "- La estructura operativa es de GRAYXON.",
+    "",
+    "EL CONTRATISTA no tendrá ningún derecho sobre estos activos.",
+    "",
+    "DÉCIMA NOVENA — Restricción de vinculación con terceros relacionados",
+    "",
+    "EL CONTRATISTA se obliga a no prestar servicios, directa o indirectamente, a socios, exempleados, aliados o terceros relacionados con GRAYXON cuando implique uso de información o estructura de la empresa.",
+    "",
+    "Esta restricción se mantendrá durante el contrato y por doce (12) meses posteriores a su terminación.",
+    "",
+    "El incumplimiento dará lugar a la aplicación de la cláusula penal.",
+    "",
+    "El contrato entrará en vigor a partir del día {{DIA_INICIO}} de {{MES_INICIO}} de {{ANIO_INICIO}}.",
+    "",
+    "En constancia se firma el presente contrato en la República de Colombia.",
+    "",
+    "GRAYXON GROUP S.A.S.",
+    "Representante Legal: Edwar Alejandro Graciano Taborda",
+    "C.C. 1.036.957.250",
+    "",
+    "Firma: __________________________________________",
+    "",
+    "EL CONTRATISTA",
+    "Nombre: {{NOMBRE_COMPLETO}}",
+    "C.C. {{DOCUMENTO}}",
+    "",
+    "Firma: __________________________________________",
+    "",
+    "Correo: gerencia@grayxongroup.com",
+    "Teléfono: 301 749 9132"
+  ].join('\n');
+  let root=null,templates=[],contracts=[],activeTab='new';
+  const vars=['NOMBRE_COMPLETO','DOCUMENTO','FECHA_CONTRATO','DIA_INICIO','MES_INICIO','ANIO_INICIO'];
+  const styles=`
+    .gxc-wrap{display:grid;gap:16px;color:#f3f4f6}.gxc-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.gxc-tabs{display:flex;gap:7px;flex-wrap:wrap}.gxc-tab,.gxc-btn{border:1px solid #343941;border-radius:10px;background:#15181d;color:#e8ebef;padding:10px 13px;font-weight:700;cursor:pointer}.gxc-tab.active,.gxc-btn.primary{background:#e6e7e9;color:#090a0b;border-color:#e6e7e9}.gxc-panel{border:1px solid #30343b;background:#0d0f12;border-radius:15px;padding:17px}.gxc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gxc-field{display:grid;gap:6px;min-width:0}.gxc-field.full{grid-column:1/-1}.gxc-field label{font-size:12px;color:#aeb5bf}.gxc-field input,.gxc-field select,.gxc-field textarea{width:100%;min-width:0;background:#080a0d;border:1px solid #39404a;border-radius:9px;padding:11px;color:#f5f6f8}.gxc-field textarea{min-height:180px;resize:vertical;line-height:1.5}.gxc-field textarea.gxc-template-body{min-height:430px;font-family:ui-monospace,monospace;font-size:12px}.gxc-muted{color:#9ba3af;font-size:12px;line-height:1.55}.gxc-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}.gxc-list{display:grid;gap:9px}.gxc-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #2b3038;border-radius:11px;padding:12px;background:#101318}.gxc-row strong{display:block;font-size:13px}.gxc-row small{display:block;color:#9ba3af;margin-top:4px}.gxc-empty{border:1px dashed #39404a;border-radius:12px;padding:25px;text-align:center;color:#9ba3af}.gxc-status{font-size:10px;border:1px solid #46505c;border-radius:99px;padding:5px 8px;color:#c9d0d9;white-space:nowrap}.gxc-note{padding:11px;border:1px solid #6b552b;background:#1c180f;border-radius:10px;color:#e5d3a4;font-size:12px;line-height:1.5;margin-bottom:12px}@media(max-width:650px){.gxc-grid{grid-template-columns:1fr}.gxc-field.full{grid-column:auto}.gxc-row{align-items:flex-start;flex-direction:column}.gxc-actions{justify-content:stretch}.gxc-actions button{flex:1}}`;
+  function installStyles(){if(document.getElementById('gxc-styles'))return;const st=document.createElement('style');st.id='gxc-styles';st.textContent=styles;document.head.appendChild(st);}
+  function shell(){root.innerHTML=`<div class="gxc-wrap"><div class="gxc-top"><div><h2 style="margin:0 0 5px">Gestión de contratos</h2><div class="gxc-muted">Plantillas, generación de documentos e historial administrativo</div></div><span class="gxc-status">Solo ADMIN</span></div><div class="gxc-tabs"><button class="gxc-tab" data-tab="new">＋ Generar contrato</button><button class="gxc-tab" data-tab="templates">Plantillas</button><button class="gxc-tab" data-tab="history">Historial</button></div><div id="gxc-content"></div></div>`;root.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab;renderTab()});}
+  async function load(){const c=client();if(!c)throw new Error('No está disponible la conexión segura con Supabase.');const [t,h]=await Promise.all([c.from('gx_contract_templates').select('*').order('created_at',{ascending:false}),c.from('gx_contracts').select('*').order('created_at',{ascending:false}).limit(100)]);if(t.error)throw t.error;if(h.error)throw h.error;templates=t.data||[];contracts=h.data||[];}
+  function field(name,label,type='text',full=false,required=false,value=''){return `<div class="gxc-field ${full?'full':''}"><label for="gxc-${name}">${label}</label><input id="gxc-${name}" name="${name}" type="${type}" ${required?'required':''} value="${esc(value)}"></div>`;}
+  function renderTab(){
+    root.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===activeTab));
+    const host=$ (root,'#gxc-content');
+    if(activeTab==='new')host.innerHTML=newContractView();
+    if(activeTab==='templates')host.innerHTML=templatesView();
+    if(activeTab==='history')host.innerHTML=historyView();
+    bindTab();
+  }
+  function newContractView(){
+    const activeTemplates=templates.filter(t=>t.active);
+    if(!activeTemplates.length)return `<div class="gxc-empty"><strong>${templates.length?'No hay plantillas activas.':'No hay plantillas creadas todavía.'}</strong><p>${templates.length?'Activa una plantilla desde la pestaña Plantillas para poder generar contratos.':'Primero crea una plantilla en la pestaña Plantillas. Puedes partir de un documento base y personalizarlo.'}</p><button class="gxc-btn primary" data-go-templates>${templates.length?'Gestionar plantillas':'Crear primera plantilla'}</button></div>`;
+    return `<div class="gxc-panel"><div class="gxc-note">El documento se genera desde la plantilla seleccionada. Revisa el contenido y los datos antes de imprimir o guardar como PDF. La generación no equivale a firma electrónica.</div><form id="gxc-new-form"><div class="gxc-grid"><div class="gxc-field full"><label>Plantilla contractual</label><select name="template_id" required>${activeTemplates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>${field('party_name','Nombre completo','text',false,true)}${field('party_document','Documento de identidad','text',false,true)}${field('party_email','Correo electrónico','email')}${field('party_address','Dirección','text')}${field('cargo','Cargo / servicio')}${field('start_date','Fecha de inicio','date',false,true,today())}${field('end_date','Fecha de finalización (si aplica)','date')}${field('ciudad_firma','Ciudad de firma','text',false,false,'Medellín, Antioquia')}${field('vigencia','Vigencia','text',false,false,'Indefinida, salvo terminación conforme al contrato')}${field('remuneracion','Remuneración y forma de pago','text',true)}<div class="gxc-field full"><label>Obligaciones específicas / condiciones particulares</label><textarea name="obligaciones_especificas" placeholder="Incluye las condiciones particulares de este contrato"></textarea></div><div class="gxc-field full"><label>Texto de la plantilla</label><div class="gxc-muted">Los campos se reemplazan automáticamente. Variables disponibles: ${vars.map(v=>'{{'+v+'}}').join(', ')}</div></div></div><div class="gxc-actions"><button class="gxc-btn primary" type="submit">Generar contrato</button></div></form></div>`;
+  }
+  function templatesView(){return `<div class="gxc-panel"><h3 style="margin-top:0">Crear o editar plantilla</h3><form id="gxc-template-form"><input type="hidden" name="id"><div class="gxc-grid"><div class="gxc-field"><label>Nombre de la plantilla</label><input name="name" required value="Contrato de prestación de servicios — Manager (base editable)"></div><div class="gxc-field"><label>Descripción</label><input name="description" value="Plantilla inicial editable. Revisar y ajustar contra el contrato aprobado antes de usar."></div><div class="gxc-field full"><label>Contenido contractual</label><textarea class="gxc-template-body" name="body" required placeholder="Escribe aquí el contrato e incluye variables como {{NOMBRE_COMPLETO}} y {{DOCUMENTO}}">${esc(defaultBody)}</textarea></div></div><div class="gxc-actions"><button type="button" class="gxc-btn" data-reset-template>Limpiar</button><button class="gxc-btn primary" type="submit">Guardar plantilla</button></div></form></div><div class="gxc-panel"><h3 style="margin-top:0">Plantillas guardadas</h3><div class="gxc-list">${templates.length?templates.map(t=>`<div class="gxc-row"><div><strong>${esc(t.name)}</strong><small>${esc(t.description||'Sin descripción')} · ${t.active?'Activa':'Inactiva'}</small></div><div class="gxc-actions" style="margin:0"><button class="gxc-btn" data-edit-template="${t.id}">Editar</button><button class="gxc-btn" data-toggle-template="${t.id}">${t.active?'Desactivar':'Activar'}</button></div></div>`).join(''):'<div class="gxc-empty">Aún no hay plantillas.</div>'}</div></div>`;}
+  function historyView(){return `<div class="gxc-panel"><h3 style="margin-top:0">Contratos generados</h3><div class="gxc-list">${contracts.length?contracts.map(c=>`<div class="gxc-row"><div><strong>${esc(c.contract_number)} · ${esc(c.party_name)}</strong><small>${esc(c.template_name)} · ${esc(c.party_document)} · ${new Date(c.created_at).toLocaleDateString('es-CO')}</small></div><div class="gxc-actions" style="margin:0"><span class="gxc-status">${esc(c.status)}</span><button class="gxc-btn" data-print-contract="${c.id}">Abrir / imprimir</button>${c.party_email?`<button class="gxc-btn primary" data-send-contract="${c.id}">Enviar por correo</button>`:'<span class="gxc-muted">Sin correo registrado</span>'}</div></div>`).join(''):'<div class="gxc-empty">Todavía no se han generado contratos.</div>'}</div></div>`;}
+  function bindTab(){
+    $(root,'[data-go-templates]')?.addEventListener('click',()=>{activeTab='templates';renderTab()});
+    $(root,'[data-reset-template]')?.addEventListener('click',()=>{$(root,'#gxc-template-form').reset();$(root,'#gxc-template-form [name=id]').value=''});
+    $(root,'#gxc-template-form')?.addEventListener('submit',saveTemplate);
+    root.querySelectorAll('[data-edit-template]').forEach(b=>b.onclick=()=>editTemplate(b.dataset.editTemplate));
+    root.querySelectorAll('[data-toggle-template]').forEach(b=>b.onclick=()=>toggleTemplate(b.dataset.toggleTemplate));
+    $(root,'#gxc-new-form')?.addEventListener('submit',generateContract);
+    root.querySelectorAll('[data-print-contract]').forEach(b=>b.onclick=()=>printSavedContract(b.dataset.printContract));
+    root.querySelectorAll('[data-send-contract]').forEach(b=>b.onclick=()=>sendContractEmail(b.dataset.sendContract));
+  }
+  async function saveTemplate(e){e.preventDefault();const f=new FormData(e.currentTarget),id=f.get('id');const payload={name:f.get('name').trim(),description:f.get('description').trim()||null,body:f.get('body'),updated_at:new Date().toISOString()};const q=id?client().from('gx_contract_templates').update(payload).eq('id',id):client().from('gx_contract_templates').insert(payload);const {error}=await q;if(error)return alert(error.message);await refresh();alert('Plantilla guardada correctamente.');}
+  function editTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const f=$(root,'#gxc-template-form');for(const k of ['id','name','description','body'])f.elements[k].value=t[k]||'';f.scrollIntoView({behavior:'smooth',block:'start'});}
+  async function toggleTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const {error}=await client().from('gx_contract_templates').update({active:!t.active,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert(error.message);await refresh();}
+  async function generateContract(e){
+    e.preventDefault();
+    const f=new FormData(e.currentTarget),template=templates.find(t=>t.id===f.get('template_id'));
+    if(!template)return alert('Selecciona una plantilla activa.');
+    const printWindow=window.open('','_blank');
+    if(!printWindow)return alert('El navegador bloqueó la ventana. Permite ventanas emergentes para generar el documento.');
+    printWindow.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Generando contrato…</title></head><body style="font-family:Arial,sans-serif;padding:32px">Generando el contrato…</body></html>');
+    const startDate=new Date(String(f.get('start_date'))+'T12:00:00');
+    const values={NOMBRE_COMPLETO:f.get('party_name'),DOCUMENTO:f.get('party_document'),FECHA_CONTRATO:new Date().toLocaleDateString('es-CO'),DIA_INICIO:startDate.toLocaleDateString('es-CO',{day:'2-digit'}),MES_INICIO:startDate.toLocaleDateString('es-CO',{month:'long'}),ANIO_INICIO:startDate.toLocaleDateString('es-CO',{year:'numeric'})};
+    let rendered=template.body;
+    for(const [k,v] of Object.entries(values))rendered=rendered.replaceAll('{{'+k+'}}',String(v||'').trim());
+    const contractNumber='GX-'+new Date().getFullYear()+'-'+Date.now().toString().slice(-7);
+    const payload={template_id:template.id,template_name:template.name,contract_number:contractNumber,party_name:String(f.get('party_name')).trim(),party_document:String(f.get('party_document')).trim(),party_email:String(f.get('party_email')||'').trim()||null,party_address:String(f.get('party_address')||'').trim()||null,start_date:f.get('start_date')||null,end_date:f.get('end_date')||null,variables:values,rendered_body:rendered,status:'generated'};
+    try{
+      const {data,error}=await client().from('gx_contracts').insert(payload).select('*').single();
+      if(error){printWindow.close();return alert(error.message);}
+      await refresh();
+      printContract(data,printWindow);
+      activeTab='history';
+      renderTab();
+    }catch(error){
+      printWindow.close();
+      alert('No fue posible generar el contrato: '+(error.message||'Error desconocido'));
+    }
+  }
+  async function sendContractEmail(id){
+    const c=contracts.find(x=>x.id===id);
+    if(!c?.party_email)return alert('Este contrato no tiene un correo de destinatario.');
+    if(!confirm('¿Enviar el contrato '+c.contract_number+' a '+c.party_email+' desde gerencia@grayxongroup.com?'))return;
+    const buttons=[...root.querySelectorAll('[data-send-contract]')];
+    buttons.forEach(b=>b.disabled=true);
+    try{
+      const {data,error}=await client().functions.invoke('send-contract-email',{body:{contract_id:id}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+      await refresh();
+      alert([data?.message||'Contrato enviado correctamente.',data?.warning].filter(Boolean).join('\n'));
+    }catch(error){alert('No fue posible enviar el contrato: '+(error.message||'Error desconocido'));}
+    finally{buttons.forEach(b=>b.disabled=false);}
+  }
+  function printSavedContract(id){const c=contracts.find(x=>x.id===id);if(c)printContract(c);}
+  function formatContractBody(text){
+    const lines=String(text||'').split(/\r?\n/);
+    return lines.map((line,index)=>{
+      const value=line.trim();
+      if(!value)return '<div class="line-gap" aria-hidden="true"></div>';
+      if(index===0)return '<div class="doc-title">'+esc(value)+'</div>';
+      if(index===1)return '<div class="doc-subtitle">'+esc(value)+'</div>';
+      if(/^(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/.test(value)||/^DÉCIMA (PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/.test(value)){
+        return '<div class="clause-heading">'+esc(value)+'</div>';
+      }
+      if(value.startsWith('Parágrafo'))return '<p class="paragraph"><strong>'+esc(value.split(':')[0])+ (value.includes(':')?':':'')+'</strong>'+esc(value.includes(':')?value.slice(value.indexOf(':')+1):'')+'</p>';
+      if(value.startsWith('- '))return '<div class="bullet"><span>•</span><span>'+esc(value.slice(2))+'</span></div>';
+      if(['GRAYXON GROUP S.A.S.','EL CONTRATISTA'].includes(value))return '<div class="signature-heading">'+esc(value)+'</div>';
+      if(value.startsWith('Firma:'))return '<div class="signature-line">'+esc(value)+'</div>';
+      return '<p class="paragraph">'+esc(value)+'</p>';
+    }).join('');
+  }
+  function printContract(c,existingWindow=null){
+    const w=existingWindow||window.open('','_blank');
+    if(!w)return alert('El navegador bloqueó la ventana. Permite ventanas emergentes para generar el documento.');
+    const date=esc(c.variables?.FECHA_CONTRATO||new Date(c.created_at||Date.now()).toLocaleDateString('es-CO'));
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(c.contract_number)}</title><style>
+      @page{size:A4;margin:39mm 18mm 23mm}
+      *{box-sizing:border-box}
+      body{font-family:Arial,Helvetica,sans-serif;color:#151515;margin:0;font-size:10.5pt;line-height:1.48}
+      .page-header{position:fixed;top:-35mm;left:-18mm;right:-18mm;height:31mm;background:#111;overflow:hidden}
+      .page-header img{position:absolute;left:9mm;top:3mm;width:66mm;height:24mm;object-fit:contain;object-position:left center;display:block}.page-header:after{content:'';position:absolute;left:9mm;right:9mm;bottom:3mm;height:1px;background:#ddd;opacity:.85}
+      .page-date{position:absolute;right:18mm;top:13mm;width:43%;text-align:center;color:#eee;font-family:Georgia,serif;font-size:12pt;text-shadow:0 1px 2px #000}
+      .page-footer{position:fixed;bottom:-18mm;left:-18mm;right:-18mm;height:12mm;background:#111;color:#eee;border-top:2px solid #b58b42;display:flex;align-items:center;justify-content:center;font-size:9pt;letter-spacing:.2px}
+      .content{overflow-wrap:anywhere;font-size:10.2pt;line-height:1.5}.doc-title{text-align:center;font-size:16pt;font-weight:700;letter-spacing:.3px;margin:0 0 2mm}.doc-subtitle{text-align:center;font-size:11pt;font-weight:700;margin:0 0 8mm}.clause-heading{font-weight:700;margin:5mm 0 2mm;break-after:avoid;page-break-after:avoid}.paragraph{margin:0 0 2.4mm;text-align:justify;orphans:3;widows:3}.line-gap{height:2mm}.bullet{display:flex;gap:7px;margin:0 0 1.5mm 4mm;break-inside:avoid}.bullet span:first-child{font-weight:700}.signature-heading{font-weight:700;margin-top:5mm;break-after:avoid}.signature-line{margin:5mm 0 3mm;break-inside:avoid}
+      .contract-meta{font-size:8.5pt;color:#555;text-align:right;margin-bottom:5mm}.page-number{position:fixed;bottom:-10mm;right:0;font-size:9pt;color:#333}.page-number:after{content:'Página ' counter(page)}
+      @media screen{body{max-width:210mm;margin:0 auto;padding:39mm 18mm 23mm;box-shadow:0 0 12px #aaa}.page-header{top:0;left:0;right:0;height:31mm}.page-footer{bottom:0;left:0;right:0}}
+      @media print{.content{orphans:3;widows:3}}
+      </style></head><body><header class="page-header"><img src="${window.location.origin}/assets/grayxon-logo.png" alt="Grayxon Group"><div class="page-date">${date}</div></header><main><div class="contract-meta">Documento: ${esc(c.contract_number)} · Generado: ${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div><div class="content">${formatContractBody(c.rendered_body)}</div></main><footer class="page-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
+    w.document.close();
+  }
+  async function refresh(){try{await load();renderTab()}catch(e){root.innerHTML='<div class="gxc-empty">No fue posible cargar los contratos: '+esc(e.message)+'</div>';}}
+  async function mount(){root=document.getElementById('gxContractsModule');if(!root)return;installStyles();root.innerHTML='<div class="gxc-empty">Cargando módulo de contratos…</div>';try{await load();shell();renderTab()}catch(e){root.innerHTML='<div class="gxc-empty">No fue posible cargar el módulo. Verifica que la migración de contratos esté instalada en Supabase. <br><small>'+esc(e.message)+'</small></div>';}}
+  window.GXContracts={mount};
+})();
