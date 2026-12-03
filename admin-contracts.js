@@ -223,7 +223,8 @@
       const {data,error}=await client().functions.invoke('send-contract-email',{body:{contract_id:id}});
       if(error)throw error;
       if(data?.error)throw new Error(data.error);
-      alert(data?.message||'Contrato enviado correctamente.');
+      await refresh();
+      alert([data?.message||'Contrato enviado correctamente.',data?.warning].filter(Boolean).join('\n'));
     }catch(error){alert('No fue posible enviar el contrato: '+(error.message||'Error desconocido'));}
     finally{buttons.forEach(b=>b.disabled=false);}
   }
