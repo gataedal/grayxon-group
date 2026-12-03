@@ -36,8 +36,8 @@ The admin module can create a short-lived signed URL for an administrator to dow
 
 ## Deployment and validation gates
 
-- Public functions `grayxon-sign-get-contract`, `grayxon-sign-otp`, `grayxon-sign-verify-otp`, `grayxon-sign-finalize`, and `grayxon-sign-verify-document` must be deployed with JWT verification disabled at the Edge Function gateway because they are invoked by unauthenticated recipients using the publishable key. Their own invitation-token and OTP checks remain mandatory.
-- `grayxon-sign-invite` must retain JWT verification and its server-side active-admin check.
+- `supabase/config.toml` explicitly disables gateway JWT verification only for the five public recipient endpoints. Those endpoints still require the unguessable invitation token and, for finalization, a valid OTP verification window.
+- `grayxon-sign-invite` retains gateway JWT verification and its server-side active-admin check. Keep these per-function settings when deploying.
 - Configure `GRAYXON_OTP_PEPPER` with at least 32 random characters before deploying OTP functions. Keep `SMTP_PASS` unchanged.
 - No migration or function has been deployed from this branch. No end-to-end or Deno type-check has yet been completed for these new functions.
 - The PDF is currently reconstructed from `rendered_body` using a new PDF layout. It does not yet reproduce the exact visual layout of the existing admin contract preview. This is a release blocker until checked against approved real contract samples and corrected or explicitly accepted.
