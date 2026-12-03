@@ -61,6 +61,7 @@ async function loadUpcomingActivities(forceRefresh=false){
  agendaLoadedAt.set(uid,Date.now());
  const token=navGeneration,valid=()=>host.isConnected&&current==='space'&&session?.user?.id===uid&&token===navGeneration;
  const safe=async q=>{try{const r=await q;if(r.error){console.warn('Creator home agenda:',r.error.message);return [];}return r.data||[];}catch(e){console.warn('Creator home agenda:',e?.message||e);return [];}};
+ let agendaRequestCompleted=false;
  agendaRequest=(async()=>{
  try{
   const start=new Date(now()-30*24*60*60*1000),end=new Date(now()+120*24*60*60*1000),from=start.toISOString(),to=end.toISOString();
@@ -95,7 +96,7 @@ async function loadUpcomingActivities(forceRefresh=false){
    if(!valid())return;
    const unique=new Map();items.sort((a,b)=>a.date-b.date).forEach(x=>{const k=x.type+':'+x.id+':'+x.date.toISOString().slice(0,16);if(!unique.has(k))unique.set(k,x);});
    const upcoming=[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2);
-   writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);
+   writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);agendaRequestCompleted=true;
    return;
   }
   const [events,trainings,missions,matches,tasks]=await Promise.all([
@@ -124,9 +125,9 @@ async function loadUpcomingActivities(forceRefresh=false){
   if(!valid())return;
   const unique=new Map();items.sort((a,b)=>a.date-b.date).forEach(x=>{const k=x.type+':'+x.id+':'+x.date.toISOString().slice(0,16);if(!unique.has(k))unique.set(k,x);});
   const upcoming=[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2);
-  writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);
+  writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());renderUpcoming(host,upcoming);agendaRequestCompleted=true;
  }catch(error){console.warn('Creator home upcoming activities:',error?.message||error);if(host.isConnected&&!cached)host.innerHTML='<div class="gx-home-agenda-empty">No se pudieron cargar las próximas actividades. Volveremos a intentarlo más adelante.</div>';}
- finally{agendaRequest=null;if(agendaRefreshQueued){agendaRefreshQueued=false;Promise.resolve().then(()=>loadUpcomingActivities(true)).catch(()=>{});}}
+ finally{agendaRequest=null;if(!agendaRequestCompleted){agendaLoadedAt.delete(uid);if(current==='space'&&session?.user?.id===uid)Promise.resolve().then(()=>refreshAgenda(false));}if(agendaRefreshQueued){agendaRefreshQueued=false;Promise.resolve().then(()=>loadUpcomingActivities(true)).catch(()=>{});}}
  })();
  await agendaRequest;
 }
