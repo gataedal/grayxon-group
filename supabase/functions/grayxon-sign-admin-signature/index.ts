@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
     if (!url || !anon || !serviceKey || pepper.length < 32) return json({ error: "El servicio de firma administrativa no está configurado." }, 503);
     const auth = createClient<any>(url, anon, { global: { headers: { Authorization: authorization } }, auth: { persistSession: false, autoRefreshToken: false } });
     const { data: authData, error: authError } = await auth.auth.getUser();
-    if (authError || !authData.user || !authData.user.email) return json({ error: "No se pudo validar la sesión del administrador." }, 401);
+    if (authError || !authData.user || !authData.user.email || !authData.user.email_confirmed_at) return json({ error: "La sesión debe tener un correo verificado." }, 401);
     const { data: profile, error: profileError } = await auth.from("profiles").select("role,active").eq("id", authData.user.id).single();
     if (profileError || profile?.role !== "admin" || profile?.active !== true) return json({ error: "Solo un administrador activo puede firmar por Grayxon." }, 403);
     const body = await req.json().catch(() => ({}));
@@ -55,7 +55,7 @@ Deno.serve(async (req: Request) => {
       const codeHash = await sha(pepper + ":" + authData.user.id + ":" + contractId + ":" + code);
       const { error: storeError } = await service.from("gx_contract_admin_signing_otps").upsert({
         contract_id: contractId, admin_user_id: authData.user.id, code_hash: codeHash,
-        recipient_email: email, expires_at: expires, resend_after: resend, attempts: 0,
+        recipient_email: email, expires_at: expires, resend_after: resend,
       }, { onConflict: "contract_id,admin_user_id" });
       if (storeError) throw storeError;
       const transporter = nodemailer.createTransport({
