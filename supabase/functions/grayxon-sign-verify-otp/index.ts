@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
     const tokenHash = await sha256(token);
     const { data: invitation, error: invitationError } = await service
       .from("gx_contract_signing_invitations")
-      .select("id, contract_id, status, expires_at")
+      .select("id, contract_id, status, expires_at, recipient_email")
       .eq("token_hash", tokenHash).maybeSingle();
     if (invitationError || !invitation || invitation.status !== "pending") {
       return json({ error: "No fue posible validar el enlace." }, 404);
