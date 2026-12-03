@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
 
   let invitationId: string | null = null;
   let emailSent = false;
-  let service: ReturnType<typeof createClient> | null = null;
+  let service: any = null;
 
   try {
     const authorization = req.headers.get("Authorization");
@@ -44,7 +44,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!smtpPass) return json({ error: "Falta configurar SMTP_PASS." }, 503);
 
-    const authClient = createClient(supabaseUrl, anonKey, {
+    const authClient = createClient<any>(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authorization } },
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Identificador de contrato no válido." }, 400);
     }
 
-    service = createClient(supabaseUrl, serviceRoleKey, {
+    service = createClient<any>(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: contract, error: contractError } = await service
