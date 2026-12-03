@@ -335,7 +335,7 @@
       const renderSignature=arr=>arr.map(line=>{
         const v=line.trim();if(!v)return '<div class="sig-gap"></div>';
         if(v==='GRAYXON GROUP S.A.S.'||v==='EL CONTRATISTA')return '<div class="signature-heading">'+esc(v)+'</div>';
-        if(v.startsWith('Firma:'))return '<div class="signature-line">'+(arr===left&&signatureData?'<img src="'+signatureData+'" alt="Firma del representante legal" style="display:block;max-width:190px;max-height:70px;object-fit:contain;object-position:left bottom;margin-bottom:3px">':'')+esc(v)+'</div>';
+        if(v.startsWith('Firma:'))return (arr===left?'<div class="signature-block"><div class="signature-image-slot">'+(signatureData?'<img src="'+signatureData+'" alt="Firma del representante legal">':'')+'</div><div class="signature-line">'+esc(v)+'</div></div>':'<div class="signature-line">'+esc(v)+'</div>');
         return '<div class="signature-detail">'+esc(v)+'</div>';
       }).join('');
       html+='<table class="signature-table"><tr><td>'+renderSignature(left)+'</td><td>'+renderSignature(right)+'</td></tr></table>';
