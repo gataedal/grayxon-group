@@ -217,7 +217,7 @@
     const w=window.open('','_blank');
     if(!w)return alert('El navegador bloqueó la ventana. Permite ventanas emergentes para generar el documento.');
     const date=esc(c.variables?.FECHA_CONTRATO||new Date(c.created_at||Date.now()).toLocaleDateString('es-CO'));
-    w.document.write(\`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>\${esc(c.contract_number)}</title><style>
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>\${esc(c.contract_number)}</title><style>
       @page{size:A4;margin:39mm 18mm 23mm}
       *{box-sizing:border-box}
       body{font-family:Arial,Helvetica,sans-serif;color:#151515;margin:0;font-size:10.5pt;line-height:1.48}
@@ -229,7 +229,7 @@
       .contract-meta{font-size:8.5pt;color:#555;text-align:right;margin-bottom:5mm}
       @media screen{body{max-width:210mm;margin:0 auto;padding:39mm 18mm 23mm;box-shadow:0 0 12px #aaa}.page-header{top:0;left:0;right:0;height:31mm}.page-footer{bottom:0;left:0;right:0}}
       @media print{.content{orphans:3;widows:3}}
-      </style></head><body><header class="page-header"><img src="/assets/grayxon-logo.png" alt="Grayxon Group"><div class="page-date">\${date}</div></header><main><div class="contract-meta">Documento: \${esc(c.contract_number)} · Generado: \${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div><div class="content">\${esc(c.rendered_body)}</div></main><footer class="page-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>\`);
+      </style></head><body><header class="page-header"><img src="/assets/grayxon-logo.png" alt="Grayxon Group"><div class="page-date">\${date}</div></header><main><div class="contract-meta">Documento: \${esc(c.contract_number)} · Generado: \${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div><div class="content">\${esc(c.rendered_body)}</div></main><footer class="page-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
     w.document.close();
   }
   async function refresh(){try{await load();renderTab()}catch(e){root.innerHTML='<div class="gxc-empty">No fue posible cargar los contratos: '+esc(e.message)+'</div>';}}
