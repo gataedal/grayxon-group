@@ -20,3 +20,6 @@ verify_jwt = false
 # Invitation creation remains restricted to an authenticated active administrator.
 [functions.grayxon-sign-invite]
 verify_jwt = true
+
+[functions.grayxon-sign-download]
+verify_jwt = false
