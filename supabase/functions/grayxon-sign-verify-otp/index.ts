@@ -117,7 +117,6 @@ Deno.serve(async (req: Request) => {
     const { error: eventError } = await service.from("gx_contract_signing_events").insert({
       invitation_id: invitation.id, contract_id: invitation.contract_id,
       event_type: "otp_verified",
-      verified_email: undefined,
       metadata: { verification_expires_at: verificationExpiresAt },
     });
     if (eventError) throw eventError;
