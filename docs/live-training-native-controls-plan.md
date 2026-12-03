@@ -70,3 +70,33 @@ Limitación arquitectónica: los componentes prefabricados oficiales documentado
 ## Decisión de esta fase
 
 No se cambia todavía el proveedor ni se reemplaza código de producción. La opción Google Meet Embed SDK queda **en investigación**: hay evidencia oficial de que Google reconoce el SDK, pero no suficiente evidencia de acceso y soporte para implementar. No modificar `main`, producción, Supabase, formularios, programación, audiencias, permisos, notificaciones ni historial durante esta fase.
+
+## Ajustes implementados en la rama de trabajo (sin desplegar)
+
+Fecha: 2026-12-03
+
+Se realizaron cambios acotados únicamente en la capa de controles de la videollamada de `app.js`:
+
+- Los botones de micrófono y cámara consultan el estado actual de `localParticipant` de LiveKit antes de alternarlo, en lugar de depender exclusivamente de booleanos locales que pueden quedar desincronizados.
+- La interfaz actualiza los estados de micrófono y cámara al recibir publicaciones/despublicaciones locales de pistas.
+- Las dos entradas para compartir pantalla (menú principal y menú de opciones) ahora usan una única función de alternancia.
+- El botón de compartir pantalla se bloquea mientras la operación está en curso para evitar dobles solicitudes.
+- El estado y la etiqueta de compartir pantalla se actualizan a partir de las publicaciones reales de LiveKit, incluyendo cuando el usuario detiene la captura desde el control del navegador.
+- Al terminar de compartir pantalla ya no se apaga y enciende automáticamente la cámara. Esa operación podía causar pantallas negras, solicitudes de permisos y estados inconsistentes. La rutina ahora conserva la pista de cámara que siga publicada y limpia la miniatura de pantalla compartida.
+
+No se cambió el proveedor, la función de generación de tokens, la configuración de Supabase, las reglas de acceso, ni los flujos administrativos.
+
+## Validación pendiente antes de cualquier integración
+
+Los cambios están en la rama `work/live-training-native-controls`; **no están fusionados en `main` ni desplegados en producción**. No se ha afirmado que estén validados en navegador.
+
+Lista de pruebas manuales requeridas en una revisión aislada antes de considerar un despliegue:
+
+1. Escritorio Chromium: activar/desactivar micrófono y cámara varias veces; el icono, etiqueta y estado deben coincidir con LiveKit.
+2. Escritorio Chromium: iniciar compartir pantalla, cancelar el selector, detener desde el navegador y detener desde Grayxon; no debe quedar una miniatura negra ni un estado “compartiendo” obsoleto.
+3. Durante y después de compartir pantalla: comprobar que la cámara no se apaga ni solicita permisos otra vez.
+4. Móvil compatible: verificar cámara/micrófono y comprobar que compartir pantalla solo se ofrece cuando el navegador/sistema lo soporta.
+5. Dos participantes: confirmar que audio, vídeo, pantalla compartida, chat, lista de participantes y moderación siguen funcionando.
+6. Salir y volver a entrar: verificar que no quedan pistas, miniaturas ni botones bloqueados.
+
+Si una prueba falla, corregir solo la integración de llamada; no ampliar el alcance a programación, publicaciones, permisos, notificaciones, asistencia ni historial.
