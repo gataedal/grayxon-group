@@ -32,7 +32,7 @@ The OTP functions require a new Supabase secret named `GRAYXON_OTP_PEPPER`, with
 
 The current branch adds the invitation and OTP Edge Functions, the public contract review/signing page, server-side PDF finalization, QR verification, and the limited admin contract-module integration. The finalization metadata and invitation consumption are committed through a single database function to prevent duplicate concurrent signatures. The recipient reviews and signs the immutable contract snapshot captured when the invitation was created, so later edits to the draft cannot silently change the document being signed. The final PDF records the signature timestamp, email verification timestamp, signature method, express acceptance text, QR and verification code. The template must contain two separate `Firma:` lines: one for Grayxon and one for the contractor.
 
-The admin module can create a short-lived signed URL for an administrator to download the final PDF. Public verification returns only the contract number, signed timestamp, verification code and SHA-256; it does not return the PDF or signer email.
+The admin module can create a short-lived signed URL for an administrator to download the final PDF. After signing, the recipient can request their own copy through `grayxon-sign-download`: the function validates the original invitation token against its stored hash, requires the invitation to be signed, and returns a private Storage URL that expires after 120 seconds. The public page never receives the storage path or service-role credentials. Public verification returns only the contract number, signed timestamp, verification code and SHA-256; it does not return the PDF or signer email.
 
 ## Deployment and validation gates
 
@@ -40,9 +40,9 @@ The admin module can create a short-lived signed URL for an administrator to dow
 - `grayxon-sign-invite` retains gateway JWT verification and its server-side active-admin check. Keep these per-function settings when deploying.
 - Configure `GRAYXON_OTP_PEPPER` with at least 32 random characters before deploying OTP functions. Keep `SMTP_PASS` unchanged.
 - No migration or function has been deployed from this branch. No end-to-end or Deno type-check has yet been completed for these new functions.
-- The PDF is currently reconstructed from `rendered_body` using a new PDF layout. It does not yet reproduce the exact visual layout of the existing admin contract preview. This is a release blocker until checked against approved real contract samples and corrected or explicitly accepted.
-- A dedicated GitHub Actions workflow type-checks all Grayxon Sign Edge Functions and parses both JavaScript entry points. The latest run completed successfully.
+- The PDF is generated from the immutable `rendered_body` snapshot and now uses the Grayxon visual system: dark graphite header and footer, gold divider, original hosted Grayxon logo when it can be retrieved, corporate contact details, centered contract heading hierarchy, clause emphasis and preserved signature evidence. This is a deliberate PDF layout implementation rather than a pixel-identical browser screenshot. It remains a release blocker until compared page-by-page with approved real contract samples, including long contracts, page breaks, both signature placements and the logo fallback.
+- A dedicated GitHub Actions workflow type-checks all Grayxon Sign Edge Functions (including `grayxon-sign-download`) and parses both JavaScript entry points. The initial run completed successfully; the latest code changes must pass a new run before approval.
 - The typed-name method currently uses a standard italic font, not a true handwritten font. This also requires visual review before production.
-- Validate concurrency, expiration, revocation, private storage, signed URL permissions, email delivery, and full signing/recovery flows in a non-production environment before any production migration or deployment.
+- Validate concurrency, expiration, revocation, private storage, administrator and recipient signed URL permissions, link expiry, email delivery, and full signing/recovery flows in a non-production environment before any production migration or deployment.
 
 Do not apply this migration to production until all gates above are resolved and the user explicitly approves deployment.
