@@ -83,14 +83,18 @@ Deno.serve(async (req: Request) => {
 
     const expectedHash = await otpHash(code, pepper);
     if (!safeEqual(expectedHash, challenge.code_hash)) {
-      const attempts = challenge.attempts + 1;
-      await service.from("gx_contract_signing_otps")
-        .update({ attempts }).eq("invitation_id", invitation.id);
+      const { data: attemptRows, error: attemptError } = await service
+        .rpc("gx_increment_sign_otp_attempt", { p_invitation_id: invitation.id });
+      if (attemptError) throw attemptError;
+      const attempt = Array.isArray(attemptRows) ? attemptRows[0] : null;
+      if (!attempt) {
+        return json({ error: "Se alcanzó el máximo de intentos o el código venció. Solicita uno nuevo." }, 429);
+      }
       await service.from("gx_contract_signing_events").insert({
         invitation_id: invitation.id, contract_id: invitation.contract_id,
-        event_type: "otp_failed", metadata: { attempts },
+        event_type: "otp_failed", metadata: { attempts: attempt.attempts },
       });
-      return json({ error: "El código ingresado es incorrecto.", attempts_remaining: Math.max(0, challenge.max_attempts - attempts) }, 400);
+      return json({ error: "El código ingresado es incorrecto.", attempts_remaining: Math.max(0, attempt.max_attempts - attempt.attempts) }, 400);
     }
 
     const verifiedAt = now.toISOString();
