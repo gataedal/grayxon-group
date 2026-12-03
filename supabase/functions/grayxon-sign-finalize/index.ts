@@ -338,10 +338,7 @@ Deno.serve(async (req: Request) => {
     page.drawText(verificationCode, {
       x: margin + 92, y: y + 36, size: 9, font: bold,
     });
-    page.drawText("grayxongroup.com/contract-sign.html?verify=", {
-      x: margin + 92, y: y + 22, size: 6.5, font,
-    });
-    page.drawText(verificationCode, {
+    page.drawText(`https://www.grayxongroup.com/contract-sign.html?verify=${verificationCode}`, {
       x: margin + 92, y: y + 10, size: 6.5, font,
     });
     const pdfBytes = await pdf.save();
