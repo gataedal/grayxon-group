@@ -183,15 +183,6 @@ Deno.serve(async (req: Request) => {
       }
     };
 
-    page.drawText("CONTRATO DE PRESTACIÓN DE SERVICIOS", {
-      x: margin, y, size: 13, font: bold, color: rgb(0.12,0.13,0.15),
-    });
-    y -= 23;
-    page.drawText(`Documento: ${String(contract.contract_number || "")}  ·  Firmado electrónicamente`, {
-      x: margin, y, size: 9, font, color: rgb(0.42,0.43,0.45),
-    });
-    y -= 28;
-
     const grayxonData = typeof contract.variables?.firma_grayxon === "string" ? contract.variables.firma_grayxon : "";
     const grayxonMatch = grayxonData.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
     if (!grayxonMatch) return json({ error: "El contrato no contiene la firma del representante legal." }, 422);
@@ -247,9 +238,24 @@ Deno.serve(async (req: Request) => {
         recipientSignatureAdded = true;
         continue;
       }
-      if (!line.trim()) { y -= 8; if (y < 68 + lineHeight) addPage(); continue; }
-      const heading = /^(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/i.test(line.trim());
-      drawWrapped(line, heading ? bold : font, heading ? 10.5 : 9.8);
+      const value = line.trim();
+      if (!value) { y -= 7; if (y < 68 + lineHeight) addPage(); continue; }
+      if (lineIndex === 0 || lineIndex === 1) {
+        const titleFont = bold;
+        const titleSize = lineIndex === 0 ? 13 : 10.5;
+        const titleWidth = titleFont.widthOfTextAtSize(value, titleSize);
+        if (y < 90) addPage();
+        page.drawText(value, {
+          x: Math.max(margin, (pageWidth - titleWidth) / 2),
+          y, size: titleSize, font: titleFont, color: rgb(0.12,0.13,0.15),
+        });
+        y -= lineIndex === 0 ? 22 : 28;
+        continue;
+      }
+      const heading = /^(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/i.test(value) ||
+        /^DÉCIMA (PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/i.test(value);
+      if (heading) y -= 5;
+      drawWrapped(value.startsWith("- ") ? "•  " + value.slice(2) : value, heading ? bold : font, heading ? 10 : 9.6);
     }
 
     if (!grayxonSignatureAdded) {
