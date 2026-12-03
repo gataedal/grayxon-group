@@ -116,7 +116,7 @@ Deno.serve(async (req: Request) => {
       .lt("attempts", challenge.max_attempts)
       .select("invitation_id").maybeSingle();
     if (consumeError) throw consumeError;
-    if (!consumedChallenge) return json({ error: "Este código ya fue utilizado. Solicita uno nuevo." }, 409);
+    if (!consumedChallenge) return json({ error: "Este código ya fue utilizado o alcanzó el límite de intentos. Solicita uno nuevo." }, 409);
 
     const { error: verificationError } = await service.from("gx_contract_signing_invitations")
       .update({
