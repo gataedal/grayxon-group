@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090b">
+<title>Revisión y firma de contrato | Grayxon Group</title>
+<link rel="icon" type="image/png" href="./assets/favicon-32.png">
+<style>
+:root{color-scheme:dark;--bg:#08090b;--panel:#111316;--line:#2d323a;--text:#f3f4f6;--muted:#aab1bb;--gold:#c7a35b;--ok:#79d69a;--bad:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#1b1e24 0,#08090b 42%);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;min-height:100vh}
+header{height:68px;border-bottom:1px solid #262a30;display:flex;align-items:center;padding:0 max(18px,calc((100vw - 960px)/2));gap:12px;background:#08090bf0}
+header img{width:38px;height:38px;object-fit:contain}header strong{letter-spacing:.16em;font-size:13px}header span{color:#858c96;font-size:10px;letter-spacing:.14em;border-left:1px solid #343941;padding-left:12px}
+main{max-width:960px;margin:28px auto;padding:0 16px 60px}.panel{background:#111316;border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,30px);margin-bottom:16px;box-shadow:0 14px 40px #0003}
+.eyebrow{font-size:10px;letter-spacing:.17em;color:var(--gold);font-weight:800}.title{font-size:clamp(24px,4vw,34px);margin:8px 0}.muted{color:var(--muted);line-height:1.6;font-size:13px}
+.doc{background:#f8f8f6;color:#202124;border-radius:9px;padding:clamp(18px,4vw,34px);white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 Georgia,serif;max-height:68vh;overflow:auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.field{display:grid;gap:7px;margin:14px 0}.field label{font-size:12px;color:#c3c8d0}.field input,.field textarea{width:100%;border:1px solid #3b414a;background:#090b0e;color:#fff;border-radius:10px;padding:12px;font:inherit}.field input:focus,.field textarea:focus{outline:2px solid #c7a35b66;border-color:var(--gold)}
+button,.button{border:1px solid #454b55;border-radius:10px;background:#1a1e23;color:#fff;padding:11px 15px;font-weight:750;cursor:pointer}.primary{background:#e9e9e7;color:#101214;border-color:#e9e9e7}.gold{border-color:#806a3d;background:#211b10;color:#f0d58f}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button[aria-pressed=true]{border-color:var(--gold);background:#211b10;color:#f0d58f}
+canvas{display:block;width:100%;height:180px;background:#fff;border:1px solid #cdd1d7;border-radius:10px;touch-action:none}.signature-preview{max-width:100%;max-height:100px;object-fit:contain;background:#fff;border-radius:8px;padding:8px}
+.check{display:flex;gap:10px;align-items:flex-start;color:#d2d6dc;font-size:12px;line-height:1.5;margin:16px 0}.check input{margin-top:2px}
+.error{color:var(--bad);font-size:13px;white-space:pre-wrap}.success{color:var(--ok);font-size:13px}.hidden{display:none!important}.spinner{opacity:.65;pointer-events:none}
+footer{text-align:center;color:#717985;font-size:11px;padding:16px}
+@media(max-width:600px){header{height:60px}main{margin:14px auto}.doc{font-size:12px;max-height:60vh}.panel{border-radius:14px}}
+</style>
+</head>
+<body>
+<header><img src="./assets/grayxon-logo.png" alt="Grayxon Group" onerror="this.style.display='none'"><strong>GRAYXON GROUP</strong><span>GRAYXON SIGN</span></header>
+<main>
+  <section class="panel" id="loading"><div class="eyebrow">DOCUMENTO CONTRACTUAL</div><h1 class="title">Preparando tu contrato</h1><p class="muted">Estamos validando tu invitación segura. Esto puede tardar unos segundos.</p></section>
+  <section class="panel hidden" id="errorPanel"><div class="eyebrow">ACCESO NO DISPONIBLE</div><h1 class="title">No pudimos abrir el contrato</h1><p class="error" id="fatalError"></p><p class="muted">Si necesitas ayuda, comunícate con Grayxon Group: gerencia@grayxongroup.com.</p></section>
+  <div id="workflow" class="hidden">
+    <section class="panel"><div class="eyebrow">REVISIÓN DEL DOCUMENTO</div><h1 class="title">Tu contrato está listo</h1><p class="muted">Hola <strong id="recipient"></strong>. Revisa cuidadosamente el contenido antes de continuar. Si encuentras algún dato que deba corregirse, comunícate con Grayxon antes de firmar.</p><p class="muted">Número de contrato: <strong id="contractNumber"></strong></p><div class="doc" id="document"></div><p class="muted">La firma electrónica se completará después de verificar el acceso al correo electrónico registrado.</p></section>
+    <section class="panel" id="otpPanel"><div class="eyebrow">VERIFICACIÓN DE IDENTIDAD</div><h2 class="title">Confirma tu correo</h2><p class="muted">Enviaremos un código de seis dígitos al correo registrado en tu contrato. El código vence en cinco minutos.</p><button class="gold" id="sendOtp">Enviar código de verificación</button><div class="field hidden" id="otpField"><label for="otpCode">Código de seis dígitos</label><input id="otpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div><button class="primary hidden" id="verifyOtp">Verificar código</button><p class="muted" id="otpMessage" aria-live="polite"></p></section>
+    <section class="panel hidden" id="signPanel"><div class="eyebrow">FIRMA DEL CONTRATISTA</div><h2 class="title">Firma tu contrato</h2><p class="muted">Elige cómo deseas incorporar tu firma. La firma se aplicará al documento final en el espacio reservado para el contratista.</p>
+      <div class="tabs"><button type="button" data-mode="draw" aria-pressed="true">Dibujar</button><button type="button" data-mode="upload" aria-pressed="false">Cargar imagen</button><button type="button" data-mode="typed" aria-pressed="false">Escribir nombre</button></div>
+      <div id="drawMode" class="field"><label>Firma con el dedo, mouse o lápiz</label><canvas id="signatureCanvas" width="1200" height="360"></canvas><div class="row"><button type="button" id="clearCanvas">Limpiar firma</button></div></div>
+      <div id="uploadMode" class="field hidden"><label for="signatureFile">Imagen de tu firma (PNG o JPG, máximo 2 MB)</label><input id="signatureFile" type="file" accept="image/png,image/jpeg"><img id="signaturePreview" class="signature-preview hidden" alt="Vista previa de firma"></div>
+      <div id="typedMode" class="field hidden"><label for="typedName">Escribe tu nombre completo</label><input id="typedName" maxlength="120" placeholder="Nombre y apellidos"><div id="typedPreview" style="font-family:cursive;font-size:30px;padding:12px;color:#fff"></div></div>
+      <label class="check"><input type="checkbox" id="acceptElectronic"><span>Declaro que he revisado el contrato, que la firma incorporada corresponde a mi voluntad y que acepto utilizar este mecanismo de firma electrónica para manifestar mi consentimiento. Reconozco que este proceso constituye una firma electrónica propia de Grayxon Group y no una firma digital certificada por una entidad de certificación acreditada.</span></label>
+      <button class="primary" id="signButton" disabled>FIRMAR CONTRATO Y ACEPTAR</button><p class="muted" id="signMessage" aria-live="polite"></p>
+    </section>
+    <section class="panel hidden" id="completePanel"><div class="eyebrow">PROCESO COMPLETADO</div><h2 class="title">Tu contrato fue firmado</h2><p class="success">El proceso de firma finalizó correctamente.</p><p class="muted" id="verificationCode"></p></section>
+  </div>
+</main>
+<footer>Grayxon Group S.A.S. · NIT 901.941.999-8 · gerencia@grayxongroup.com</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const token = params.get("token") || "";
+  let client, contractData = null, verified = false, mode = "draw", uploadedData = null, drawing = false, hasInk = false;
+  const showFatal = (message) => { $("loading").classList.add("hidden"); $("workflow").classList.add("hidden"); $("errorPanel").classList.remove("hidden"); $("fatalError").textContent = message; };
+  const call = async (name, body) => {
+    const { data, error } = await client.functions.invoke(name, { body });
+    if (error) throw new Error(error.message || "No fue posible completar la solicitud.");
+    if (data?.error) throw new Error(data.error);
+    return data;
+  };
+  const escapeText = (value) => String(value ?? "");
+  async function init() {
+    if (!/^[a-f0-9]{64}$/i.test(token)) return showFatal("El enlace no tiene un formato válido.");
+    const cfg = window.GRAYXON_CONFIG;
+    if (!window.supabase?.createClient || !cfg?.SUPABASE_URL || !cfg?.SUPABASE_PUBLISHABLE_KEY) return showFatal("No fue posible conectar con el servicio de Grayxon.");
+    client = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession:false, autoRefreshToken:false } });
+    try {
+      const data = await call("grayxon-sign-get-contract", { token });
+      contractData = data.contract;
+      $("recipient").textContent = escapeText(contractData.party_name);
+      $("contractNumber").textContent = escapeText(contractData.contract_number);
+      $("document").textContent = escapeText(contractData.rendered_body);
+      $("loading").classList.add("hidden"); $("workflow").classList.remove("hidden");
+    } catch (error) { showFatal(error.message); }
+  }
+  $("sendOtp").addEventListener("click", async () => {
+    $("sendOtp").disabled = true; $("otpMessage").textContent = "Enviando código…";
+    try {
+      const result = await call("grayxon-sign-otp", { token });
+      $("otpField").classList.remove("hidden"); $("verifyOtp").classList.remove("hidden");
+      $("otpMessage").textContent = result.message || "Código enviado. Revisa tu correo.";
+    } catch (error) { $("otpMessage").textContent = error.message; }
+    finally { $("sendOtp").disabled = false; }
+  });
+  $("verifyOtp").addEventListener("click", async () => {
+    $("verifyOtp").disabled = true; $("otpMessage").textContent = "Verificando…";
+    try {
+      const result = await call("grayxon-sign-verify-otp", { token, code: $("otpCode").value.trim() });
+      verified = result.verified === true;
+      if (verified) { $("otpPanel").classList.add("hidden"); $("signPanel").classList.remove("hidden"); $("otpMessage").textContent = ""; }
+    } catch (error) { $("otpMessage").textContent = error.message; }
+    finally { $("verifyOtp").disabled = false; }
+  });
+  function setMode(next) {
+    mode = next;
+    document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    $("drawMode").classList.toggle("hidden", mode !== "draw");
+    $("uploadMode").classList.toggle("hidden", mode !== "upload");
+    $("typedMode").classList.toggle("hidden", mode !== "typed");
+    validateSign();
+  }
+  document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+  const canvas = $("signatureCanvas"), ctx = canvas.getContext("2d");
+  ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#17191d";
+  function point(e) { const r = canvas.getBoundingClientRect(); return { x:(e.clientX-r.left)*canvas.width/r.width, y:(e.clientY-r.top)*canvas.height/r.height }; }
+  canvas.addEventListener("pointerdown", (e) => { drawing=true; canvas.setPointerCapture(e.pointerId); const p=point(e); ctx.beginPath(); ctx.moveTo(p.x,p.y); });
+  canvas.addEventListener("pointermove", (e) => { if(!drawing)return; const p=point(e); ctx.lineTo(p.x,p.y); ctx.stroke(); hasInk=true; validateSign(); });
+  const stopDraw = () => { drawing=false; }; canvas.addEventListener("pointerup",stopDraw); canvas.addEventListener("pointercancel",stopDraw);
+  $("clearCanvas").addEventListener("click", () => { ctx.clearRect(0,0,canvas.width,canvas.height); hasInk=false; validateSign(); });
+  $("signatureFile").addEventListener("change", () => {
+    const file=$("signatureFile").files?.[0]; uploadedData=null;
+    if(!file){$("signaturePreview").classList.add("hidden");return;}
+    if(!["image/png","image/jpeg"].includes(file.type)||file.size>2*1024*1024){$("signMessage").textContent="Selecciona un PNG o JPG de máximo 2 MB."; $("signatureFile").value=""; return;}
+    const reader=new FileReader(); reader.onload=()=>{uploadedData=reader.result; $("signaturePreview").src=uploadedData; $("signaturePreview").classList.remove("hidden");validateSign();}; reader.readAsDataURL(file);
+  });
+  $("typedName").addEventListener("input",()=>{$("typedPreview").textContent=$("typedName").value;validateSign();});
+  $("acceptElectronic").addEventListener("change",validateSign);
+  function validateSign() {
+    const valid = verified && $("acceptElectronic").checked &&
+      ((mode==="draw" && hasInk) || (mode==="upload" && !!uploadedData) || (mode==="typed" && $("typedName").value.trim().length>=3));
+    $("signButton").disabled=!valid;
+  }
+  $("signButton").addEventListener("click", async () => {
+    // Finalization is deliberately disabled until the server-side immutable PDF signer is installed.
+    $("signMessage").textContent="La firma final aún no está habilitada. Grayxon está terminando la validación segura del documento; por favor, no cierres ni envíes una firma todavía.";
+  });
+  init();
+})();
+</script>
+</body></html>
