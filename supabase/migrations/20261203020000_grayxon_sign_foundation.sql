@@ -12,6 +12,8 @@ create table if not exists public.gx_contract_signing_invitations (
   expires_at timestamptz not null,
   sent_at timestamptz,
   consumed_at timestamptz,
+  email_verified_at timestamptz,
+  email_verification_expires_at timestamptz,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
