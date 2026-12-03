@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
     });
     const { data: contract, error: contractError } = await service
       .from("gx_contracts")
-      .select("id, contract_number, party_name, party_email, status, variables")
+      .select("id, contract_number, party_name, party_document, party_email, party_address, start_date, end_date, rendered_body, status, variables")
       .eq("id", contractId)
       .maybeSingle();
 
@@ -115,6 +115,17 @@ Deno.serve(async (req: Request) => {
         contract_id: contractId,
         recipient_name: contract.party_name,
         recipient_email: contract.party_email,
+        contract_snapshot: {
+          contract_number: contract.contract_number,
+          party_name: contract.party_name,
+          party_document: contract.party_document,
+          party_email: contract.party_email,
+          party_address: contract.party_address,
+          start_date: contract.start_date,
+          end_date: contract.end_date,
+          rendered_body: contract.rendered_body,
+          variables: contract.variables,
+        },
         token_hash: tokenHash,
         status: "pending",
         expires_at: expiresAt,
