@@ -260,21 +260,7 @@
     }catch(error){alert('No fue posible generar el contrato: '+(error.message||'Error desconocido'));}
     finally{if(submit)submit.disabled=false;}
   }
-  async function sendContractEmail(id){
-    const c=contracts.find(x=>x.id===id);
-    if(!c?.party_email)return alert('Este contrato no tiene un correo de destinatario.');
-    if(!confirm('¿Enviar el contrato '+c.contract_number+' a '+c.party_email+' desde gerencia@grayxongroup.com?'))return;
-    const buttons=[...root.querySelectorAll('[data-send-contract]')];
-    buttons.forEach(b=>b.disabled=true);
-    try{
-      const {data,error}=await client().functions.invoke('send-contract-email',{body:{contract_id:id}});
-      if(error)throw error;
-      if(data?.error)throw new Error(data.error);
-      await refresh();
-      alert([data?.message||'Contrato enviado correctamente.',data?.warning].filter(Boolean).join('\n'));
-    }catch(error){alert('No fue posible enviar el contrato: '+(error.message||'Error desconocido'));}
-    finally{buttons.forEach(b=>b.disabled=false);}
-  }
+  function sendContractEmail(id){const c=contracts.find(x=>x.id===id);if(!c?.party_email)return alert('Este contrato no tiene un correo de destinatario.');showContractPreview(c);}
   function showSavedContract(id){const c=contracts.find(x=>x.id===id);if(c)showContractPreview(c);}
   function showContractPreview(c){
     root.querySelector('.gxc-preview-overlay')?.remove();
