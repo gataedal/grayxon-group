@@ -212,7 +212,31 @@
   async function saveTemplate(e){e.preventDefault();const f=new FormData(e.currentTarget),id=f.get('id');const payload={name:f.get('name').trim(),description:f.get('description').trim()||null,body:f.get('body'),updated_at:new Date().toISOString()};const q=id?client().from('gx_contract_templates').update(payload).eq('id',id):client().from('gx_contract_templates').insert(payload);const {error}=await q;if(error)return alert(error.message);await refresh();alert('Plantilla guardada correctamente.');}
   function editTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const f=$(root,'#gxc-template-form');for(const k of ['id','name','description','body'])f.elements[k].value=t[k]||'';f.scrollIntoView({behavior:'smooth',block:'start'});}
   async function toggleTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const {error}=await client().from('gx_contract_templates').update({active:!t.active,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert(error.message);await refresh();}
-  async function generateContract(e){e.preventDefault();const f=new FormData(e.currentTarget),template=templates.find(t=>t.id===f.get('template_id'));if(!template)return alert('Selecciona una plantilla activa.');const startDate=new Date(String(f.get('start_date'))+'T12:00:00');const values={NOMBRE_COMPLETO:f.get('party_name'),DOCUMENTO:f.get('party_document'),FECHA_CONTRATO:new Date().toLocaleDateString('es-CO'),DIA_INICIO:startDate.toLocaleDateString('es-CO',{day:'2-digit'}),MES_INICIO:startDate.toLocaleDateString('es-CO',{month:'long'}),ANIO_INICIO:startDate.toLocaleDateString('es-CO',{year:'numeric'})};let rendered=template.body;for(const [k,v] of Object.entries(values))rendered=rendered.replaceAll('{{'+k+'}}',String(v||'').trim());const contractNumber='GX-'+new Date().getFullYear()+'-'+Date.now().toString().slice(-7);const payload={template_id:template.id,template_name:template.name,contract_number:contractNumber,party_name:String(f.get('party_name')).trim(),party_document:String(f.get('party_document')).trim(),party_email:String(f.get('party_email')||'').trim()||null,party_address:String(f.get('party_address')||'').trim()||null,start_date:f.get('start_date')||null,end_date:f.get('end_date')||null,variables:values,rendered_body:rendered,status:'generated'};const {data,error}=await client().from('gx_contracts').insert(payload).select('*').single();if(error)return alert(error.message);await refresh();printContract(data);activeTab='history';renderTab();}
+  async function generateContract(e){
+    e.preventDefault();
+    const f=new FormData(e.currentTarget),template=templates.find(t=>t.id===f.get('template_id'));
+    if(!template)return alert('Selecciona una plantilla activa.');
+    const printWindow=window.open('','_blank');
+    if(!printWindow)return alert('El navegador bloqueó la ventana. Permite ventanas emergentes para generar el documento.');
+    printWindow.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Generando contrato…</title></head><body style="font-family:Arial,sans-serif;padding:32px">Generando el contrato…</body></html>');
+    const startDate=new Date(String(f.get('start_date'))+'T12:00:00');
+    const values={NOMBRE_COMPLETO:f.get('party_name'),DOCUMENTO:f.get('party_document'),FECHA_CONTRATO:new Date().toLocaleDateString('es-CO'),DIA_INICIO:startDate.toLocaleDateString('es-CO',{day:'2-digit'}),MES_INICIO:startDate.toLocaleDateString('es-CO',{month:'long'}),ANIO_INICIO:startDate.toLocaleDateString('es-CO',{year:'numeric'})};
+    let rendered=template.body;
+    for(const [k,v] of Object.entries(values))rendered=rendered.replaceAll('{{'+k+'}}',String(v||'').trim());
+    const contractNumber='GX-'+new Date().getFullYear()+'-'+Date.now().toString().slice(-7);
+    const payload={template_id:template.id,template_name:template.name,contract_number:contractNumber,party_name:String(f.get('party_name')).trim(),party_document:String(f.get('party_document')).trim(),party_email:String(f.get('party_email')||'').trim()||null,party_address:String(f.get('party_address')||'').trim()||null,start_date:f.get('start_date')||null,end_date:f.get('end_date')||null,variables:values,rendered_body:rendered,status:'generated'};
+    try{
+      const {data,error}=await client().from('gx_contracts').insert(payload).select('*').single();
+      if(error){printWindow.close();return alert(error.message);}
+      await refresh();
+      printContract(data,printWindow);
+      activeTab='history';
+      renderTab();
+    }catch(error){
+      printWindow.close();
+      alert('No fue posible generar el contrato: '+(error.message||'Error desconocido'));
+    }
+  }
   async function sendContractEmail(id){
     const c=contracts.find(x=>x.id===id);
     if(!c?.party_email)return alert('Este contrato no tiene un correo de destinatario.');
@@ -246,8 +270,8 @@
       return '<p class="paragraph">'+esc(value)+'</p>';
     }).join('');
   }
-  function printContract(c){
-    const w=window.open('','_blank');
+  function printContract(c,existingWindow=null){
+    const w=existingWindow||window.open('','_blank');
     if(!w)return alert('El navegador bloqueó la ventana. Permite ventanas emergentes para generar el documento.');
     const date=esc(c.variables?.FECHA_CONTRATO||new Date(c.created_at||Date.now()).toLocaleDateString('es-CO'));
     w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(c.contract_number)}</title><style>
