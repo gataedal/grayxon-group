@@ -106,7 +106,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "El nombre escrito debe coincidir con el nombre registrado en el contrato." }, 400);
       }
       signerName = typedName;
-      // Typed signature is rendered directly into the final PDF with an italic handwritten-style font.
+      // The typed name is rendered in an italic standard font; it is not a drawn signature.
       signerImage = { type: "typed", bytes: new TextEncoder().encode(typedName) };
     } else {
       signerImage = decodeDataUrl(signatureData);
@@ -161,9 +161,10 @@ Deno.serve(async (req: Request) => {
       return indexes;
     }, [] as number[]);
     const grayxonSignatureLineIndex = signatureLineIndexes[0];
-    const recipientSignatureLineIndex = signatureLineIndexes.length > 1
-      ? signatureLineIndexes[signatureLineIndexes.length - 1]
-      : undefined;
+    if (signatureLineIndexes.length < 2) {
+      return json({ error: "La plantilla debe reservar espacios de firma independientes para Grayxon y el contratista." }, 422);
+    }
+    const recipientSignatureLineIndex = signatureLineIndexes[signatureLineIndexes.length - 1];
     let grayxonSignatureAdded = false;
     let recipientSignatureAdded = false;
     for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
