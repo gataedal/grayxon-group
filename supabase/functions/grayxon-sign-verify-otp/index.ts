@@ -111,7 +111,9 @@ Deno.serve(async (req: Request) => {
     const verificationExpiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
     const { data: consumedChallenge, error: consumeError } = await service.from("gx_contract_signing_otps")
       .update({ consumed_at: verifiedAt })
-      .eq("invitation_id", invitation.id).is("consumed_at", null)
+      .eq("invitation_id", invitation.id)
+      .is("consumed_at", null)
+      .lt("attempts", challenge.max_attempts)
       .select("invitation_id").maybeSingle();
     if (consumeError) throw consumeError;
     if (!consumedChallenge) return json({ error: "Este código ya fue utilizado. Solicita uno nuevo." }, 409);
