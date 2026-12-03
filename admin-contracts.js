@@ -213,6 +213,23 @@
   async function toggleTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const {error}=await client().from('gx_contract_templates').update({active:!t.active,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert(error.message);await refresh();}
   async function generateContract(e){e.preventDefault();const f=new FormData(e.currentTarget),template=templates.find(t=>t.id===f.get('template_id'));if(!template)return alert('Selecciona una plantilla activa.');const startDate=new Date(String(f.get('start_date'))+'T12:00:00');const values={NOMBRE_COMPLETO:f.get('party_name'),DOCUMENTO:f.get('party_document'),FECHA_CONTRATO:startDate.toLocaleDateString('es-CO'),DIA_INICIO:startDate.toLocaleDateString('es-CO',{day:'2-digit'}),MES_INICIO:startDate.toLocaleDateString('es-CO',{month:'long'}),ANIO_INICIO:startDate.toLocaleDateString('es-CO',{year:'numeric'})};let rendered=template.body;for(const [k,v] of Object.entries(values))rendered=rendered.replaceAll('{{'+k+'}}',String(v||'').trim());const contractNumber='GX-'+new Date().getFullYear()+'-'+Date.now().toString().slice(-7);const payload={template_id:template.id,template_name:template.name,contract_number:contractNumber,party_name:String(f.get('party_name')).trim(),party_document:String(f.get('party_document')).trim(),party_email:String(f.get('party_email')||'').trim()||null,party_address:String(f.get('party_address')||'').trim()||null,start_date:f.get('start_date')||null,end_date:f.get('end_date')||null,variables:values,rendered_body:rendered,status:'generated'};const {data,error}=await client().from('gx_contracts').insert(payload).select('*').single();if(error)return alert(error.message);await refresh();printContract(data);activeTab='history';renderTab();}
   function printSavedContract(id){const c=contracts.find(x=>x.id===id);if(c)printContract(c);}
+  function formatContractBody(text){
+    const lines=String(text||'').split(/\\r?\\n/);
+    return lines.map((line,index)=>{
+      const value=line.trim();
+      if(!value)return '<div class="line-gap" aria-hidden="true"></div>';
+      if(index===0)return '<div class="doc-title">'+esc(value)+'</div>';
+      if(index===1)return '<div class="doc-subtitle">'+esc(value)+'</div>';
+      if(/^(PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/.test(value)||/^DÉCIMA (PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|SÉPTIMA|OCTAVA|NOVENA|DÉCIMA)( —|$)/.test(value)){
+        return '<div class="clause-heading">'+esc(value)+'</div>';
+      }
+      if(value.startsWith('Parágrafo'))return '<p class="paragraph"><strong>'+esc(value.split(':')[0])+ (value.includes(':')?':':'')+'</strong>'+esc(value.includes(':')?value.slice(value.indexOf(':')+1):'')+'</p>';
+      if(value.startsWith('- '))return '<div class="bullet"><span>•</span><span>'+esc(value.slice(2))+'</span></div>';
+      if(['GRAYXON GROUP S.A.S.','EL CONTRATISTA'].includes(value))return '<div class="signature-heading">'+esc(value)+'</div>';
+      if(value.startsWith('Firma:'))return '<div class="signature-line">'+esc(value)+'</div>';
+      return '<p class="paragraph">'+esc(value)+'</p>';
+    }).join('');
+  }
   function printContract(c){
     const w=window.open('','_blank');
     if(!w)return alert('El navegador bloqueó la ventana. Permite ventanas emergentes para generar el documento.');
@@ -225,11 +242,11 @@
       .page-header img{position:absolute;left:9mm;top:3mm;width:66mm;height:24mm;object-fit:contain;object-position:left center;display:block}.page-header:after{content:'';position:absolute;left:9mm;right:9mm;bottom:3mm;height:1px;background:#ddd;opacity:.85}
       .page-date{position:absolute;right:18mm;top:13mm;width:43%;text-align:center;color:#eee;font-family:Georgia,serif;font-size:12pt;text-shadow:0 1px 2px #000}
       .page-footer{position:fixed;bottom:-18mm;left:-18mm;right:-18mm;height:12mm;background:#111;color:#eee;border-top:2px solid #b58b42;display:flex;align-items:center;justify-content:center;font-size:9pt;letter-spacing:.2px}
-      .content{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10.2pt;line-height:1.5}
+      .content{overflow-wrap:anywhere;font-size:10.2pt;line-height:1.5}.doc-title{text-align:center;font-size:16pt;font-weight:700;letter-spacing:.3px;margin:0 0 2mm}.doc-subtitle{text-align:center;font-size:11pt;font-weight:700;margin:0 0 8mm}.clause-heading{font-weight:700;margin:5mm 0 2mm;break-after:avoid;page-break-after:avoid}.paragraph{margin:0 0 2.4mm;text-align:justify;orphans:3;widows:3}.line-gap{height:2mm}.bullet{display:flex;gap:7px;margin:0 0 1.5mm 4mm;break-inside:avoid}.bullet span:first-child{font-weight:700}.signature-heading{font-weight:700;margin-top:5mm;break-after:avoid}.signature-line{margin:5mm 0 3mm;break-inside:avoid}
       .contract-meta{font-size:8.5pt;color:#555;text-align:right;margin-bottom:5mm}.page-number{position:fixed;bottom:-10mm;right:0;font-size:9pt;color:#333}.page-number:after{content:'Página ' counter(page)}
       @media screen{body{max-width:210mm;margin:0 auto;padding:39mm 18mm 23mm;box-shadow:0 0 12px #aaa}.page-header{top:0;left:0;right:0;height:31mm}.page-footer{bottom:0;left:0;right:0}}
       @media print{.content{orphans:3;widows:3}}
-      </style></head><body><header class="page-header"><img src="${window.location.origin}/assets/grayxon-logo.png" alt="Grayxon Group"><div class="page-date">${date}</div></header><main><div class="contract-meta">Documento: ${esc(c.contract_number)} · Generado: ${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div><div class="content">${esc(c.rendered_body)}</div></main><footer class="page-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
+      </style></head><body><header class="page-header"><img src="${window.location.origin}/assets/grayxon-logo.png" alt="Grayxon Group"><div class="page-date">${date}</div></header><main><div class="contract-meta">Documento: ${esc(c.contract_number)} · Generado: ${new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')}</div><div class="content">${formatContractBody(c.rendered_body)}</div></main><footer class="page-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer><script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
     w.document.close();
   }
   async function refresh(){try{await load();renderTab()}catch(e){root.innerHTML='<div class="gxc-empty">No fue posible cargar los contratos: '+esc(e.message)+'</div>';}}
