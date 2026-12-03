@@ -129,7 +129,7 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
   const upcoming=[...unique.values()].sort((a,b)=>a.date-b.date).slice(0,2);
   writeAgendaCache(uid,upcoming);agendaLoadedAt.set(uid,Date.now());agendaDirty.delete(uid);renderUpcoming(host,upcoming);agendaRequestCompleted=true;
  }catch(error){console.warn('Creator home upcoming activities:',error?.message||error);if(host.isConnected&&!cached)host.innerHTML='<div class="gx-home-agenda-empty">No se pudieron cargar las próximas actividades. Volveremos a intentarlo más adelante.</div>';}
- finally{agendaRequest=null;if(!agendaRequestCompleted){agendaLoadedAt.delete(uid);if(current==='space'&&session?.user?.id===uid)Promise.resolve().then(()=>refreshAgenda(false));}if(agendaRefreshQueued){agendaRefreshQueued=false;Promise.resolve().then(()=>loadUpcomingActivities(true)).catch(()=>{});}}
+ finally{agendaRequest=null;if(!agendaRequestCompleted){agendaLoadedAt.delete(uid);if(current==='space'&&session?.user?.id===uid)Promise.resolve().then(()=>refreshAgenda(false));}if(agendaRefreshQueued){agendaRefreshQueued=false;Promise.resolve().then(()=>loadUpcomingActivities(true,true)).catch(()=>{});}}
  })();
  await agendaRequest;
 }
