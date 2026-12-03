@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
+import QRCode from "npm:qrcode@1.5.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -196,6 +197,30 @@ Deno.serve(async (req: Request) => {
 
     const signedAt = now.toISOString();
     const verificationCode = `GX-${hex(crypto.getRandomValues(new Uint8Array(12))).toUpperCase()}`;
+    const verificationUrl = `https://www.grayxongroup.com/contract-sign.html?verify=${verificationCode}`;
+    const qrDataUrl = await QRCode.toDataURL(verificationUrl, {
+      errorCorrectionLevel: "M", margin: 1, width: 180,
+      color: { dark: "#111316", light: "#FFFFFF" },
+    });
+    const qrBytes = decodeDataUrl(qrDataUrl);
+    const qrImage = await pdf.embedPng(qrBytes.bytes);
+    if (y < margin + 105) addPage();
+    y -= 12;
+    page.drawText("VERIFICACIÓN DEL DOCUMENTO", { x: margin, y, size: 8, font: bold });
+    y -= 92;
+    page.drawImage(qrImage, { x: margin, y, width: 78, height: 78 });
+    page.drawText("Escanea el código QR o ingresa el código de verificación en:", {
+      x: margin + 92, y: y + 52, size: 7.5, font,
+    });
+    page.drawText(verificationCode, {
+      x: margin + 92, y: y + 36, size: 9, font: bold,
+    });
+    page.drawText("grayxongroup.com/contract-sign.html?verify=", {
+      x: margin + 92, y: y + 22, size: 6.5, font,
+    });
+    page.drawText(verificationCode, {
+      x: margin + 92, y: y + 10, size: 6.5, font,
+    });
     const pdfBytes = await pdf.save();
     const documentHash = await sha256(pdfBytes);
     const storagePath = `signed/${invitation.contract_id}/${crypto.randomUUID()}.pdf`;
