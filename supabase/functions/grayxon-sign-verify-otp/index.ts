@@ -94,7 +94,10 @@ Deno.serve(async (req: Request) => {
     const expectedHash = await otpHash(code, pepper);
     if (!safeEqual(expectedHash, challenge.code_hash)) {
       const { data: attemptRows, error: attemptError } = await service
-        .rpc("gx_increment_sign_otp_attempt", { p_invitation_id: invitation.id });
+        .rpc("gx_increment_sign_otp_attempt", {
+          p_invitation_id: invitation.id,
+          p_expected_code_hash: challenge.code_hash,
+        });
       if (attemptError) throw attemptError;
       const attempt = Array.isArray(attemptRows) ? attemptRows[0] : null;
       if (!attempt) {
