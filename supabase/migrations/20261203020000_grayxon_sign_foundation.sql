@@ -186,3 +186,44 @@ $$;
 
 revoke all on function public.gx_increment_sign_otp_attempt(uuid) from public, anon, authenticated;
 grant execute on function public.gx_increment_sign_otp_attempt(uuid) to service_role;
+
+-- Atomically enforce the OTP resend cooldown across concurrent requests.
+create or replace function public.gx_store_sign_otp(
+  p_invitation_id uuid,
+  p_code_hash text,
+  p_expires_at timestamptz,
+  p_sent_at timestamptz,
+  p_resend_after timestamptz
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  stored_id uuid;
+begin
+  insert into public.gx_contract_signing_otps (
+    invitation_id, code_hash, expires_at, sent_at, resend_after, attempts, max_attempts, consumed_at
+  ) values (
+    p_invitation_id, p_code_hash, p_expires_at, p_sent_at, p_resend_after, 0, 5, null
+  )
+  on conflict (invitation_id) do update
+    set code_hash = excluded.code_hash,
+        expires_at = excluded.expires_at,
+        sent_at = excluded.sent_at,
+        resend_after = excluded.resend_after,
+        attempts = 0,
+        max_attempts = 5,
+        consumed_at = null
+    where public.gx_contract_signing_otps.resend_after <= p_sent_at
+  returning invitation_id into stored_id;
+
+  return stored_id is not null;
+end;
+$$;
+
+revoke all on function public.gx_store_sign_otp(uuid, text, timestamptz, timestamptz, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.gx_store_sign_otp(uuid, text, timestamptz, timestamptz, timestamptz)
+  to service_role;
