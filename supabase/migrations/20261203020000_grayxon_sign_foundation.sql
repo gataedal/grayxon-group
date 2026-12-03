@@ -300,7 +300,10 @@ begin
   );
 
   update public.gx_contract_signing_invitations
-     set status = 'signed', consumed_at = p_signed_at, updated_at = p_signed_at
+     set status = 'signed',
+         consumed_at = p_signed_at,
+         email_verification_expires_at = p_signed_at + interval '15 minutes',
+         updated_at = p_signed_at
    where id = p_invitation_id and status = 'pending';
 
   update public.gx_contracts
