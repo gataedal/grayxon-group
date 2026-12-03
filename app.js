@@ -3985,6 +3985,10 @@ async function startGrayxonLiveKitTraining(training, options={}){
       const localTile=stage?.querySelector('[data-gx-livekit-tile="gx-livekit-local"]');
       if(!localTile)return;
       try{screenShareTrack?.detach?.().forEach(element=>element.remove());}catch(_){}
+      const localIdentity=String(room.localParticipant.identity||'');
+      stage?.querySelectorAll('[data-gx-livekit-tile]').forEach(tile=>{
+        if(tile.dataset.gxLivekitIdentity===localIdentity&&tile.dataset.gxLivekitScreenShare==='true')tile.remove();
+      });
       // Camera and screen sharing are independent publications. Do not stop
       // and restart the camera when sharing ends: doing so can trigger device
       // permission prompts, black frames and out-of-sync controls.
