@@ -252,6 +252,7 @@ set search_path = public, pg_temp
 as $$
 declare
   invitation_row public.gx_contract_signing_invitations%rowtype;
+  contract_row public.gx_contracts%rowtype;
 begin
   select * into invitation_row
     from public.gx_contract_signing_invitations
@@ -264,6 +265,18 @@ begin
      or invitation_row.expires_at <= p_signed_at
      or invitation_row.email_verified_at is null
      or invitation_row.email_verification_expires_at <= p_signed_at then
+    return false;
+  end if;
+
+  select * into contract_row
+    from public.gx_contracts
+   where id = p_contract_id
+   for update;
+
+  if not found
+     or lower(coalesce(contract_row.party_email, '')) <> lower(invitation_row.recipient_email)
+     or btrim(coalesce(contract_row.party_name, '')) <> btrim(invitation_row.recipient_name)
+     or lower(coalesce(contract_row.status, '')) in ('signed', 'cancelled') then
     return false;
   end if;
 
