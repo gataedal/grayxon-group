@@ -151,6 +151,37 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
   });
   $("typedName").addEventListener("input",()=>{$("typedPreview").textContent=$("typedName").value;validateSign();});
   $("acceptElectronic").addEventListener("change",validateSign);
+  function trimSignatureData(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const source = document.createElement("canvas");
+          source.width = img.naturalWidth; source.height = img.naturalHeight;
+          const ctx = source.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0);
+          const pixels = ctx.getImageData(0, 0, source.width, source.height).data;
+          let minX = source.width, minY = source.height, maxX = -1, maxY = -1;
+          for (let y = 0; y < source.height; y++) for (let x = 0; x < source.width; x++) {
+            const i = (y * source.width + x) * 4;
+            if (pixels[i + 3] > 24 && (pixels[i] < 242 || pixels[i + 1] < 242 || pixels[i + 2] < 242)) {
+              minX = Math.min(minX, x); minY = Math.min(minY, y);
+              maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+            }
+          }
+          if (maxX < 0) return resolve(dataUrl);
+          const pad = Math.max(8, Math.round(Math.max(maxX - minX + 1, maxY - minY + 1) * .08));
+          minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+          maxX = Math.min(source.width - 1, maxX + pad); maxY = Math.min(source.height - 1, maxY + pad);
+          const out = document.createElement("canvas");
+          out.width = maxX - minX + 1; out.height = maxY - minY + 1;
+          out.getContext("2d").drawImage(source, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
+          resolve(out.toDataURL("image/png"));
+        } catch (error) { reject(error); }
+      };
+      img.onerror = reject; img.src = dataUrl;
+    });
+  }
   function validateSign() {
     const valid = verified && $("acceptElectronic").checked &&
       ((mode==="draw" && hasInk) || (mode==="upload" && !!uploadedData) || (mode==="typed" && $("typedName").value.trim().length>=3));
@@ -176,6 +207,7 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
     let signerName = contractData.party_name;
     if (mode === "draw") signatureData = canvas.toDataURL("image/png");
     if (mode === "upload") signatureData = uploadedData || "";
+    if (mode !== "typed") signatureData = await trimSignatureData(signatureData);
     if (mode === "typed") signerName = $("typedName").value.trim();
     $("signButton").disabled = true; $("signMessage").textContent = "Preparando el documento firmado…";
     try {
