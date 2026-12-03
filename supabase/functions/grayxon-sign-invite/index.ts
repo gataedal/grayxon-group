@@ -198,10 +198,34 @@ Deno.serve(async (req: Request) => {
       signer_name: contract.party_name,
       verified_email: contract.party_email,
     });
-    await service.from("gx_contracts").update({
-      status: "sent",
-      updated_at: sentAt,
-    }).eq("id", contractId);
+    const { data: updatedContract, error: statusError } = await service.from("gx_contracts")
+      .update({ status: "sent", updated_at: sentAt })
+      .eq("id", contractId)
+      .not("status", "in", '("signed","cancelled")')
+      .select("id")
+      .maybeSingle();
+    if (statusError) throw statusError;
+
+    if (!updatedContract) {
+      const { data: revokedInvitation, error: revokeError } = await service
+        .from("gx_contract_signing_invitations")
+        .update({ status: "revoked", updated_at: new Date().toISOString() })
+        .eq("id", invitationId)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle();
+      if (revokeError) throw revokeError;
+      if (revokedInvitation) {
+        await service.from("gx_contract_signing_events").insert({
+          invitation_id: invitationId,
+          contract_id: contractId,
+          event_type: "invitation_revoked",
+          metadata: { reason: "contract_became_unavailable_before_activation" },
+        });
+        return json({ error: "El contrato fue firmado o cancelado mientras se enviaba la invitación. El enlace quedó revocado." }, 409);
+      }
+      return json({ ok: true, signed: true, message: "La invitación se envió y el contrato ya fue firmado.", expires_at: expiresAt });
+    }
 
     return json({ ok: true, message: `Invitación de firma enviada a ${contract.party_email}.`, expires_at: expiresAt });
   } catch (error) {
