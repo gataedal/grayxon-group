@@ -30,7 +30,7 @@ The OTP functions require a new Supabase secret named `GRAYXON_OTP_PEPPER`, with
 
 ## Implemented in the current review branch
 
-The current branch adds the invitation and OTP Edge Functions, the public contract review/signing page, server-side PDF finalization, QR verification, and the limited admin contract-module integration. The finalization metadata and invitation consumption are committed through a single database function to prevent duplicate concurrent signatures.
+The current branch adds the invitation and OTP Edge Functions, the public contract review/signing page, server-side PDF finalization, QR verification, and the limited admin contract-module integration. The finalization metadata and invitation consumption are committed through a single database function to prevent duplicate concurrent signatures. The final PDF records the signature timestamp, email verification timestamp, signature method, express acceptance text, QR and verification code. The template must contain two separate `Firma:` lines: one for Grayxon and one for the contractor.
 
 The admin module can create a short-lived signed URL for an administrator to download the final PDF. Public verification returns only the contract number, signed timestamp, verification code and SHA-256; it does not return the PDF or signer email.
 
@@ -41,6 +41,7 @@ The admin module can create a short-lived signed URL for an administrator to dow
 - Configure `GRAYXON_OTP_PEPPER` with at least 32 random characters before deploying OTP functions. Keep `SMTP_PASS` unchanged.
 - No migration or function has been deployed from this branch. No end-to-end or Deno type-check has yet been completed for these new functions.
 - The PDF is currently reconstructed from `rendered_body` using a new PDF layout. It does not yet reproduce the exact visual layout of the existing admin contract preview. This is a release blocker until checked against approved real contract samples and corrected or explicitly accepted.
+- A dedicated GitHub Actions workflow was added to type-check all Grayxon Sign Edge Functions and parse both JavaScript entry points. Its first execution has not yet been observed.
 - The typed-name method currently uses a standard italic font, not a true handwritten font. This also requires visual review before production.
 - Validate concurrency, expiration, revocation, private storage, signed URL permissions, email delivery, and full signing/recovery flows in a non-production environment before any production migration or deployment.
 
