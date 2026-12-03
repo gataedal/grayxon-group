@@ -235,54 +235,34 @@ Deno.serve(async (req: Request) => {
       .upload(storagePath, pdfBytes, { contentType: "application/pdf", upsert: false });
     if (uploadError) throw uploadError;
 
-    const { error: docError } = await service.from("gx_contract_signed_documents").insert({
-      contract_id: invitation.contract_id,
-      invitation_id: invitation.id,
-      storage_path: storagePath,
-      sha256: documentHash,
-      verification_code: verificationCode,
-      signer_name: signerName,
-      verified_email: invitation.recipient_email,
-      signature_method: method,
-      acceptance_version: acceptanceVersion,
-      acceptance_text_sha256: await sha256(new TextEncoder().encode("Declaro que he revisado el contrato, que la firma incorporada corresponde a mi voluntad y que acepto utilizar este mecanismo de firma electrónica para manifestar mi consentimiento. Reconozco que este proceso constituye una firma electrónica propia de Grayxon Group y no una firma digital certificada por una entidad de certificación acreditada.")),
-      accepted_at: signedAt,
-      signed_at: signedAt,
+    const acceptanceText = "Declaro que he revisado el contrato, que la firma incorporada corresponde a mi voluntad y que acepto utilizar este mecanismo de firma electrónica para manifestar mi consentimiento. Reconozco que este proceso constituye una firma electrónica propia de Grayxon Group y no una firma digital certificada por una entidad de certificación acreditada.";
+    const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null;
+    const rawIp = req.headers.get("cf-connecting-ip") || forwarded;
+    const ipAddress = rawIp && /^[0-9a-fA-F:.]+$/.test(rawIp) ? rawIp : null;
+    const userAgent = (req.headers.get("user-agent") || "").slice(0, 1000) || null;
+    const { data: committed, error: commitError } = await service.rpc("gx_commit_signed_contract", {
+      p_contract_id: invitation.contract_id,
+      p_invitation_id: invitation.id,
+      p_storage_path: storagePath,
+      p_sha256: documentHash,
+      p_verification_code: verificationCode,
+      p_signer_name: signerName,
+      p_verified_email: invitation.recipient_email,
+      p_signature_method: method,
+      p_acceptance_version: acceptanceVersion,
+      p_acceptance_text_sha256: await sha256(new TextEncoder().encode(acceptanceText)),
+      p_signed_at: signedAt,
+      p_ip_address: ipAddress,
+      p_user_agent: userAgent,
     });
-    if (docError) {
+    if (commitError) {
       await service.storage.from("gx-contract-documents").remove([storagePath]);
-      if (docError.code === "23505") return json({ error: "Este contrato ya tiene un documento firmado." }, 409);
-      throw docError;
+      throw commitError;
     }
-
-    const { error: invitationUpdateError } = await service.from("gx_contract_signing_invitations")
-      .update({ status: "signed", consumed_at: signedAt, updated_at: signedAt })
-      .eq("id", invitation.id).eq("status", "pending");
-    if (invitationUpdateError) throw invitationUpdateError;
-
-    const { error: contractUpdateError } = await service.from("gx_contracts")
-      .update({ status: "signed", updated_at: signedAt }).eq("id", invitation.contract_id);
-    if (contractUpdateError) throw contractUpdateError;
-
-    await service.from("gx_contract_signing_events").insert({
-      invitation_id: invitation.id, contract_id: invitation.contract_id,
-      event_type: "signature_submitted", signer_name: signerName,
-      verified_email: invitation.recipient_email, signature_method: method,
-      ip_address: req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
-      user_agent: req.headers.get("user-agent") || null,
-      metadata: { sha256: documentHash },
-    });
-    await service.from("gx_contract_signing_events").insert({
-      invitation_id: invitation.id, contract_id: invitation.contract_id,
-      event_type: "acceptance_recorded", signer_name: signerName,
-      verified_email: invitation.recipient_email, accepted_at: signedAt,
-      metadata: { acceptance_version: acceptanceVersion },
-    });
-    await service.from("gx_contract_signing_events").insert({
-      invitation_id: invitation.id, contract_id: invitation.contract_id,
-      event_type: "document_finalized",
-      metadata: { sha256: documentHash, verification_code: verificationCode, storage_path: storagePath },
-    });
+    if (committed !== true) {
+      await service.storage.from("gx-contract-documents").remove([storagePath]);
+      return json({ error: "La invitación ya fue utilizada o venció. No se registró otra firma." }, 409);
+    }
 
     return json({ ok: true, signed: true, verification_code: verificationCode, sha256: documentHash, signed_at: signedAt });
   } catch (error) {
