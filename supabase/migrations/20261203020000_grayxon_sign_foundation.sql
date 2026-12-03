@@ -6,6 +6,8 @@ create table if not exists public.gx_contract_signing_invitations (
   contract_id uuid not null references public.gx_contracts(id) on delete restrict,
   recipient_name text not null,
   recipient_email text not null,
+  contract_snapshot jsonb not null default '{}'::jsonb
+    check (jsonb_typeof(contract_snapshot) = 'object'),
   token_hash text not null unique check (token_hash ~ '^[a-f0-9]{64}$'),
   status text not null default 'pending'
     check (status in ('pending', 'signed', 'expired', 'revoked')),
