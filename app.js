@@ -3782,6 +3782,14 @@ async function startGrayxonLiveKitTraining(training, options={}){
       }
       if(publication?.source===LK.Track.Source.Microphone||publication?.source===LK.Track.Source.Camera)syncLocalMediaControls();
     });
+    // Keep local controls aligned even when LiveKit mutes/unmutes a track
+    // without publishing or unpublishing it.
+    room.on(LK.RoomEvent.TrackMuted,(_publication,participant)=>{
+      if(participant===room.localParticipant)syncLocalMediaControls();
+    });
+    room.on(LK.RoomEvent.TrackUnmuted,(_publication,participant)=>{
+      if(participant===room.localParticipant)syncLocalMediaControls();
+    });
     room.on(LK.RoomEvent.ParticipantDisconnected,participant=>{const departedId=String(participant?.identity||participant?.sid||'');if(departedId)grayxonRaisedHands.delete(departedId);removeParticipant(participant);syncGrayxonLiveKitHandTiles(stage);});
     room.on(LK.RoomEvent.ParticipantConnected,participant=>{
       try{
