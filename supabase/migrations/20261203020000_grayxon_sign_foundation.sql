@@ -167,3 +167,22 @@ create policy gx_contract_documents_admin_read
 
 -- No client-side INSERT/UPDATE/DELETE policies are intentionally created.
 -- Edge Functions with the service role own all writes and public-link delivery.
+
+-- Increment OTP attempts atomically so concurrent requests cannot bypass the limit.
+create or replace function public.gx_increment_sign_otp_attempt(p_invitation_id uuid)
+returns table(attempts integer, max_attempts integer)
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  update public.gx_contract_signing_otps
+     set attempts = gx_contract_signing_otps.attempts + 1
+   where invitation_id = p_invitation_id
+     and attempts < max_attempts
+     and consumed_at is null
+     and expires_at > now()
+  returning gx_contract_signing_otps.attempts, gx_contract_signing_otps.max_attempts;
+$$;
+
+revoke all on function public.gx_increment_sign_otp_attempt(uuid) from public, anon, authenticated;
+grant execute on function public.gx_increment_sign_otp_attempt(uuid) to service_role;
