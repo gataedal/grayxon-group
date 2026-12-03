@@ -183,15 +183,19 @@ Deno.serve(async (req: Request) => {
       }
     };
 
-    const grayxonData = typeof contract.variables?.firma_grayxon === "string" ? contract.variables.firma_grayxon : "";
-    const grayxonMatch = grayxonData.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
-    if (!grayxonMatch) return json({ error: "El contrato no contiene la firma del representante legal." }, 422);
-    const grayxonRaw = atob(grayxonMatch[2]);
-    if (grayxonRaw.length > 2 * 1024 * 1024) return json({ error: "La firma de Grayxon supera el tamaño permitido." }, 422);
-    const grayxonBytes = Uint8Array.from(grayxonRaw, (c) => c.charCodeAt(0));
-    const grayxonImage = grayxonMatch[1] === "png"
-      ? await pdf.embedPng(grayxonBytes)
-      : await pdf.embedJpg(grayxonBytes);
+    const { data: adminSignature, error: adminSignatureError } = await service
+      .from("gx_contract_admin_signatures")
+      .select("signer_name, verified_email, storage_path, signature_sha256, signature_method, accepted_at, otp_verified_at")
+      .eq("contract_id", invitation.contract_id).maybeSingle();
+    if (adminSignatureError || !adminSignature) return json({ error: "El contrato no tiene una firma administrativa verificada." }, 422);
+    const { data: adminSignatureFile, error: adminSignatureDownloadError } = await service.storage
+      .from("gx-contract-documents").download(adminSignature.storage_path);
+    if (adminSignatureDownloadError || !adminSignatureFile) throw adminSignatureDownloadError || new Error("No fue posible recuperar la firma administrativa.");
+    const adminSignatureBytes = new Uint8Array(await adminSignatureFile.arrayBuffer());
+    if (adminSignatureBytes.length > 2 * 1024 * 1024) return json({ error: "La firma administrativa supera el tamaño permitido." }, 422);
+    const adminSignatureImage = adminSignature.storage_path.toLowerCase().endsWith(".png")
+      ? await pdf.embedPng(adminSignatureBytes)
+      : await pdf.embedJpg(adminSignatureBytes);
 
     const lines = contractText.split(/\r?\n/);
     const signatureLineIndexes = lines.reduce((indexes, line, index) => {
@@ -210,10 +214,10 @@ Deno.serve(async (req: Request) => {
       if (lineIndex === grayxonSignatureLineIndex) {
         drawWrapped(line || "Firma:", bold, 10);
         if (y < 155) addPage();
-        const dims = grayxonImage.scale(Math.min(1, 165 / grayxonImage.width, 48 / grayxonImage.height));
-        page.drawImage(grayxonImage, { x: margin, y: y - dims.height - 5, width: dims.width, height: dims.height });
+        const dims = adminSignatureImage.scale(Math.min(1, 165 / adminSignatureImage.width, 48 / adminSignatureImage.height));
+        page.drawImage(adminSignatureImage, { x: margin, y: y - dims.height - 5, width: dims.width, height: dims.height });
         y -= dims.height + 12;
-        page.drawText("Edwar Alejandro Graciano Taborda · Representante legal", {
+        page.drawText("\${adminSignature.signer_name} · Representante legal", {
           x: margin, y, size: 8, font, color: rgb(0.35,0.36,0.38),
         });
         y -= 20;
@@ -261,9 +265,9 @@ Deno.serve(async (req: Request) => {
     if (!grayxonSignatureAdded) {
       if (y < 155) addPage();
       y -= 15;
-      page.drawImage(grayxonImage, { x: margin, y: y - 42, width: 145, height: 42 });
+      page.drawImage(adminSignatureImage, { x: margin, y: y - 42, width: 145, height: 42 });
       y -= 55;
-      page.drawText("Edwar Alejandro Graciano Taborda · Representante legal", { x: margin, y, size: 8, font });
+      page.drawText("\${adminSignature.signer_name} · Representante legal", { x: margin, y, size: 8, font });
       y -= 18;
     }
     if (!recipientSignatureAdded) {
@@ -286,7 +290,9 @@ Deno.serve(async (req: Request) => {
     y -= 12;
     drawWrapped("CONSTANCIA DE FIRMA ELECTRÓNICA", bold, 9.5);
     drawWrapped(`Fecha y hora de firma: ${new Date(signedAt).toLocaleString("es-CO", { timeZone: "America/Bogota" })} (hora de Colombia)`, font, 8.5);
-    drawWrapped(`Correo verificado mediante código de un solo uso: ${invitation.recipient_email}`, font, 8.5);
+    drawWrapped(`Correo del contratista verificado mediante código de un solo uso: ${invitation.recipient_email}`, font, 8.5);
+    drawWrapped(`Representante legal: ${adminSignature.signer_name} · correo verificado: ${adminSignature.verified_email}`, font, 8.5);
+    drawWrapped(`Firma administrativa verificada: ${new Date(adminSignature.otp_verified_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })} (hora de Colombia)`, font, 8.5);
     drawWrapped(`Verificación de correo realizada: ${new Date(invitation.email_verified_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })} (hora de Colombia)`, font, 8.5);
     const methodLabel = method === "draw" ? "Firma dibujada" : method === "upload" ? "Imagen de firma cargada" : "Nombre escrito";
     drawWrapped(`Método de incorporación de firma: ${methodLabel}`, font, 8.5);
