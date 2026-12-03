@@ -27,6 +27,7 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
 <header><img src="./assets/grayxon-logo.png" alt="Grayxon Group" onerror="this.style.display='none'"><strong>GRAYXON GROUP</strong><span>GRAYXON SIGN</span></header>
 <main>
   <section class="panel" id="loading"><div class="eyebrow">DOCUMENTO CONTRACTUAL</div><h1 class="title">Preparando tu contrato</h1><p class="muted">Estamos validando tu invitación segura. Esto puede tardar unos segundos.</p></section>
+  <section class="panel hidden" id="verifyPanel"><div class="eyebrow">VERIFICACIÓN DE AUTENTICIDAD</div><h1 class="title">Verificar documento</h1><p class="muted" id="verifyResult" aria-live="polite">Consultando el registro de Grayxon…</p><div id="verifyDetails" class="muted"></div></section>
   <section class="panel hidden" id="errorPanel"><div class="eyebrow">ACCESO NO DISPONIBLE</div><h1 class="title">No pudimos abrir el contrato</h1><p class="error" id="fatalError"></p><p class="muted">Si necesitas ayuda, comunícate con Grayxon Group: gerencia@grayxongroup.com.</p></section>
   <div id="workflow" class="hidden">
     <section class="panel"><div class="eyebrow">REVISIÓN DEL DOCUMENTO</div><h1 class="title">Tu contrato está listo</h1><p class="muted">Hola <strong id="recipient"></strong>. Revisa cuidadosamente el contenido antes de continuar. Si encuentras algún dato que deba corregirse, comunícate con Grayxon antes de firmar.</p><p class="muted">Número de contrato: <strong id="contractNumber"></strong></p><div class="doc" id="document"></div><p class="muted">La firma electrónica se completará después de verificar el acceso al correo electrónico registrado.</p></section>
@@ -50,6 +51,7 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   const token = params.get("token") || "";
+  const verifyCode = params.get("verify") || "";
   let client, contractData = null, verified = false, mode = "draw", uploadedData = null, drawing = false, hasInk = false;
   const showFatal = (message) => { $("loading").classList.add("hidden"); $("workflow").classList.add("hidden"); $("errorPanel").classList.remove("hidden"); $("fatalError").textContent = message; };
   const call = async (name, body) => {
@@ -60,11 +62,18 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
   };
   const escapeText = (value) => String(value ?? "");
   async function init() {
-    if (!/^[a-f0-9]{64}$/i.test(token)) return showFatal("El enlace no tiene un formato válido.");
+    if (!/^[a-f0-9]{64}$/i.test(token) && !/^GX-[A-F0-9]{24}$/.test(verifyCode)) return showFatal("El enlace no tiene un formato válido.");
     const cfg = window.GRAYXON_CONFIG;
     if (!window.supabase?.createClient || !cfg?.SUPABASE_URL || !cfg?.SUPABASE_PUBLISHABLE_KEY) return showFatal("No fue posible conectar con el servicio de Grayxon.");
     client = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession:false, autoRefreshToken:false } });
     try {
+      if (verifyCode) {
+        $("loading").classList.add("hidden"); $("verifyPanel").classList.remove("hidden");
+        const result = await call("grayxon-sign-verify-document", { code: verifyCode });
+        $("verifyResult").textContent = result.message;
+        $("verifyDetails").textContent = "Estado: Firmado · Contrato: " + (result.contract_number || "No disponible") + " · Fecha: " + new Date(result.signed_at).toLocaleString("es-CO") + " · SHA-256: " + result.sha256;
+        return;
+      }
       const data = await call("grayxon-sign-get-contract", { token });
       contractData = data.contract;
       $("recipient").textContent = escapeText(contractData.party_name);
