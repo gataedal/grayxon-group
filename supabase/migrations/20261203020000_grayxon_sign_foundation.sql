@@ -16,6 +16,10 @@ create table if not exists public.gx_contract_signing_invitations (
   consumed_at timestamptz,
   email_verified_at timestamptz,
   email_verification_expires_at timestamptz,
+  otp_failed_attempts integer not null default 0 check (otp_failed_attempts between 0 and 5),
+  otp_send_window_started_at timestamptz,
+  otp_send_count integer not null default 0 check (otp_send_count between 0 and 10),
+  otp_last_sent_at timestamptz,
   created_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -170,26 +174,59 @@ create policy gx_contract_documents_admin_read
 -- No client-side INSERT/UPDATE/DELETE policies are intentionally created.
 -- Edge Functions with the service role own all writes and public-link delivery.
 
--- Increment OTP attempts atomically so concurrent requests cannot bypass the limit.
+-- Increment OTP attempts atomically across all codes for an invitation.
+-- Five failed guesses revoke the invitation; a new invitation is then required.
 create or replace function public.gx_increment_sign_otp_attempt(p_invitation_id uuid)
-returns table(attempts integer, max_attempts integer)
-language sql
+returns table(attempts integer, max_attempts integer, total_attempts integer, total_max_attempts integer, invitation_locked boolean)
+language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
-  update public.gx_contract_signing_otps
-     set attempts = gx_contract_signing_otps.attempts + 1
+declare
+  otp_row public.gx_contract_signing_otps%rowtype;
+  invitation_row public.gx_contract_signing_invitations%rowtype;
+  next_attempt integer;
+  next_total integer;
+begin
+  select * into otp_row
+    from public.gx_contract_signing_otps
    where invitation_id = p_invitation_id
-     and gx_contract_signing_otps.attempts < gx_contract_signing_otps.max_attempts
-     and gx_contract_signing_otps.consumed_at is null
-     and expires_at > now()
-  returning gx_contract_signing_otps.attempts, gx_contract_signing_otps.max_attempts;
+   for update;
+  if not found then return; end if;
+
+  select * into invitation_row
+    from public.gx_contract_signing_invitations
+   where id = p_invitation_id
+   for update;
+  if not found
+     or invitation_row.status <> 'pending'
+     or otp_row.consumed_at is not null
+     or otp_row.expires_at <= now()
+     or otp_row.attempts >= otp_row.max_attempts
+     or invitation_row.otp_failed_attempts >= 5 then
+    return;
+  end if;
+
+  next_attempt := otp_row.attempts + 1;
+  next_total := invitation_row.otp_failed_attempts + 1;
+  update public.gx_contract_signing_otps
+     set attempts = next_attempt
+   where invitation_id = p_invitation_id;
+  update public.gx_contract_signing_invitations
+     set otp_failed_attempts = next_total,
+         status = case when next_total >= 5 then 'revoked' else status end,
+         updated_at = now()
+   where id = p_invitation_id;
+
+  return query select next_attempt, otp_row.max_attempts, next_total, 5, next_total >= 5;
+end;
 $$;
 
 revoke all on function public.gx_increment_sign_otp_attempt(uuid) from public, anon, authenticated;
 grant execute on function public.gx_increment_sign_otp_attempt(uuid) to service_role;
 
--- Atomically enforce the OTP resend cooldown across concurrent requests.
+-- Atomically enforce a 60-second cooldown and a maximum of 10 OTP emails per 24 hours.
+-- The counters belong to the invitation, so requesting a new code cannot reset them.
 create or replace function public.gx_store_sign_otp(
   p_invitation_id uuid,
   p_code_hash text,
@@ -203,25 +240,71 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  stored_id uuid;
+  otp_row public.gx_contract_signing_otps%rowtype;
+  invitation_row public.gx_contract_signing_invitations%rowtype;
+  has_otp boolean;
+  window_start timestamptz;
+  send_count integer;
 begin
-  insert into public.gx_contract_signing_otps (
-    invitation_id, code_hash, expires_at, sent_at, resend_after, attempts, max_attempts, consumed_at
-  ) values (
-    p_invitation_id, p_code_hash, p_expires_at, p_sent_at, p_resend_after, 0, 5, null
-  )
-  on conflict (invitation_id) do update
-    set code_hash = excluded.code_hash,
-        expires_at = excluded.expires_at,
-        sent_at = excluded.sent_at,
-        resend_after = excluded.resend_after,
-        attempts = 0,
-        max_attempts = 5,
-        consumed_at = null
-    where public.gx_contract_signing_otps.resend_after <= p_sent_at
-  returning invitation_id into stored_id;
+  select * into otp_row
+    from public.gx_contract_signing_otps
+   where invitation_id = p_invitation_id
+   for update;
+  has_otp := found;
 
-  return stored_id is not null;
+  select * into invitation_row
+    from public.gx_contract_signing_invitations
+   where id = p_invitation_id
+   for update;
+  if not found
+     or invitation_row.status <> 'pending'
+     or invitation_row.expires_at <= p_sent_at
+     or invitation_row.otp_failed_attempts >= 5 then
+    return false;
+  end if;
+
+  if invitation_row.otp_last_sent_at is not null
+     and invitation_row.otp_last_sent_at > p_sent_at - interval '60 seconds' then
+    return false;
+  end if;
+
+  window_start := invitation_row.otp_send_window_started_at;
+  send_count := invitation_row.otp_send_count;
+  if window_start is null or window_start <= p_sent_at - interval '24 hours' then
+    window_start := p_sent_at;
+    send_count := 0;
+  end if;
+  if send_count >= 10 then return false; end if;
+
+  if has_otp then
+    if otp_row.resend_after > p_sent_at then return false; end if;
+    update public.gx_contract_signing_otps
+       set code_hash = p_code_hash,
+           expires_at = p_expires_at,
+           sent_at = p_sent_at,
+           resend_after = p_resend_after,
+           attempts = 0,
+           max_attempts = 5,
+           consumed_at = null
+     where invitation_id = p_invitation_id;
+  else
+    insert into public.gx_contract_signing_otps (
+      invitation_id, code_hash, expires_at, sent_at, resend_after, attempts, max_attempts, consumed_at
+    ) values (
+      p_invitation_id, p_code_hash, p_expires_at, p_sent_at, p_resend_after, 0, 5, null
+    );
+  end if;
+
+  update public.gx_contract_signing_invitations
+     set otp_send_window_started_at = window_start,
+         otp_send_count = send_count + 1,
+         otp_last_sent_at = p_sent_at,
+         email_verified_at = null,
+         email_verification_expires_at = null,
+         updated_at = p_sent_at
+   where id = p_invitation_id;
+
+  return true;
 end;
 $$;
 
