@@ -267,18 +267,13 @@ Deno.serve(async (req: Request) => {
         : 8.5;
       page.drawText(signer, { x, y: signerY, size: signerSize, font: bold, color: rgb(0.15,0.16,0.18) });
       if (idLabel) page.drawText(idLabel, { x, y: idY, size: 8.5, font, color: rgb(0.2,0.21,0.23) });
-      // La línea se dibuja primero; la imagen transparente queda superpuesta
-      // exactamente sobre ella, como una firma manuscrita en papel.
-      page.drawLine({
-        start: { x, y: signatureLineY },
-        end: { x: x + colWidth, y: signatureLineY },
-        thickness: 0.8,
-        color: rgb(0.18,0.19,0.21),
-      });
+      // La imagen recortada se dimensiona para ocupar el espacio de firma.
+      // La línea se pinta al final para que siga visible atravesando la firma.
       if (image && !typed) {
-        const dims = image.scale(Math.min(1, (colWidth - 12) / image.width, 54 / image.height));
+        const scale = Math.min((colWidth - 18) / image.width, 66 / image.height);
+        const dims = image.scale(scale);
         page.drawImage(image, {
-          x: x + 8,
+          x: x + (colWidth - dims.width) / 2,
           y: signatureLineY - dims.height * 0.48,
           width: dims.width,
           height: dims.height,
@@ -287,6 +282,12 @@ Deno.serve(async (req: Request) => {
         const typedSize = Math.min(18, Math.max(12, colWidth / Math.max(signer.length * 0.48, 1)));
         page.drawText(signer, { x: x + 8, y: signatureLineY - 2, size: typedSize, font: italic, color: rgb(0.12,0.13,0.15) });
       }
+      page.drawLine({
+        start: { x, y: signatureLineY },
+        end: { x: x + colWidth, y: signatureLineY },
+        thickness: 0.8,
+        color: rgb(0.18,0.19,0.21),
+      });
       page.drawText("Firma", { x, y: signatureLineY - 16, size: 8, font, color: rgb(0.25,0.26,0.28) });
       page.drawText(email, { x, y: signatureLineY - 31, size: 7.2, font, color: rgb(0.35,0.36,0.38) });
     };
