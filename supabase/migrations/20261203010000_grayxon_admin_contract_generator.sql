@@ -29,6 +29,10 @@ create table if not exists public.gx_contracts (
   updated_at timestamptz not null default now()
 );
 
+-- Registrar automáticamente al administrador autenticado que crea cada registro.
+alter table public.gx_contract_templates alter column created_by set default auth.uid();
+alter table public.gx_contracts alter column created_by set default auth.uid();
+
 create index if not exists gx_contracts_created_at_idx on public.gx_contracts(created_at desc);
 create index if not exists gx_contracts_party_name_idx on public.gx_contracts using gin (to_tsvector('simple', party_name));
 
