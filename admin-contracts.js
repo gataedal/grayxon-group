@@ -256,7 +256,7 @@
     const lines=String(text||'').split(/\r?\n/);
     const signatureAt=lines.findIndex(line=>line.trim()==='GRAYXON GROUP S.A.S.');
     const bodyLines=signatureAt>=0?lines.slice(0,signatureAt):lines;
-    const signatures=signatureAt>=0?lines.slice(signatureAt):[];
+    const signatures=signatureAt>=0?lines.slice(signatureAt).filter(line=>!/^\\s*(Correo|Teléfono):/i.test(line)):[];
     const renderLine=(line,index)=>{
       const value=line.trim();
       if(!value)return '<div class="line-gap" aria-hidden="true"></div>';
