@@ -4149,68 +4149,82 @@ async function creatorTrainingsTpl(){
   profile=await getProfile();
   if(!profile?.active){await sb.auth.signOut();session=null;profile=null;el.innerHTML='<div class="login"><h2>Tu acceso está desactivado</h2></div>';return;}
 
-  // Para CREADORES, la pantalla de Entrenamientos no es una biblioteca de
-  // entrenamientos programados. Solo debe destacar un LIVE al que realmente
-  // pueda entrar. El resto de la pantalla es un historial compacto de los
-  // entrenamientos a los que efectivamente asistió.
-  const {data:rawLive,error:liveError}=await sb.from('live_trainings')
+  // El creador ve únicamente entrenamientos programados o en vivo para su audiencia.
+  const {data:rawTrainings,error:trainingError}=await sb.from('live_trainings')
     .select('id,title,description,scheduled_at,room_name,status,created_by,instructor_name,created_at,started_at,ended_at')
-    .eq('status','live')
-    .order('started_at',{ascending:false});
-  if(liveError){
-    el.innerHTML=`<div class="live-training-page"><div class="live-training-feature"><div class="live-training-feature-inner"><h2>No pudimos cargar tus entrenamientos</h2><p class="muted">${esc(liveError.message)}</p></div></div></div>`;
+    .in('status',['scheduled','live'])
+    .order('scheduled_at',{ascending:true});
+  if(trainingError){
+    el.innerHTML=`<div class="live-training-page"><div class="live-training-feature"><div class="live-training-feature-inner"><h2>No pudimos cargar tus entrenamientos</h2><p class="muted">${esc(trainingError.message)}</p></div></div></div>`;
     return;
   }
 
   const uid=session.user.id;
   const p=profile||{};
-  const liveIds=(rawLive||[]).map(t=>t.id);
-  const {data:liveAudience}=liveIds.length
-    ? await sb.from('live_training_audience').select('training_id,target_type,target_id').in('training_id',liveIds)
-    : {data:[]};
+  const trainingIds=(rawTrainings||[]).map(t=>t.id);
+  const {data:trainingAudience,error:audienceError}=trainingIds.length
+    ? await sb.from('live_training_audience').select('training_id,target_type,target_id').in('training_id',trainingIds)
+    : {data:[],error:null};
+  if(audienceError){
+    el.innerHTML=`<div class="live-training-page"><div class="live-training-feature"><div class="live-training-feature-inner"><h2>No pudimos validar los entrenamientos</h2><p class="muted">${esc(audienceError.message)}</p></div></div></div>`;
+    return;
+  }
 
   // IMPORTANTE: target_type=manager NUNCA da acceso a un creador.
-  const allowedLiveIds=new Set((liveAudience||[]).filter(a =>
+  const allowedIds=new Set((trainingAudience||[]).filter(a=>
     a.target_type==='all_creators' ||
     (a.target_type==='creator' && a.target_id===uid) ||
-    (a.target_type==='team' && a.target_id===p.team_id)
+    (a.target_type==='team' && p.team_id && a.target_id===p.team_id)
   ).map(a=>a.training_id));
+  let creatorTrainings=(rawTrainings||[]).filter(t=>allowedIds.has(t.id));
 
-  let liveTrainings=(rawLive||[]).filter(t=>allowedLiveIds.has(t.id));
-
-  // Compatibilidad con LIVE antiguos sin audiencia guardada.
-  // Si el instructor es admin, el comportamiento histórico por defecto era
-  // permitir a todos los creadores entrar; si es manager, se deriva por equipo.
-  if(!liveTrainings.length && rawLive?.length){
-    const adminCreated=(rawLive||[]).filter(t=>t.created_by && !liveAudience?.some(a=>a.training_id===t.id));
-    if(adminCreated.length){
-      const {data:owners}=await sb.from('profiles').select('id,role').in('id',[...new Set(adminCreated.map(t=>t.created_by))]);
+  // Compatibilidad histórica: entrenamientos sin audiencia creados por Admin
+  // eran visibles para todos los creadores.
+  const noAudience=(rawTrainings||[]).filter(t=>!(trainingAudience||[]).some(a=>a.training_id===t.id));
+  if(noAudience.length){
+    const ownerIds=[...new Set(noAudience.map(t=>t.created_by).filter(Boolean))];
+    if(ownerIds.length){
+      const {data:owners}=await sb.from('profiles').select('id,role').in('id',ownerIds);
       const adminIds=new Set((owners||[]).filter(o=>o.role==='admin').map(o=>o.id));
-      liveTrainings=adminCreated.filter(t=>adminIds.has(t.created_by));
+      noAudience.filter(t=>adminIds.has(t.created_by)).forEach(t=>allowedIds.add(t.id));
     }
   }
 
-  // Compatibilidad con LIVE antiguos de manager que no tienen audiencia guardada.
-  // Si el creador pertenece a un equipo administrado por el instructor, ese LIVE
-  // sigue siendo válido para él.
-  if(!liveTrainings.length && rawLive?.length && p.team_id){
-    const managerUserIds=[...new Set(rawLive.map(t=>t.created_by).filter(Boolean))];
-    if(managerUserIds.length){
-      const {data:managerRows}=await sb.from('managers').select('id,user_id').in('user_id',managerUserIds).eq('active',true);
-      const managerIds=(managerRows||[]).map(m=>m.id);
-      if(managerIds.length){
-        const {data:managedTeam}=await sb.from('teams').select('id,manager_id').eq('id',p.team_id).in('manager_id',managerIds).maybeSingle();
-        if(managedTeam?.manager_id){
-          const managerByUser=new Map((managerRows||[]).map(m=>[m.user_id,m.id]));
-          liveTrainings=(rawLive||[]).filter(t=>managerByUser.get(t.created_by)===managedTeam.manager_id);
-        }
-      }
+  // Compatibilidad histórica para entrenamientos de managers sin audiencia:
+  // solo se muestran al creador si su equipo pertenece al manager anfitrión.
+  const legacyManagerRows=noAudience.filter(t=>t.created_by && !allowedIds.has(t.id));
+  if(legacyManagerRows.length && p.team_id){
+    const managerUserIds=[...new Set(legacyManagerRows.map(t=>t.created_by))];
+    const {data:managerRows}=await sb.from('managers').select('id,user_id').in('user_id',managerUserIds).eq('active',true);
+    const managerByUser=new Map((managerRows||[]).map(m=>[m.user_id,m.id]));
+    const managerIds=[...new Set(managerByUser.values())];
+    if(managerIds.length){
+      const {data:teamRows}=await sb.from('teams').select('id,manager_id').eq('id',p.team_id).in('manager_id',managerIds);
+      const teamManagerId=teamRows?.[0]?.manager_id;
+      if(teamManagerId) legacyManagerRows.filter(t=>managerByUser.get(t.created_by)===teamManagerId).forEach(t=>allowedIds.add(t.id));
     }
   }
+  creatorTrainings=(rawTrainings||[]).filter(t=>allowedIds.has(t.id));
+  const liveTrainings=creatorTrainings.filter(t=>t.status==='live').sort((a,b)=>new Date(b.started_at||0)-new Date(a.started_at||0));
+  const scheduledTrainings=creatorTrainings.filter(t=>t.status==='scheduled' && !t.started_at && !t.ended_at)
+    .sort((a,b)=>new Date(a.scheduled_at||'9999-12-31')-new Date(b.scheduled_at||'9999-12-31'));
   const pendingId=pendingLiveTrainingAutoStart?.id||null;
-  const activeLive=(pendingId && (rawLive||[]).find(t=>t.id===pendingId)) || liveTrainings[0] || null;
+  const activeLive=(pendingId && liveTrainings.find(t=>t.id===pendingId)) || liveTrainings[0] || null;
   if(pendingId) pendingLiveTrainingAutoStart=null;
   currentLiveTraining=activeLive||null;
+
+  // Una sola suscripción Realtime mantiene el estado del listado sincronizado
+  // cuando el anfitrión inicia un entrenamiento, sin consultas periódicas.
+  if(!window.__gxCreatorTrainingLibraryChannel && sb?.channel){
+    window.__gxCreatorTrainingLibraryChannel=sb.channel('gx-creator-training-library')
+      .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},()=>{
+        if(current==='live-training' && isCreatorSession()) creatorTrainingsTpl();
+      })
+      .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},()=>{
+        if(current==='live-training' && isCreatorSession()) creatorTrainingsTpl();
+      })
+      .subscribe();
+  }
 
   // Historial real = entrenamientos donde el creador tiene un registro de
   // participación. Una simple apertura/visualización no cuenta como asistencia.
@@ -4238,19 +4252,22 @@ async function creatorTrainingsTpl(){
     uniqueAttended.push(item);
   }
 
-  const liveCard=activeLive ? `<section class="creator-live-now-section">
-    <div class="eyebrow">ENTRENAMIENTO EN VIVO</div>
-    <div class="creator-live-now-card">
-      <div class="creator-live-now-copy">
-        <div class="creator-live-now-badge"><span></span> EN VIVO</div>
-        <h2>${esc(activeLive.title)}</h2>
-        <p class="muted">Instructor: ${esc(activeLive.instructor_name||'Grayxon')}</p>
-        ${activeLive.description?`<p class="muted small">${esc(activeLive.description)}</p>`:''}
-      </div>
-      <button type="button" class="primary" id="enterCreatorLiveNow">Entrar al entrenamiento</button>
-    </div>
-  </section>` : '';
-
+  const liveCards=liveTrainings.map(training=>`<article class="creator-training-card creator-training-card-live">
+    <div class="creator-training-card-top"><span class="creator-training-status creator-training-status-live"><i></i> EN VIVO</span><span class="creator-training-card-icon">🎥</span></div>
+    <h3>${esc(training.title)}</h3>
+    <p class="creator-training-instructor">Instructor · ${esc(training.instructor_name||'Grayxon')}</p>
+    ${training.description?`<p class="creator-training-description">${esc(training.description)}</p>`:''}
+    <div class="creator-training-card-meta"><span>🟢 Sesión iniciada</span>${training.started_at?`<span>🕒 ${formatDateTime(training.started_at)}</span>`:''}</div>
+    <button type="button" class="primary creator-training-join" data-creator-join-training="${training.id}">Unirse al entrenamiento</button>
+  </article>`).join('');
+  const scheduledCards=scheduledTrainings.map(training=>`<article class="creator-training-card">
+    <div class="creator-training-card-top"><span class="creator-training-status creator-training-status-scheduled">PROGRAMADO</span><span class="creator-training-card-icon">📅</span></div>
+    <h3>${esc(training.title)}</h3>
+    <p class="creator-training-instructor">Instructor · ${esc(training.instructor_name||'Grayxon')}</p>
+    ${training.description?`<p class="creator-training-description">${esc(training.description)}</p>`:''}
+    <div class="creator-training-card-meta"><span>📆 ${training.scheduled_at?formatDateTime(training.scheduled_at):'Fecha por confirmar'}</span></div>
+    <button type="button" class="creator-training-join creator-training-join-disabled" disabled aria-disabled="true" title="Estará disponible cuando el anfitrión inicie el entrenamiento">Disponible cuando inicie</button>
+  </article>`).join('');
   const historyItems=uniqueAttended.map(({training:t,participant:r})=>`<div class="creator-attended-item">
     <div class="creator-attended-main">
       <span class="creator-training-icon">🎥</span>
@@ -4259,23 +4276,35 @@ async function creatorTrainingsTpl(){
     <span class="creator-attended-duration">${t.started_at ? liveTrainingDuration(r.joined_at,r.left_at||t.ended_at) : 'Asistencia registrada'}</span>
   </div>`).join('');
 
+  if(!document.getElementById('gx-creator-training-library-styles')){
+    const style=document.createElement('style');style.id='gx-creator-training-library-styles';
+    style.textContent=`.creator-training-library{max-width:1180px;margin:0 auto;padding:10px 20px 55px}.creator-training-library .live-training-hero{margin-bottom:22px}.creator-training-library .live-training-hero p{max-width:760px}.creator-training-section{margin:22px 0}.creator-training-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.creator-training-section-head h2{margin:0;font-size:20px;color:#f5f7fa}.creator-training-section-head p{margin:4px 0 0;color:#929aa7;font-size:12px}.creator-training-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.creator-training-card{min-width:0;padding:19px;border:1px solid #292f39;border-radius:18px;background:linear-gradient(145deg,#141820,#0c0f14);box-shadow:0 12px 34px #0003;display:flex;flex-direction:column;gap:10px}.creator-training-card-live{border-color:#fe2c5566;background:linear-gradient(145deg,#21151c,#101319 72%)}.creator-training-card-top{display:flex;align-items:center;justify-content:space-between}.creator-training-card-icon{width:38px;height:38px;display:grid;place-items:center;border:1px solid #ffffff14;border-radius:12px;background:#ffffff08;font-size:18px}.creator-training-status{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.08em}.creator-training-status-live{color:#ff8ca5;background:#fe2c5518;border:1px solid #fe2c554d}.creator-training-status-live i{width:7px;height:7px;border-radius:50%;background:#fe2c55;box-shadow:0 0 10px #fe2c55}.creator-training-status-scheduled{color:#91e8e4;background:#25f4ee12;border:1px solid #25f4ee38}.creator-training-card h3{margin:1px 0 0;color:#f7f8fa;font-size:18px;line-height:1.3;overflow-wrap:anywhere}.creator-training-instructor{margin:0;color:#aeb6c2;font-size:12px}.creator-training-description{margin:0;color:#8f98a6;font-size:12px;line-height:1.55;overflow-wrap:anywhere}.creator-training-card-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:7px;color:#c5ccd6;font-size:11px}.creator-training-join{width:100%;min-height:43px;margin-top:5px;border-radius:12px;font-weight:850}.creator-training-join-disabled,.creator-training-join:disabled{opacity:.58!important;cursor:not-allowed!important;filter:saturate(.45)}.creator-training-empty{padding:22px;border:1px dashed #343b46;border-radius:14px;color:#929aa7;text-align:center;font-size:13px;background:#ffffff04}@media(max-width:680px){.creator-training-library{padding:8px 14px 45px}.creator-training-grid{grid-template-columns:1fr}.creator-training-card{padding:16px}.creator-training-section-head h2{font-size:18px}}`;
+    document.head.appendChild(style);
+  }
+
   el.innerHTML=`<div class="live-training-page creator-training-library">
-    <div class="live-training-hero"><div><div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div><h1>Tus entrenamientos 🎥</h1><p>Entra directamente cuando un entrenamiento esté EN VIVO y consulta abajo tu historial de asistencia.</p></div></div>
-    ${liveCard}
+    <div class="live-training-hero"><div><div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div><h1>Tus entrenamientos 🎥</h1><p>Consulta las próximas sesiones y únete cuando el anfitrión las inicie. También puedes revisar tu historial de asistencia.</p></div></div>
+    ${liveTrainings.length?`<section class="creator-training-section"><div class="creator-training-section-head"><div><h2>Entrenamientos en vivo</h2><p>Sesiones disponibles para unirte ahora</p></div><span class="creator-training-status creator-training-status-live">${liveTrainings.length} EN VIVO</span></div><div class="creator-training-grid">${liveCards}</div></section>`:''}
+    <section class="creator-training-section"><div class="creator-training-section-head"><div><h2>Próximos entrenamientos</h2><p>Las sesiones aparecerán aquí antes de comenzar</p></div><span class="creator-training-status creator-training-status-scheduled">${scheduledTrainings.length} PROGRAMADOS</span></div>
+      ${scheduledTrainings.length?`<div class="creator-training-grid">${scheduledCards}</div>`:'<div class="creator-training-empty">Por ahora no hay próximos entrenamientos programados para ti. Cuando Grayxon programe uno, aparecerá aquí.</div>'}
+    </section>
     <section class="creator-attended-section">
       <button type="button" class="creator-attended-toggle" id="creatorAttendedToggle" aria-expanded="false">
         <span><span class="eyebrow">HISTORIAL</span><strong>Entrenamientos a los que asististe</strong></span>
         <span class="creator-attended-toggle-right"><b>${uniqueAttended.length}</b><span class="creator-training-chevron">›</span></span>
       </button>
-      <div id="creatorAttendedPanel" class="creator-attended-panel hidden">
-        ${historyItems || '<div class="creator-training-empty">Todavía no has asistido a ningún entrenamiento.</div>'}
-      </div>
+      <div id="creatorAttendedPanel" class="creator-attended-panel hidden">${historyItems || '<div class="creator-training-empty">Todavía no has asistido a ningún entrenamiento.</div>'}</div>
     </section>
   </div>`;
 
-  $('#enterCreatorLiveNow')?.addEventListener('click',async()=>{
-    if(!activeLive)return;
-    await enterCreatorLiveTraining(activeLive);
+  el.querySelectorAll('[data-creator-join-training]').forEach(button=>{
+    button.addEventListener('click',async()=>{
+      const training=liveTrainings.find(item=>item.id===button.dataset.creatorJoinTraining);
+      if(!training || training.status!=='live')return;
+      button.disabled=true;
+      try{await enterCreatorLiveTraining(training);}
+      finally{button.disabled=false;}
+    });
   });
   $('#creatorAttendedToggle')?.addEventListener('click',()=>{
     const panel=$('#creatorAttendedPanel');
