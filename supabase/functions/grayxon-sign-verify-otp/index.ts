@@ -133,13 +133,22 @@ Deno.serve(async (req: Request) => {
     if (consumeError) throw consumeError;
     if (!consumedChallenge) return json({ error: "Este código ya fue utilizado o alcanzó el límite de intentos. Solicita uno nuevo." }, 409);
 
-    const { error: verificationError } = await service.from("gx_contract_signing_invitations")
+    const { data: verifiedInvitation, error: verificationError } = await service.from("gx_contract_signing_invitations")
       .update({
         email_verified_at: verifiedAt,
         email_verification_expires_at: verificationExpiresAt,
         updated_at: verifiedAt,
-      }).eq("id", invitation.id).eq("status", "pending");
+      })
+      .eq("id", invitation.id)
+      .eq("status", "pending")
+      .lt("otp_failed_attempts", 5)
+      .gt("expires_at", verifiedAt)
+      .select("id")
+      .maybeSingle();
     if (verificationError) throw verificationError;
+    if (!verifiedInvitation) {
+      return json({ error: "La invitación ya no está disponible. Solicita a Grayxon que envíe una nueva invitación." }, 409);
+    }
 
     const { error: eventError } = await service.from("gx_contract_signing_events").insert({
       invitation_id: invitation.id, contract_id: invitation.contract_id,
