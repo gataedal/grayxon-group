@@ -1,0 +1,105 @@
+name: Grayxon Sign checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "admin-contracts.js"
+      - "contract-sign.html"
+      - "supabase/config.toml"
+      - "supabase/functions/grayxon-sign-*/**"
+      - "supabase/migrations/*grayxon_sign*"
+      - "supabase/tests/grayxon-sign*"
+      - ".github/workflows/grayxon-sign-checks.yml"
+  push:
+    branches: [feature/grayxon-sign-foundation-2026-12-03]
+    paths:
+      - "admin-contracts.js"
+      - "contract-sign.html"
+      - "supabase/config.toml"
+      - "supabase/functions/grayxon-sign-*/**"
+      - "supabase/migrations/*grayxon_sign*"
+      - "supabase/tests/grayxon-sign*"
+      - ".github/workflows/grayxon-sign-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  grayxon-sign:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: grayxon_sign_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d grayxon_sign_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/grayxon_sign_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Bootstrap isolated Supabase-compatible database
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/grayxon-sign-bootstrap.sql
+
+      - name: Apply existing contract generator migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261203010000_grayxon_admin_contract_generator.sql
+
+      - name: Apply Grayxon Sign migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261203020000_grayxon_sign_foundation.sql
+
+      - name: Run Grayxon Sign database integration assertions
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/grayxon-sign.integration.sql
+
+      - name: Type-check Grayxon Sign Edge Functions
+        run: |
+          for file in supabase/functions/grayxon-sign-*/index.ts; do
+            deno check "$file"
+          done
+
+      - name: Parse admin contracts JavaScript
+        run: node --check admin-contracts.js
+
+      - name: Parse public signing page JavaScript
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("contract-sign.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\b[^>]*>([\s\S]*?)</script>", html, re.I)
+          inline = [script for script in scripts if script.strip()]
+          if not inline:
+              raise SystemExit("No inline JavaScript found in contract-sign.html")
+          Path("/tmp/contract-sign-inline.js").write_text(inline[-1], encoding="utf-8")
+          PY
+          node --check /tmp/contract-sign-inline.js
+
+      - name: Check whitespace errors against main
+        run: git diff --check origin/main...HEAD
