@@ -40,7 +40,7 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
       <label class="check"><input type="checkbox" id="acceptElectronic"><span>Declaro que he revisado el contrato, que la firma incorporada corresponde a mi voluntad y que acepto utilizar este mecanismo de firma electrónica para manifestar mi consentimiento. Reconozco que este proceso constituye una firma electrónica propia de Grayxon Group y no una firma digital certificada por una entidad de certificación acreditada.</span></label>
       <button class="primary" id="signButton" disabled>FIRMAR CONTRATO Y ACEPTAR</button><p class="muted" id="signMessage" aria-live="polite"></p>
     </section>
-    <section class="panel hidden" id="completePanel"><div class="eyebrow">PROCESO COMPLETADO</div><h2 class="title">Tu contrato fue firmado</h2><p class="success">El proceso de firma finalizó correctamente.</p><p class="muted" id="verificationCode"></p></section>
+    <section class="panel hidden" id="completePanel"><div class="eyebrow">PROCESO COMPLETADO</div><h2 class="title">Tu contrato fue firmado</h2><p class="success">El proceso de firma finalizó correctamente.</p><p class="muted" id="verificationCode"></p><button type="button" class="primary" id="downloadSigned">DESCARGAR MI CONTRATO FIRMADO</button><p class="muted" id="downloadMessage" aria-live="polite">Tu copia estará disponible mediante un enlace privado temporal.</p></section>
   </div>
 </main>
 <footer>Grayxon Group S.A.S. · NIT 901.941.999-8 · gerencia@grayxongroup.com</footer>
@@ -154,6 +154,20 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
       ((mode==="draw" && hasInk) || (mode==="upload" && !!uploadedData) || (mode==="typed" && $("typedName").value.trim().length>=3));
     $("signButton").disabled=!valid;
   }
+  $("downloadSigned").addEventListener("click", async () => {
+    const button = $("downloadSigned");
+    button.disabled = true;
+    $("downloadMessage").textContent = "Preparando tu copia segura…";
+    try {
+      const result = await call("grayxon-sign-download", { token });
+      if (!result.download_url) throw new Error("No recibimos un enlace de descarga válido.");
+      $("downloadMessage").textContent = "Tu descarga está lista. El enlace privado vence en dos minutos.";
+      window.location.assign(result.download_url);
+    } catch (error) {
+      $("downloadMessage").textContent = error.message || "No fue posible descargar el contrato.";
+      button.disabled = false;
+    }
+  });
   $("signButton").addEventListener("click", async () => {
     if (!verified || !$("acceptElectronic").checked) return;
     let signatureData = "";
