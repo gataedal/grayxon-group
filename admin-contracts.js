@@ -52,11 +52,11 @@
   function historyView(){return `<div class="gxc-panel"><h3 style="margin-top:0">Contratos generados</h3><div class="gxc-list">${contracts.length?contracts.map(c=>`<div class="gxc-row"><div><strong>${esc(c.contract_number)} · ${esc(c.party_name)}</strong><small>${esc(c.template_name)} · ${esc(c.party_document)} · ${new Date(c.created_at).toLocaleDateString('es-CO')}</small></div><div class="gxc-actions" style="margin:0"><span class="gxc-status">${esc(c.status)}</span><button class="gxc-btn" data-print-contract="${c.id}">Abrir / imprimir</button></div></div>`).join(''):'<div class="gxc-empty">Todavía no se han generado contratos.</div>'}</div></div>`;}
   function bindTab(){
     $(root,'[data-go-templates]')?.addEventListener('click',()=>{activeTab='templates';renderTab()});
-    $('[data-reset-template]',root)?.addEventListener('click',()=>{$(root,'#gxc-template-form').reset();$(root,'#gxc-template-form [name=id]').value=''});
+    $(root,'[data-reset-template]')?.addEventListener('click',()=>{$(root,'#gxc-template-form').reset();$(root,'#gxc-template-form [name=id]').value=''});
     $(root,'#gxc-template-form')?.addEventListener('submit',saveTemplate);
     root.querySelectorAll('[data-edit-template]').forEach(b=>b.onclick=()=>editTemplate(b.dataset.editTemplate));
     root.querySelectorAll('[data-toggle-template]').forEach(b=>b.onclick=()=>toggleTemplate(b.dataset.toggleTemplate));
-    $('#gxc-new-form',root)?.addEventListener('submit',generateContract);
+    $(root,'#gxc-new-form')?.addEventListener('submit',generateContract);
     root.querySelectorAll('[data-print-contract]').forEach(b=>b.onclick=()=>printSavedContract(b.dataset.printContract));
   }
   async function saveTemplate(e){e.preventDefault();const f=new FormData(e.currentTarget),id=f.get('id');const payload={name:f.get('name').trim(),description:f.get('description').trim()||null,body:f.get('body'),updated_at:new Date().toISOString()};const q=id?client().from('gx_contract_templates').update(payload).eq('id',id):client().from('gx_contract_templates').insert(payload);const {error}=await q;if(error)return alert(error.message);await refresh();alert('Plantilla guardada correctamente.');}
