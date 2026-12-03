@@ -28,6 +28,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Método no permitido." }, 405);
 
   let invitationId: string | null = null;
+  let emailSent = false;
   let service: ReturnType<typeof createClient> | null = null;
 
   try {
@@ -158,6 +159,7 @@ Deno.serve(async (req: Request) => {
         text: `Hola ${contract.party_name}. Grayxon Group te ha enviado el contrato ${contract.contract_number} para revisión y firma electrónica. Revisa el documento y completa el proceso desde este enlace seguro: ${signingUrl}. El enlace vence el ${new Date(expiresAt).toLocaleString("es-CO", { timeZone: "America/Bogota" })}. Si no esperabas este mensaje, puedes ignorarlo y contactar a gerencia@grayxongroup.com.`,
         html: `<!doctype html><html lang="es"><body style="margin:0;background:#f3f4f6;padding:28px 12px;font-family:Arial,sans-serif;color:#171717"><main style="max-width:620px;margin:0 auto;background:#fff;border-radius:14px;padding:32px"><div style="background:#101214;color:#fff;padding:20px;border-radius:10px;border-bottom:3px solid #b58b42"><strong style="font-size:21px;letter-spacing:2px">GRAYXON GROUP</strong><div style="font-size:12px;color:#c8cbd0;margin-top:6px">Proceso de firma electrónica</div></div><p>Hola <strong>${escapeHtml(contract.party_name)}</strong>,</p><p>Tu contrato está listo para revisión y firma electrónica.</p><p style="padding:14px;background:#f5f5f5;border-radius:8px"><strong>Contrato:</strong> ${escapeHtml(contract.contract_number)}<br><strong>Destinatario:</strong> ${escapeHtml(contract.party_name)}</p><p style="text-align:center;margin:28px 0"><a href="${signingUrl}" style="display:inline-block;background:#17191c;color:#fff;text-decoration:none;font-weight:700;padding:15px 22px;border-radius:8px">REVISAR Y FIRMAR CONTRATO</a></p><p style="font-size:12px;color:#666">Este enlace es personal, de un solo uso y vence en 7 días. Para verificar tu identidad se enviará un código al correo registrado.</p><p style="font-size:12px;color:#666">Si no esperabas esta invitación, ignora este mensaje y comunícate con gerencia@grayxongroup.com.</p><hr style="border:0;border-top:1px solid #ddd;margin:24px 0"><p style="font-size:12px;color:#666">Grayxon Group S.A.S. · NIT 901.941.999-8<br>gerencia@grayxongroup.com · 301 749 9132</p></main></body></html>`,
       });
+      emailSent = true;
     } catch (mailError) {
       await service.from("gx_contract_signing_invitations")
         .update({ status: "revoked", updated_at: new Date().toISOString() })
@@ -192,7 +194,7 @@ Deno.serve(async (req: Request) => {
 
     return json({ ok: true, message: `Invitación de firma enviada a ${contract.party_email}.`, expires_at: expiresAt });
   } catch (error) {
-    if (service && invitationId) {
+    if (service && invitationId && !emailSent) {
       await service.from("gx_contract_signing_invitations")
         .update({ status: "revoked", updated_at: new Date().toISOString() })
         .eq("id", invitationId);
