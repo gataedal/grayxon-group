@@ -114,7 +114,12 @@ Deno.serve(async (req: Request) => {
 
     const contractText = clean(String(contract.rendered_body || ""));
     if (!contractText.trim()) return json({ error: "El contrato no contiene texto para generar el documento final." }, 422);
+    const signedAt = now.toISOString();
     const pdf = await PDFDocument.create();
+    pdf.setTitle(`Contrato firmado ${String(contract.contract_number || "")}`);
+    pdf.setAuthor("Grayxon Group S.A.S.");
+    pdf.setSubject("Documento contractual firmado electrónicamente");
+    pdf.setCreator("Grayxon Sign");
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
     const italic = await pdf.embedFont(StandardFonts.HelveticaOblique);
@@ -229,7 +234,16 @@ Deno.serve(async (req: Request) => {
       page.drawText(signerName, { x: margin, y, size: 9, font: bold });
     }
 
-    const signedAt = now.toISOString();
+    if (y < margin + 190) addPage();
+    y -= 12;
+    drawWrapped("CONSTANCIA DE FIRMA ELECTRÓNICA", bold, 9.5);
+    drawWrapped(`Fecha y hora de firma: ${new Date(signedAt).toLocaleString("es-CO", { timeZone: "America/Bogota" })} (hora de Colombia)`, font, 8.5);
+    drawWrapped(`Correo verificado mediante código de un solo uso: ${invitation.recipient_email}`, font, 8.5);
+    drawWrapped(`Verificación de correo realizada: ${new Date(invitation.email_verified_at).toLocaleString("es-CO", { timeZone: "America/Bogota" })} (hora de Colombia)`, font, 8.5);
+    const methodLabel = method === "draw" ? "Firma dibujada" : method === "upload" ? "Imagen de firma cargada" : "Nombre escrito";
+    drawWrapped(`Método de incorporación de firma: ${methodLabel}`, font, 8.5);
+    drawWrapped("Aceptación expresa del firmante:", bold, 8.5);
+    drawWrapped(acceptanceText, font, 8);
     const verificationCode = `GX-${hex(crypto.getRandomValues(new Uint8Array(12))).toUpperCase()}`;
     const verificationUrl = `https://www.grayxongroup.com/contract-sign.html?verify=${verificationCode}`;
     const qrDataUrl = await QRCode.toDataURL(verificationUrl, {
