@@ -176,7 +176,7 @@
     "Teléfono: 301 749 9132"
   ].join('\n');
   let root=null,templates=[],contracts=[],signedDocuments=[],adminSignatures=[],activeTab='new',signingStatusTimer=null;
-  const vars=['NOMBRE_COMPLETO','DOCUMENTO','FECHA_CONTRATO','DIA_INICIO','MES_INICIO','ANIO_INICIO'];
+  const vars=['NOMBRE_COMPLETO','DOCUMENTO','DOMICILIO_COMPLETO','FECHA_CONTRATO','DIA_INICIO','MES_INICIO','ANIO_INICIO'];
   const styles=`
     .gxc-wrap{display:grid;gap:16px;color:#f3f4f6}.gxc-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.gxc-tabs{display:flex;gap:7px;flex-wrap:wrap}.gxc-tab,.gxc-btn{border:1px solid #343941;border-radius:10px;background:#15181d;color:#e8ebef;padding:10px 13px;font-weight:700;cursor:pointer}.gxc-tab.active,.gxc-btn.primary{background:#e6e7e9;color:#090a0b;border-color:#e6e7e9}.gxc-panel{border:1px solid #30343b;background:#0d0f12;border-radius:15px;padding:17px}.gxc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.gxc-field{display:grid;gap:6px;min-width:0}.gxc-field.full{grid-column:1/-1}.gxc-field label{font-size:12px;color:#aeb5bf}.gxc-field input,.gxc-field select,.gxc-field textarea{width:100%;min-width:0;background:#080a0d;border:1px solid #39404a;border-radius:9px;padding:11px;color:#f5f6f8}.gxc-field textarea{min-height:180px;resize:vertical;line-height:1.5}.gxc-field textarea.gxc-template-body{min-height:430px;font-family:ui-monospace,monospace;font-size:12px}.gxc-muted{color:#9ba3af;font-size:12px;line-height:1.55}.gxc-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}.gxc-list{display:grid;gap:9px}.gxc-row{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #2b3038;border-radius:11px;padding:12px;background:#101318}.gxc-row strong{display:block;font-size:13px}.gxc-row small{display:block;color:#9ba3af;margin-top:4px}.gxc-empty{border:1px dashed #39404a;border-radius:12px;padding:25px;text-align:center;color:#9ba3af}.gxc-status{font-size:10px;border:1px solid #46505c;border-radius:99px;padding:5px 8px;color:#c9d0d9;white-space:nowrap}.gxc-note{padding:11px;border:1px solid #6b552b;background:#1c180f;border-radius:10px;color:#e5d3a4;font-size:12px;line-height:1.5;margin-bottom:12px}
     .gxc-signature-pad{touch-action:none}
@@ -270,7 +270,7 @@
     const f=new FormData(e.currentTarget),template=templates.find(t=>t.id===f.get('template_id'));
     if(!template)return alert('Selecciona una plantilla activa.');
     const startDate=new Date(String(f.get('start_date'))+'T12:00:00');
-    const values={NOMBRE_COMPLETO:f.get('party_name'),DOCUMENTO:f.get('party_document'),FECHA_CONTRATO:new Date().toLocaleDateString('es-CO'),DIA_INICIO:startDate.toLocaleDateString('es-CO',{day:'2-digit'}),MES_INICIO:startDate.toLocaleDateString('es-CO',{month:'long'}),ANIO_INICIO:startDate.toLocaleDateString('es-CO',{year:'numeric'})};
+    const values={NOMBRE_COMPLETO:f.get('party_name'),DOCUMENTO:f.get('party_document'),DOMICILIO_COMPLETO:f.get('party_address'),FECHA_CONTRATO:new Date().toLocaleDateString('es-CO'),DIA_INICIO:startDate.toLocaleDateString('es-CO',{day:'2-digit'}),MES_INICIO:startDate.toLocaleDateString('es-CO',{month:'long'}),ANIO_INICIO:startDate.toLocaleDateString('es-CO',{year:'numeric'})};
     let rendered=template.body;
     for(const [k,v] of Object.entries(values))rendered=rendered.replaceAll('{{'+k+'}}',String(v||'').trim());
     const contractNumber='GX-'+new Date().getFullYear()+'-'+Date.now().toString().slice(-7);
