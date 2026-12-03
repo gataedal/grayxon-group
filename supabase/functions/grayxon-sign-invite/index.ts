@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
 
     const signingUrl = `https://www.grayxongroup.com/contract-sign.html?token=${encodeURIComponent(rawToken)}`;
     const transporter = nodemailer.createTransport({
-      host: "smtppro.zoho.com",
+      host: "smtp.zoho.com",
       port: 465,
       secure: true,
       auth: { user: "gerencia@grayxongroup.com", pass: smtpPass },
