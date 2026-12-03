@@ -79,11 +79,12 @@ Deno.serve(async (req: Request) => {
     if (["signed", "cancelled"].includes(String(contract.status).toLowerCase())) {
       return json({ error: "Este contrato ya está firmado o cancelado." }, 409);
     }
-    const grayxonSignature = typeof contract.variables?.firma_grayxon === "string"
-      ? contract.variables.firma_grayxon : "";
-    if (!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(grayxonSignature)) {
-      return json({ error: "Primero debes incorporar la firma del representante legal." }, 400);
-    }
+    const { data: adminSignature, error: adminSignatureError } = await service
+      .from("gx_contract_admin_signatures")
+      .select("id, signer_name, verified_email, storage_path, signature_sha256, signature_method, accepted_at, otp_verified_at")
+      .eq("contract_id", contractId).maybeSingle();
+    if (adminSignatureError) throw adminSignatureError;
+    if (!adminSignature) return json({ error: "Primero debes firmar y verificar tu identidad como representante legal." }, 400);
 
     const { data: pending, error: pendingError } = await service
       .from("gx_contract_signing_invitations")
