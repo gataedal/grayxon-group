@@ -228,14 +228,30 @@ Deno.serve(async (req: Request) => {
       drawWrapped(value.startsWith("- ") ? "•  " + value.slice(2) : value, heading ? bold : font, heading ? 10 : 9.6);
     }
 
-    // Página de firmas: ambas partes quedan alineadas y visibles juntas.
-    addPage();
+    // Firmas en los espacios reservados al final del contrato.
+    // Se mantienen en la misma página siempre que exista espacio suficiente;
+    // si no, el bloque completo pasa a la siguiente página.
+    const signatureLines = lines.slice(signatureStartIndex);
+    const companyLineIndex = signatureLines.findIndex((line) => line.trim() === "GRAYXON GROUP S.A.S.");
+    const contractorLineIndex = signatureLines.findIndex((line) => line.trim() === "EL CONTRATISTA");
+    const detailAfter = (from: number, prefix: string) =>
+      signatureLines.slice(from + 1).map((line) => line.trim()).find((line) => line.toLowerCase().startsWith(prefix.toLowerCase())) || "";
+    const adminHeading = signatureLines[companyLineIndex]?.trim() || "GRAYXON GROUP S.A.S.";
+    const contractorHeading = signatureLines[contractorLineIndex]?.trim() || "EL CONTRATISTA";
+    const adminSigner = detailAfter(companyLineIndex, "Representante Legal:").replace(/^Representante Legal:\s*/i, "") || adminSignature.signer_name;
+    const contractorSigner = detailAfter(contractorLineIndex, "Nombre:").replace(/^Nombre:\s*/i, "") || signerName;
+    const contractorIdText = detailAfter(contractorLineIndex, "C.C.").replace(/^C.C.\s*/i, "") || String(contract.variables?.DOCUMENTO || "").trim();
     const colGap = 28;
     const colWidth = (pageWidth - margin * 2 - colGap) / 2;
     const leftX = margin;
     const rightX = margin + colWidth + colGap;
-    const companyId = "C.C. 1.036.957.250";
-    const contractorId = String(contract.variables?.DOCUMENTO || contract.variables?.documento || "").trim();
+    const signatureBlockHeight = 132;
+    if (y < 68 + signatureBlockHeight) addPage();
+    y -= 10;
+    const headingY = y;
+    const signerY = headingY - 20;
+    const idY = signerY - 15;
+    const signatureLineY = idY - 72;
     const drawSignatureColumn = (
       x: number,
       heading: string,
@@ -245,55 +261,51 @@ Deno.serve(async (req: Request) => {
       image: any | null,
       typed = false,
     ) => {
-      page.drawText(heading, { x, y: 700, size: 10, font: bold, color: rgb(0.12,0.13,0.15) });
+      page.drawText(heading, { x, y: headingY, size: 10, font: bold, color: rgb(0.12,0.13,0.15) });
       const signerSize = bold.widthOfTextAtSize(signer, 8.5) > colWidth
         ? Math.max(7, 8.5 * colWidth / bold.widthOfTextAtSize(signer, 8.5))
         : 8.5;
-      page.drawText(signer, { x, y: 679, size: signerSize, font: bold, color: rgb(0.15,0.16,0.18) });
-      if (idLabel) page.drawText(idLabel, { x, y: 663, size: 8.5, font, color: rgb(0.2,0.21,0.23) });
+      page.drawText(signer, { x, y: signerY, size: signerSize, font: bold, color: rgb(0.15,0.16,0.18) });
+      if (idLabel) page.drawText(idLabel, { x, y: idY, size: 8.5, font, color: rgb(0.2,0.21,0.23) });
+      // La línea se dibuja primero; la imagen transparente queda superpuesta
+      // exactamente sobre ella, como una firma manuscrita en papel.
+      page.drawLine({
+        start: { x, y: signatureLineY },
+        end: { x: x + colWidth, y: signatureLineY },
+        thickness: 0.8,
+        color: rgb(0.18,0.19,0.21),
+      });
       if (image && !typed) {
-        const dims = image.scale(Math.min(1, (colWidth - 12) / image.width, 58 / image.height));
+        const dims = image.scale(Math.min(1, (colWidth - 12) / image.width, 54 / image.height));
         page.drawImage(image, {
-          x: x + (colWidth - dims.width) / 2,
-          y: 584,
+          x: x + 8,
+          y: signatureLineY - dims.height * 0.48,
           width: dims.width,
           height: dims.height,
         });
       } else if (typed) {
         const typedSize = Math.min(18, Math.max(12, colWidth / Math.max(signer.length * 0.48, 1)));
-        page.drawText(signer, { x, y: 604, size: typedSize, font: italic, color: rgb(0.12,0.13,0.15) });
+        page.drawText(signer, { x: x + 8, y: signatureLineY - 2, size: typedSize, font: italic, color: rgb(0.12,0.13,0.15) });
       }
-      page.drawLine({
-        start: { x, y: 576 },
-        end: { x: x + colWidth, y: 576 },
-        thickness: 0.8,
-        color: rgb(0.18,0.19,0.21),
-      });
-      page.drawText("Firma", { x, y: 560, size: 8, font, color: rgb(0.25,0.26,0.28) });
-      page.drawText(email, { x, y: 535, size: 7.2, font, color: rgb(0.35,0.36,0.38) });
+      page.drawText("Firma", { x, y: signatureLineY - 16, size: 8, font, color: rgb(0.25,0.26,0.28) });
+      page.drawText(email, { x, y: signatureLineY - 31, size: 7.2, font, color: rgb(0.35,0.36,0.38) });
     };
+    const contractorSignatureImage = signerImage.type === "typed"
+      ? null
+      : await (signerImage.type === "png" ? pdf.embedPng(signerImage.bytes) : pdf.embedJpg(signerImage.bytes));
     drawSignatureColumn(
-      leftX,
-      "GRAYXON GROUP S.A.S.",
-      adminSignature.signer_name + " · Representante legal",
-      companyId,
-      adminSignature.verified_email,
-      adminSignatureImage,
+      leftX, adminHeading, adminSigner, "C.C. 1.036.957.250",
+      adminSignature.verified_email, adminSignatureImage,
     );
     drawSignatureColumn(
-      rightX,
-      "EL CONTRATISTA",
-      signerName,
-      contractorId ? "C.C. " + contractorId : "",
-      invitation.recipient_email,
-      signerImage.type === "typed"
-        ? null
-        : await (signerImage.type === "png" ? pdf.embedPng(signerImage.bytes) : pdf.embedJpg(signerImage.bytes)),
-      signerImage.type === "typed",
+      rightX, contractorHeading, contractorSigner,
+      contractorIdText ? "C.C. " + contractorIdText : "",
+      invitation.recipient_email, contractorSignatureImage, signerImage.type === "typed",
     );
-    // La constancia continúa debajo del bloque de firmas, sin superponerse.
-    y = 500;
+    y = signatureLineY - 48;
 
+    // La evidencia y el QR comienzan en una hoja nueva, separados del contrato.
+    addPage();
     if (y < 255) addPage();
     y -= 12;
     drawWrapped("CONSTANCIA DE FIRMA ELECTRÓNICA", bold, 9.5);
