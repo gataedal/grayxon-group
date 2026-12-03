@@ -30,7 +30,7 @@ function ensureAgendaSection(){
  return section;
 }
 let agendaRequest=null,agendaLoadedAt=new Map(),agendaRefreshQueued=false;
-const AGENDA_CACHE_TTL=30*1000;
+
 function readAgendaCache(uid){
  try{const raw=localStorage.getItem('gx_creator_agenda_'+uid);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||!Array.isArray(saved.items))return null;const items=saved.items.map(x=>({...x,date:dateOf(x.date)})).filter(x=>x.date);items.savedAt=Number(saved.savedAt)||0;return items;}
  catch(_){return null;}
@@ -54,8 +54,8 @@ async function loadUpcomingActivities(forceRefresh=false){
  const cached=readAgendaCache(uid);
  const cacheAge=cached?Math.max(0,Date.now()-(cached.savedAt||0)):Infinity;
  if(cached)renderUpcoming(host,cached);
- if(cached&&cacheAge<AGENDA_CACHE_TTL){agendaLoadedAt.set(uid,cached.savedAt||Date.now());return;}
- if(agendaLoadedAt.has(uid)&&Date.now()-agendaLoadedAt.get(uid)<AGENDA_CACHE_TTL)return;
+ if(cached){agendaLoadedAt.set(uid,cached.savedAt||Date.now());return;}
+ if(agendaLoadedAt.has(uid)&&!forceRefresh)return;
  if(agendaRequest){if(forceRefresh)agendaRefreshQueued=true;return agendaRequest;}
  if(!cached)host.innerHTML='<div class="gx-home-agenda-empty" aria-live="polite">Cargando tus próximas actividades…</div>';
  agendaLoadedAt.set(uid,Date.now());
