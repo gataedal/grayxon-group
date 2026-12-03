@@ -80,10 +80,10 @@ footer{text-align:center;color:#717985;font-size:11px;padding:16px}
       $("contractNumber").textContent = escapeText(contractData.contract_number);
       const documentHost = $("document");
       documentHost.replaceChildren();
-      const documentLines = String(contractData.rendered_body || "").split(/\\r?\\n/);
+      const documentLines = String(contractData.rendered_body || "").split(/\r?\n/);
       let grayxonSignatureInserted = false;
       for (const line of documentLines) {
-        if (/^\\s*Firma:\\s*/i.test(line) && !grayxonSignatureInserted) {
+        if (/^\s*Firma:\s*/i.test(line) && !grayxonSignatureInserted) {
           const slot = document.createElement("div");
           slot.style.cssText = "min-height:86px;display:flex;align-items:flex-end;padding:8px 0";
           if (contractData.grayxon_signature) {
