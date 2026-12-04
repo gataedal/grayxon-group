@@ -322,11 +322,17 @@ async function enableGrayxonPushFromAccount() {
 // v14: training audiences are controlled by live_training_audience + RLS.
 let gxLiveCallRealtimeChannel = null;
 let gxLiveCallRealtimeTrainingId = null;
+let gxLiveCallRealtimeReady = Promise.resolve(false);
 async function sendGrayxonLiveBroadcast(event,payload){
   const channel=gxLiveCallRealtimeChannel;
   if(!channel){console.warn('Grayxon LIVE: canal de sincronización aún no está conectado.',event);return {error:new Error('Canal de sincronización no conectado')};}
-  try{const status=await channel.send({type:'broadcast',event,payload});if(status!=='ok'){const error=new Error('Estado de envío: '+String(status));console.warn('Grayxon LIVE: no se pudo confirmar el evento',event,status);return {error};}return {status};}
-  catch(error){console.warn('Grayxon LIVE: no se pudo enviar el evento',event,error);return {error};}
+  try{
+    const ready=await gxLiveCallRealtimeReady;
+    if(!ready)return {error:new Error('El canal de sincronización no terminó de conectarse. Inténtalo de nuevo en unos segundos.')};
+    const status=await channel.send({type:'broadcast',event,payload});
+    if(status!=='ok'){const error=new Error('Estado de envío: '+String(status));console.warn('Grayxon LIVE: no se pudo confirmar el evento',event,status);return {error};}
+    return {status};
+  }catch(error){console.warn('Grayxon LIVE: no se pudo enviar el evento',event,error);return {error};}
 }
 let currentLiveTraining = null;
 let currentLiveParticipantRow = null;
@@ -3352,6 +3358,22 @@ function ensureGrayxonLiveKitLayout(){
   .gx-participant-actions{display:flex!important;flex-wrap:wrap!important;gap:6px!important;width:calc(100% - 46px)!important;margin:7px 0 0 46px!important}.gx-participant-actions button{min-height:30px!important;padding:6px 9px!important;border:1px solid #ffffff20!important;border-radius:8px!important;background:#1a2029!important;color:#f3f5f7!important;font-size:10px!important;font-weight:750!important}.gx-participant-actions .gx-participant-kick{border-color:#fe2c5555!important;background:#2a151b!important;color:#ff9aaa!important}
   .gx-participants-head [data-gx-mute-all]{border:1px solid #fe2c5566!important;border-radius:9px!important;background:#2a151b!important;color:#ffb2bf!important;padding:8px 10px!important;font-size:11px!important;font-weight:800!important}
   @media(max-width:600px){body.grayxon-live-training-call .gx-chat-panel{left:10px!important;right:10px!important;bottom:70px!important;width:auto!important;height:min(42dvh,340px)!important;max-height:calc(100% - 100px)!important}}`;document.head.appendChild(qualityStyle);}
+  if(!document.getElementById('gx-livekit-mobile-strip-layout')){
+    const mobileStripStyle=document.createElement('style');
+    mobileStripStyle.id='gx-livekit-mobile-strip-layout';
+    mobileStripStyle.textContent=`#grayxonLiveKitStage [data-gx-livekit-attendee-strip]{display:contents}
+    @media(max-width:600px){
+      #grayxonLiveKitStage{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:10px!important;padding:calc(58px + env(safe-area-inset-top)) 12px calc(94px + env(safe-area-inset-bottom))!important;overflow:hidden!important}
+      #grayxonLiveKitStage > [data-gx-livekit-tile][data-gx-livekit-main="true"]{order:0!important;display:grid!important;flex:0 0 clamp(185px,29dvh,255px)!important;width:100%!important;height:clamp(185px,29dvh,255px)!important;min-height:0!important;max-height:255px!important;aspect-ratio:16/9!important;grid-column:auto!important;grid-row:auto!important}
+      #grayxonLiveKitStage > [data-gx-livekit-attendee-strip]{order:1!important;display:flex!important;flex:0 0 auto!important;flex-flow:row nowrap!important;align-items:stretch!important;gap:8px!important;width:100%!important;min-width:0!important;max-width:100%!important;margin-top:auto!important;padding:0 0 3px!important;overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain!important;-webkit-overflow-scrolling:touch!important;scroll-snap-type:x mandatory!important;scrollbar-width:none!important;touch-action:pan-x pan-y!important}
+      #grayxonLiveKitStage > [data-gx-livekit-attendee-strip]::-webkit-scrollbar{display:none!important}
+      #grayxonLiveKitStage > [data-gx-livekit-attendee-strip] > [data-gx-livekit-tile]{display:grid!important;position:relative!important;flex:0 0 calc((100% - 16px)/3)!important;width:calc((100% - 16px)/3)!important;height:auto!important;min-width:0!important;min-height:88px!important;max-height:112px!important;aspect-ratio:4/3!important;grid-column:auto!important;grid-row:auto!important;scroll-snap-align:start!important;overflow:hidden!important}
+      #grayxonLiveKitStage [data-gx-livekit-tile] video{width:100%!important;height:100%!important;object-fit:cover!important}
+      #grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"] video{object-fit:contain!important;background:#000!important}
+      #grayxonLiveKitStage [data-gx-livekit-tile] [data-gx-livekit-label]{left:6px!important;bottom:6px!important;max-width:calc(100% - 12px)!important;font-size:10px!important}
+    }`;
+    document.head.appendChild(mobileStripStyle);
+  }
 }
 function ensureGrayxonLiveKitAttendeeStrip(stage){
   if(!stage)return null;
@@ -3878,7 +3900,13 @@ async function startGrayxonLiveKitTraining(training, options={}){
             }
             return;
           }
-        }catch(err){console.warn('Control LiveKit no disponible:',action,err);toast('No se pudo ejecutar ese control. Revisa los permisos del dispositivo.');}
+        }catch(err){
+          console.warn('Control LiveKit no disponible:',action,err);
+          const name=String(err?.name||''),message=String(err?.message||'');
+          if(name==='NotAllowedError'||name==='PermissionDeniedError')toast('El navegador no concedió permiso para usar ese dispositivo. Revisa los permisos de cámara o micrófono.');
+          else if(name==='NotFoundError'||name==='DevicesNotFoundError')toast('No se encontró una cámara o un micrófono disponible.');
+          else if(name==='NotReadableError'||name==='TrackStartError')toast('El dispositivo no está disponible o está siendo usado por otra aplicación.');
+          else toast(message||'No se pudo ejecutar el control. Inténtalo nuevamente.');
         finally{if(action==='video'||action==='audio'){mediaActionBusy=false;button.disabled=false;}}
       };
     });
@@ -4100,7 +4128,11 @@ async function startGrayxonLiveKitTraining(training, options={}){
     };
     if(!gxLiveStartedAt)gxLiveStartedAt=Date.now();updateGrayxonLiveElapsed();if(!gxElapsedInterval)gxElapsedInterval=setInterval(updateGrayxonLiveElapsed,1000);startGrayxonWakeLock();await recordLiveTrainingJoin(training.id);elapsedStarted=true;
     if(gxLiveCallRealtimeChannel){try{sb?.removeChannel(gxLiveCallRealtimeChannel);}catch(_){}gxLiveCallRealtimeChannel=null;}
+    gxLiveCallRealtimeReady=Promise.resolve(false);
     gxLiveCallRealtimeTrainingId=training.id;
+    let resolveLiveCallRealtimeReady;
+    gxLiveCallRealtimeReady=new Promise(resolve=>{resolveLiveCallRealtimeReady=resolve;});
+    const liveCallRealtimeTimeout=setTimeout(()=>resolveLiveCallRealtimeReady(false),8000);
     gxLiveCallRealtimeChannel=sb.channel('grayxon-live-call-'+training.id,{config:{broadcast:{self:false}}})
       .on('broadcast',{event:'reaction'},({payload})=>{if(payload&&payload.userId!==session?.user?.id&&payload.emoji){showGrayxonReaction(String(payload.name||'Participante'),String(payload.emoji));playGrayxonSound('reaction');}})
       .on('broadcast',{event:'chat'},({payload})=>{if(payload&&payload.userId!==session?.user?.id&&payload.message){const chatName=String(payload.name||'Participante'),chatMessage=String(payload.message);appendGrayxonChatMessage(chatName,chatMessage);}})
@@ -4117,7 +4149,10 @@ async function startGrayxonLiveKitTraining(training, options={}){
         tiles.forEach(item=>item.dataset.gxLivekitMain=String(item===main));
         organizeGrayxonLiveKitStage(stage);
       })
-      .subscribe();
+      .subscribe(status=>{
+        if(status==='SUBSCRIBED'){clearTimeout(liveCallRealtimeTimeout);resolveLiveCallRealtimeReady(true);}
+        else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){clearTimeout(liveCallRealtimeTimeout);resolveLiveCallRealtimeReady(false);console.warn('Grayxon LIVE: el canal realtime no quedó conectado:',status);}
+      });
     toast(isHost?'Entraste al entrenamiento como anfitrión ✓':isAdmin?'Entraste como administrador ✓':'Entraste al entrenamiento ✓');
     gxLiveKitCleanup=()=>{joined=false;try{room?.removeAllListeners();}catch(_){}try{room?.localParticipant?.trackPublications?.forEach(pub=>{try{pub.track?.stop();}catch(_){}});}catch(_){}try{room?.disconnect();}catch(_){}if(gxLiveKitRoom===room)gxLiveKitRoom=null;};
     room.on(LK.RoomEvent.Disconnected,async()=>{
