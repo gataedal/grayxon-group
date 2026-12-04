@@ -69,6 +69,8 @@
       .gx-vault-toolbar .gx-vault-field:focus{border-color:#54cbd4;box-shadow:0 0 0 2px #25f4ee14}
       .gx-vault-toolbar #gxVaultNew{min-height:39px;padding:9px 13px;border:1px solid #39878b;border-radius:10px;background:linear-gradient(110deg,#19383c,#18252e);color:#a5f5f5;font-size:12px;font-weight:750;box-shadow:none;letter-spacing:0}
       .gx-vault-toolbar #gxVaultNew:hover{border-color:#54cbd4;filter:brightness(1.08)}
+      .gx-vault-toolbar>.gx-vault-btn{box-sizing:border-box;height:39px;min-height:39px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap}
+      .gx-vault-toolbar #gxVaultNew{height:39px;min-height:39px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;line-height:1}
 
       .gx-vault-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
       .gx-vault-card{min-width:0;padding:16px;border:1px solid #303c46;border-radius:15px;background:linear-gradient(145deg,#171e24,#10151a)}
@@ -89,7 +91,7 @@
       .gx-vault-category-entry>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
       .gx-vault-category-entry>header strong{display:inline-block;padding:6px 10px;border:1px solid #347f86;border-radius:8px;background:#16363b;color:#a5f5f5;font-size:13px;font-weight:800}
       .gx-vault-form .gx-vault-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
-      .gx-vault-form .gx-vault-modal-actions .gx-vault-btn{flex:0 0 132px;min-width:132px;height:40px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;line-height:1}
+      .gx-vault-form .gx-vault-modal-actions .gx-vault-btn{flex:0 0 132px;width:132px;min-width:132px;max-width:132px;height:40px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;line-height:1;vertical-align:middle}
       @media(max-width:480px){.gx-vault-form .gx-vault-modal-actions .gx-vault-btn{flex:1 1 0;min-width:0}}
 
       .gx-vault-group-count{color:#8796a2;font-size:10px;letter-spacing:0;font-weight:600}
@@ -204,7 +206,7 @@
     }
     const content = modal.querySelector("#gxVaultCategoryContent");
     const copy = value => '<button class="gx-vault-icon" type="button" data-category-copy="' + escapeHtml(value || "") + '" title="Copiar" aria-label="Copiar">⧉</button>';
-    content.innerHTML = '<div class="gx-vault-category">' + escapeHtml(category) + '</div><h2 class="gx-vault-detail-title" id="gxVaultCategoryTitle">' + escapeHtml(category) + '</h2>' +
+    content.innerHTML = '<div class="gx-vault-category" id="gxVaultCategoryTitle">' + escapeHtml(category) + '</div>' +
       entries.map((item,index) => {
         const id = escapeHtml(item.id);
         return '<section class="gx-vault-category-entry"><header><strong>' + escapeHtml(item.title || "Acceso") + '</strong><div class="gx-vault-inline-actions"><button class="gx-vault-icon" type="button" data-category-edit="' + id + '" title="Editar" aria-label="Editar">✎</button><button class="gx-vault-icon danger" type="button" data-category-delete="' + id + '" title="Eliminar" aria-label="Eliminar">⌫</button></div></header>' +
