@@ -83,9 +83,14 @@
     root = document.createElement("section");
     root.id = "gxVaultOverlay";
     root.className = "page hidden";
-    root.innerHTML = '<section id="gxVaultPanel" aria-labelledby="gxVaultTitle"><div class="gx-vault-page-intro"><div class="gx-vault-page-actions"><strong>ÁREA PRIVADA · ADMINISTRACIÓN</strong><button class="gx-vault-back" type="button" id="gxVaultClose">← Volver al panel</button></div><h1 id="gxVaultTitle" style="margin:15px 0 0;font-size:clamp(25px,4vw,36px);letter-spacing:-.035em">GRAYXON VAULT</h1><p style="margin:6px 0 0;color:#9da9b6;font-size:12px">Gestión centralizada de credenciales, equipos y accesos confidenciales.</p></div><div class="gx-vault-body" id="gxVaultBody"></div></section>';
+    root.innerHTML = '<section id="gxVaultPanel" aria-label="Accesos - Área privada"><div class="gx-vault-body" id="gxVaultBody"></div></section>';
     main.appendChild(root);
-    root.querySelector("#gxVaultClose").addEventListener("click", closeVault);
+    const backBar = document.getElementById("gxInternalBackBar");
+    const backTitle = document.getElementById("gxInternalBackTitle");
+    if (backTitle) backTitle.textContent = "Accesos - Área privada";
+    if (backBar) backBar.hidden = false;
+    const backButton = document.getElementById("gxInternalBackButton");
+    if (backButton && !backButton.dataset.vaultBound) { backButton.addEventListener("click", () => closeVault()); backButton.dataset.vaultBound = "1"; }
     return root;
   }
   function closeVault(returnToDashboard = true) {
@@ -93,6 +98,7 @@
     const wasOpen = root.classList.contains("is-open");
     root.classList.remove("is-open");
     root.classList.add("hidden");
+    const backBar = document.getElementById("gxInternalBackBar"); if (backBar) backBar.hidden = true;
     pin = ""; items = []; editingId = null;
     root.querySelector("#gxVaultBody").replaceChildren();
     if (wasOpen && returnToDashboard) {
@@ -282,6 +288,8 @@
     document.querySelectorAll("main.wrap > .page").forEach(section => { if (section !== page) section.classList.add("hidden"); });
     page.classList.remove("hidden");
     page.classList.add("is-open");
+    const backBar = document.getElementById("gxInternalBackBar"); if (backBar) backBar.hidden = false;
+    const backTitle = document.getElementById("gxInternalBackTitle"); if (backTitle) backTitle.textContent = "Accesos - Área privada";
     window.scrollTo({ top: 0, behavior: "instant" });
     pin = "";
     const body = root.querySelector("#gxVaultBody");
