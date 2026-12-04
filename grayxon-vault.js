@@ -213,7 +213,7 @@
     if (!itemsNode) return;
     const allowed = await isOwner();
     const existing = itemsNode.querySelector("[data-gx-vault-open]");
-    if (!allowed) { existing?.remove(); return; }
+    if (!allowed) { existing?.remove(); closeVault(); return; }
     if (existing) return;
     const button = document.createElement("button");
     button.type = "button";
@@ -238,7 +238,11 @@
       menuObserver = new MutationObserver(() => syncMenu().catch(() => {}));
       menuObserver.observe(itemsNode, { childList: true, subtree: true });
     }
-    client.auth.onAuthStateChange(() => syncMenu().catch(() => {}));
+    client.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.id !== OWNER_UID) closeVault();
+      syncMenu().catch(() => {});
+    });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) closeVault(); });
     const roleObserver = new MutationObserver(() => syncMenu().catch(() => {}));
     roleObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     await syncMenu();
