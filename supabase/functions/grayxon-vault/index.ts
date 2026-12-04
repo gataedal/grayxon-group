@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
 
     if (action === "change_pin") {
       const newPin = String(body?.new_pin || "");
-      if (!/^\\d{6,12}$/.test(newPin)) return json({ error: "El nuevo PIN debe tener entre 6 y 12 dígitos." }, 400, origin);
+      if (!/^\d{6,12}$/.test(newPin)) return json({ error: "El nuevo PIN debe tener entre 6 y 12 dígitos." }, 400, origin);
       if (newPin === pin) return json({ error: "El nuevo PIN debe ser diferente al actual." }, 400, origin);
       const newSalt = crypto.getRandomValues(new Uint8Array(16));
       const newHash = await derivePin(newPin, newSalt);
