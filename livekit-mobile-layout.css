@@ -175,7 +175,10 @@ body.grayxon-live-training-call .gx-call-controls > button.gx-call-end .gx-ctl-i
 body.grayxon-live-training-call .gx-call-controls > button:disabled { opacity: .45 !important; }
 
 /* Single source of truth for the mobile LiveKit stage and control dock. */
-#grayxonLiveKitStage [data-gx-livekit-attendee-strip] { display: contents; }
+/* La franja debe conservar su propia caja para reservar altura real. */
+#grayxonLiveKitStage > [data-gx-livekit-attendee-strip] {
+  display: flex !important;
+}
 
 @media (max-width: 600px) {
   #grayxonLiveKitStage {
@@ -356,4 +359,10 @@ body.grayxon-live-training-call .gx-call-controls > button:disabled { opacity: .
   body.grayxon-live-training-call .gx-call-controls > button.gx-call-end > span:last-child {
     font-size: 7px !important;
   }
+}
+
+
+/* Última regla de seguridad: nunca mostrar controles encima de las cámaras. */
+#grayxonLiveKitStage [data-gx-livekit-mini-controls] {
+  display: none !important;
 }
