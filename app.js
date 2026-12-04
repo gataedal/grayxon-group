@@ -3357,7 +3357,34 @@ function ensureGrayxonLiveKitLayout(){
   .gx-participant-row{padding:12px 9px!important;margin:5px 0!important;border:1px solid #ffffff12!important;border-radius:12px!important;background:#ffffff05!important;gap:10px!important}.gx-participant-name{font-size:13px!important;font-weight:750!important}.gx-participant-status{font-size:11px!important;line-height:1.4!important}
   .gx-participant-actions{display:flex!important;flex-wrap:wrap!important;gap:6px!important;width:calc(100% - 46px)!important;margin:7px 0 0 46px!important}.gx-participant-actions button{min-height:30px!important;padding:6px 9px!important;border:1px solid #ffffff20!important;border-radius:8px!important;background:#1a2029!important;color:#f3f5f7!important;font-size:10px!important;font-weight:750!important}.gx-participant-actions .gx-participant-kick{border-color:#fe2c5555!important;background:#2a151b!important;color:#ff9aaa!important}
   .gx-participants-head [data-gx-mute-all]{border:1px solid #fe2c5566!important;border-radius:9px!important;background:#2a151b!important;color:#ffb2bf!important;padding:8px 10px!important;font-size:11px!important;font-weight:800!important}
-  @media(max-width:600px){body.grayxon-live-training-call .gx-chat-panel{left:10px!important;right:10px!important;bottom:70px!important;width:auto!important;height:min(42dvh,340px)!important;max-height:calc(100% - 100px)!important}}`;document.head.appendChild(qualityStyle);}
+  @media(max-width:600px){body.grayxon-live-training-call .gx-chat-panel{left:10px!important;right:10px!important;bottom:70px!important;width:auto!important;height:min(42dvh,340px)!important;max-height:calc(100% - 100px)!important}}
+  /* Layout móvil autoritativo: invalida las reglas grid antiguas inyectadas arriba. */
+  @media(max-width:600px){
+    #grayxonLiveKitStage{
+      display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+      gap:7px!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+      box-sizing:border-box!important;padding:calc(54px + env(safe-area-inset-top)) 12px calc(84px + env(safe-area-inset-bottom))!important;
+      overflow:hidden!important;
+    }
+    #grayxonLiveKitStage > [data-gx-livekit-tile][data-gx-livekit-main="true"]{
+      order:0!important;display:grid!important;flex:1 1 0!important;width:100%!important;height:auto!important;
+      min-height:0!important;max-height:none!important;aspect-ratio:auto!important;
+    }
+    #grayxonLiveKitStage > [data-gx-livekit-attendee-strip]{
+      order:1!important;display:flex!important;flex:0 0 clamp(150px,18dvh,210px)!important;
+      height:clamp(150px,18dvh,210px)!important;min-height:150px!important;max-height:210px!important;
+      flex-flow:row nowrap!important;align-items:stretch!important;gap:7px!important;width:100%!important;
+      min-width:0!important;max-width:100%!important;margin:0!important;padding:0 0 2px!important;
+      overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain!important;
+      -webkit-overflow-scrolling:touch!important;scroll-snap-type:x mandatory!important;scrollbar-width:none!important;
+    }
+    #grayxonLiveKitStage > [data-gx-livekit-attendee-strip] > [data-gx-livekit-tile]{
+      display:grid!important;position:relative!important;flex:0 0 calc((100% - 14px)/3)!important;
+      width:calc((100% - 14px)/3)!important;height:100%!important;min-width:0!important;min-height:0!important;
+      max-height:none!important;aspect-ratio:auto!important;scroll-snap-align:start!important;overflow:hidden!important;
+    }
+    #grayxonLiveKitStage [data-gx-livekit-mini-controls]{display:none!important}
+  }`;document.head.appendChild(qualityStyle);}
 
 }
 function ensureGrayxonLiveKitAttendeeStrip(stage){
