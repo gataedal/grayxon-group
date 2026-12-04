@@ -82,6 +82,16 @@
       .gx-vault-group{min-width:0;overflow:hidden;border:1px solid #303c46;border-radius:14px;background:linear-gradient(145deg,#171e24,#10151a)}
       .gx-vault-group-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-bottom:1px solid #ffffff18}
       .gx-vault-group-title{display:flex;align-items:center;gap:10px;min-width:0;color:#83e2e8;font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+      .gx-vault-group-open{flex:1;padding:0;border:0;background:transparent;text-align:left;cursor:pointer}
+      .gx-vault-group-open:hover span{color:#b4fbfb}
+      .gx-vault-category-card{width:min(760px,100%)}
+      .gx-vault-category-entry{padding:14px 0;border-top:1px solid #ffffff18}
+      .gx-vault-category-entry>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+      .gx-vault-category-entry>header strong{display:inline-block;padding:6px 10px;border:1px solid #347f86;border-radius:8px;background:#16363b;color:#a5f5f5;font-size:13px;font-weight:800}
+      .gx-vault-form .gx-vault-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
+      .gx-vault-form .gx-vault-modal-actions .gx-vault-btn{flex:0 0 132px;min-width:132px;height:40px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;line-height:1}
+      @media(max-width:480px){.gx-vault-form .gx-vault-modal-actions .gx-vault-btn{flex:1 1 0;min-width:0}}
+
       .gx-vault-group-count{color:#8796a2;font-size:10px;letter-spacing:0;font-weight:600}
       .gx-vault-group-entries{display:block}
       .gx-vault-entry{padding:7px 12px}.gx-vault-entry+.gx-vault-entry{border-top:1px solid #ffffff12}
@@ -182,6 +192,41 @@
       await loadItems(); notify("Equipos actualizados.");
     } catch (err) { notify(err.message || "No fue posible administrar los equipos."); }
   }
+  function showCategoryDetail(category) {
+    const entries = items.filter(item => (item.category === "Managers" ? "Otros" : item.category) === category);
+    if (!entries.length) return;
+    const body = root.querySelector("#gxVaultBody");
+    let modal = body.querySelector("#gxVaultCategoryModal");
+    if (!modal) {
+      body.insertAdjacentHTML("beforeend", '<div class="gx-vault-detail-modal" id="gxVaultCategoryModal" hidden><section class="gx-vault-detail-card gx-vault-category-card" role="dialog" aria-modal="true" aria-labelledby="gxVaultCategoryTitle"><div id="gxVaultCategoryContent"></div></section></div>');
+      modal = body.querySelector("#gxVaultCategoryModal");
+      modal.addEventListener("click", e => { if (e.target === modal) modal.hidden = true; });
+    }
+    const content = modal.querySelector("#gxVaultCategoryContent");
+    const copy = value => '<button class="gx-vault-icon" type="button" data-category-copy="' + escapeHtml(value || "") + '" title="Copiar" aria-label="Copiar">⧉</button>';
+    content.innerHTML = '<div class="gx-vault-category">' + escapeHtml(category) + '</div><h2 class="gx-vault-detail-title" id="gxVaultCategoryTitle">' + escapeHtml(category) + '</h2>' +
+      entries.map((item,index) => {
+        const id = escapeHtml(item.id);
+        return '<section class="gx-vault-category-entry"><header><strong>' + escapeHtml(item.title || "Acceso") + '</strong><div class="gx-vault-inline-actions"><button class="gx-vault-icon" type="button" data-category-edit="' + id + '" title="Editar" aria-label="Editar">✎</button><button class="gx-vault-icon danger" type="button" data-category-delete="' + id + '" title="Eliminar" aria-label="Eliminar">⌫</button></div></header>' +
+          '<div class="gx-vault-line"><label>Usuario</label><span class="value">' + escapeHtml(item.username || "No registrado") + '</span>' + copy(item.username) + '</div>' +
+          '<div class="gx-vault-line"><label>Contraseña</label><span class="value"><input type="password" readonly data-category-secret="' + id + '" value="' + escapeHtml(item.secret || "") + '" style="width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit"></span><span class="gx-vault-inline-actions"><button class="gx-vault-icon" type="button" data-category-reveal="' + id + '" title="Mostrar u ocultar">◉</button>' + copy(item.secret) + '</span></div>' +
+          '<div class="gx-vault-line"><label>Enlace</label><span class="value">' + (item.website ? '<a href="' + escapeHtml(item.website) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.website) + '</a>' : "No registrado") + '</span>' + copy(item.website) + '</div>' +
+          '<div class="gx-vault-line"><label>Notas</label><span class="value">' + escapeHtml(item.notes || "Sin notas") + '</span>' + copy(item.notes) + '</div></section>';
+      }).join("") + '<div class="gx-vault-detail-actions"><button class="gx-vault-btn" type="button" id="gxVaultCategoryClose">Cerrar</button></div>';
+    modal.hidden = false;
+    content.querySelector("#gxVaultCategoryClose").addEventListener("click", () => { modal.hidden = true; });
+    content.querySelectorAll("[data-category-copy]").forEach(btn => btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(btn.dataset.categoryCopy || ""); notify("Copiado."); } catch (_) { notify("No se pudo copiar."); } }));
+    content.querySelectorAll("[data-category-reveal]").forEach(btn => btn.addEventListener("click", () => { const input = content.querySelector('[data-category-secret="' + btn.dataset.categoryReveal + '"]'); if (input) input.type = input.type === "password" ? "text" : "password"; }));
+    content.querySelectorAll("[data-category-edit]").forEach(btn => btn.addEventListener("click", () => { const item = entries.find(x => x.id === btn.dataset.categoryEdit); modal.hidden = true; showEditor(item); }));
+    content.querySelectorAll("[data-category-delete]").forEach(btn => btn.addEventListener("click", async () => {
+      const item = entries.find(x => x.id === btn.dataset.categoryDelete);
+      if (!item || !confirm('¿Eliminar el acceso "' + item.title + '"? Esta acción no se puede deshacer.')) return;
+      btn.disabled = true;
+      try { await api("delete", { id: item.id }); await loadItems(); notify("Acceso eliminado."); const remaining = items.filter(x => (x.category === "Managers" ? "Otros" : x.category) === category); if (remaining.length) showCategoryDetail(category); else modal.hidden = true; }
+      catch (err) { btn.disabled = false; notify(err.message || "No se pudo eliminar el acceso."); }
+    }));
+  }
+
   function showItemDetail(item) {
     if (!item) return;
     const body = root.querySelector("#gxVaultBody");
@@ -213,11 +258,7 @@
     content.querySelectorAll("[data-detail-copy]").forEach(btn => btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(btn.dataset.detailCopy || ""); notify("Copiado."); } catch (_) { notify("No se pudo copiar."); } }));
   }
   function renderAccessGroup(category, entries) {
-    const content = entries.map(item => {
-      const id = escapeHtml(item.id);
-      return '<article class="gx-vault-entry"><div class="gx-vault-entry-row"><button class="gx-vault-entry-open" type="button" data-open-detail="' + id + '"><strong>' + escapeHtml(item.title || "Acceso") + '</strong></button><div class="gx-vault-inline-actions"><button class="gx-vault-icon" type="button" data-edit-item="' + id + '" title="Editar acceso" aria-label="Editar acceso">✎</button><button class="gx-vault-icon danger" type="button" data-delete-item="' + id + '" title="Eliminar acceso" aria-label="Eliminar acceso">⌫</button></div></div></article>';
-    }).join("");
-    return '<section class="gx-vault-group"><header class="gx-vault-group-head"><div class="gx-vault-group-title"><span>' + escapeHtml(category) + '</span><small class="gx-vault-group-count">' + entries.length + (entries.length === 1 ? " acceso" : " accesos") + '</small></div><button class="gx-vault-btn" type="button" data-add-to-category="' + escapeHtml(category) + '" title="Agregar acceso a ' + escapeHtml(category) + '">＋</button></header><div class="gx-vault-group-entries">' + content + '</div></section>';
+    return '<section class="gx-vault-group"><header class="gx-vault-group-head"><button class="gx-vault-group-title gx-vault-group-open" type="button" data-open-category="' + escapeHtml(category) + '"><span>' + escapeHtml(category) + '</span><small class="gx-vault-group-count">' + entries.length + (entries.length === 1 ? " acceso" : " accesos") + '</small></button><button class="gx-vault-btn" type="button" data-add-to-category="' + escapeHtml(category) + '" title="Agregar acceso a ' + escapeHtml(category) + '">＋</button></header></section>';
   }
   function renderVault() {
     const body = root.querySelector("#gxVaultBody");
@@ -248,7 +289,7 @@
     body.querySelector("#gxVaultCategoryFilter").addEventListener("change", () => renderVault());
     body.querySelector("#gxVaultNew").addEventListener("click", () => showEditor(null));
     body.querySelectorAll("[data-add-to-category]").forEach(btn => btn.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); showEditor(null, btn.dataset.addToCategory); }));
-    body.querySelectorAll("[data-open-detail]").forEach(btn => btn.addEventListener("click", () => showItemDetail(items.find(i => i.id === btn.dataset.openDetail))));
+    body.querySelectorAll("[data-open-category]").forEach(btn => btn.addEventListener("click", () => showCategoryDetail(btn.dataset.openCategory)));
 
     body.querySelector("#gxVaultChangePin").addEventListener("click", showChangePin);
     body.querySelector("#gxVaultLock").addEventListener("click", () => { pin = ""; showLock(false, "Sesión bloqueada. Ingresa tu PIN para continuar."); });
