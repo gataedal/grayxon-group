@@ -4,7 +4,9 @@
   window.__GRAYXON_VAULT_LOADED = true;
 
   const OWNER_UID = "ca2264d6-e7fc-41bc-b757-cbcd9a237dc2";
-  const categories = ["Grayxon", "Managers", "Plataformas", "Finanzas", "Otros"];
+  const baseCategories = ["Grayxon", "Managers", "Plataformas", "Finanzas", "Otros"];
+  let teams = [];
+  let categories = [...baseCategories];
   const client = window.GRAYXON_SUPABASE_CLIENT;
   let pin = "";
   let items = [];
@@ -118,9 +120,36 @@
     });
   }
   async function loadItems() {
-    const data = await api("list");
-    items = Array.isArray(data.items) ? data.items : [];
+    const results = await Promise.all([api("list"), api("team_list")]);
+    items = Array.isArray(results[0].items) ? results[0].items : [];
+    teams = Array.isArray(results[1].teams) ? results[1].teams : [];
+    categories = [...baseCategories, ...teams.map(team => team.name)];
     renderVault();
+  }
+  async function manageTeams() {
+    const choice = prompt("Equipos del Vault:\n1. Crear equipo\n2. Renombrar equipo\n3. Eliminar equipo\n\nEscribe 1, 2 o 3:");
+    if (!choice) return;
+    try {
+      if (choice === "1") { const name = prompt("Nombre del nuevo equipo:"); if (!name) return; await api("team_create", { name }); }
+      else if (choice === "2" || choice === "3") {
+        if (!teams.length) { notify("Todavía no hay equipos creados."); return; }
+        const listing = teams.map((t,i) => (i+1)+". "+t.name).join("\n");
+        const index = Number(prompt("Selecciona el número del equipo:\n"+listing))-1;
+        const team = teams[index]; if (!team) return;
+        if (choice === "2") { const name = prompt("Nuevo nombre del equipo:", team.name); if (!name || name.trim() === team.name) return; await api("team_rename", { id: team.id, old_name: team.name, name: name.trim() }); }
+        else { if (!confirm("¿Eliminar el equipo "+team.name+"?")) return; await api("team_delete", { id: team.id }); }
+      } else return;
+      await loadItems(); notify("Equipos actualizados.");
+    } catch (err) { notify(err.message || "No fue posible administrar los equipos."); }
+  }
+  function showItemDetail(item) {
+    if (!item) return;
+    const body = root.querySelector("#gxVaultBody");
+    body.innerHTML = '<p class="gx-vault-intro">Ficha privada del acceso. Solo visible después de desbloquear Grayxon Vault.</p><section class="gx-vault-card"><div class="gx-vault-category">' + escapeHtml(item.category) + '</div><h2 style="margin:8px 0 18px;font-size:22px">' + escapeHtml(item.title) + '</h2><div class="gx-vault-field"><label>Usuario / correo</label><div>' + escapeHtml(item.username || "No registrado") + '</div></div><div class="gx-vault-field"><label>Contraseña / clave</label><input id="gxVaultDetailSecret" type="password" readonly value="' + escapeHtml(item.secret || "") + '"></div><div class="gx-vault-card-actions"><button class="gx-vault-btn" id="gxVaultRevealSecret" type="button">Mostrar clave</button><button class="gx-vault-btn" id="gxVaultCopyDetail" type="button">Copiar clave</button></div><div class="gx-vault-field"><label>Enlace</label><div>' + (item.website ? '<a href="' + escapeHtml(item.website) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.website) + '</a>' : "No registrado") + '</div></div><div class="gx-vault-field"><label>Notas</label><div style="white-space:pre-wrap">' + escapeHtml(item.notes || "Sin notas") + '</div></div><div class="gx-vault-card-actions"><button class="gx-vault-btn" id="gxVaultDetailBack" type="button">Volver</button><button class="gx-vault-btn primary" id="gxVaultDetailEdit" type="button">Editar acceso</button></div></section>';
+    body.querySelector("#gxVaultDetailBack").addEventListener("click", renderVault);
+    body.querySelector("#gxVaultDetailEdit").addEventListener("click", () => { renderVault(); showEditor(item); });
+    body.querySelector("#gxVaultRevealSecret").addEventListener("click", e => { const input = body.querySelector("#gxVaultDetailSecret"); input.type = input.type === "password" ? "text" : "password"; e.currentTarget.textContent = input.type === "password" ? "Mostrar clave" : "Ocultar clave"; });
+    body.querySelector("#gxVaultCopyDetail").addEventListener("click", async () => { try { await navigator.clipboard.writeText(item.secret || ""); notify("Clave copiada."); } catch (_) { notify("El navegador no permitió copiar la clave."); } });
   }
   function renderVault() {
     const body = root.querySelector("#gxVaultBody");
@@ -129,8 +158,8 @@
     const filtered = items.filter(item => (!category || item.category === category) &&
       [item.title,item.username,item.category,item.website].join(" ").toLowerCase().includes(query));
     body.innerHTML = `<p class="gx-vault-intro">Tus credenciales se cifran en el servidor con AES-256-GCM. El PIN se verifica en servidor y permanece solo en memoria mientras esta ventana esté abierta.</p>
-      <div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultChangePin" type="button">Cambiar PIN</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
-      <div class="gx-vault-grid" id="gxVaultGrid">${filtered.length ? filtered.map(item=>`<article class="gx-vault-card" data-vault-card="${escapeHtml(item.id)}"><div class="gx-vault-card-top"><div><div class="gx-vault-category">${escapeHtml(item.category)}</div><h3>${escapeHtml(item.title)}</h3></div><span style="color:#7e8c98">▣</span></div><div class="gx-vault-card-meta">${item.username ? "Usuario: "+escapeHtml(item.username) : "Sin usuario"}<br>${item.website ? escapeHtml(item.website) : ""}</div><div class="gx-vault-card-actions"><button class="gx-vault-btn" data-copy-secret="${escapeHtml(item.id)}" type="button">Copiar clave</button><button class="gx-vault-btn" data-edit-item="${escapeHtml(item.id)}" type="button">Editar</button><button class="gx-vault-btn danger" data-delete-item="${escapeHtml(item.id)}" type="button">Eliminar</button></div></article>`).join("") : '<div class="gx-vault-empty" style="grid-column:1/-1">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
+      <div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultTeams" type="button">Administrar equipos</button><button class="gx-vault-btn" id="gxVaultChangePin" type="button">Cambiar PIN</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
+      <div class="gx-vault-grid" id="gxVaultGrid">${filtered.length ? filtered.map(item=>`<article class="gx-vault-card" data-vault-card="${escapeHtml(item.id)}"><div class="gx-vault-card-top"><div><div class="gx-vault-category">${escapeHtml(item.category)}</div><h3>${escapeHtml(item.title)}</h3></div><span style="color:#7e8c98">▣</span></div><div class="gx-vault-card-meta">${item.username ? "Usuario: "+escapeHtml(item.username) : "Sin usuario"}<br>${item.website ? escapeHtml(item.website) : ""}</div><div class="gx-vault-card-actions"><button class="gx-vault-btn" data-view-item="${escapeHtml(item.id)}" type="button">Ver ficha</button><button class="gx-vault-btn" data-copy-secret="${escapeHtml(item.id)}" type="button">Copiar clave</button><button class="gx-vault-btn" data-edit-item="${escapeHtml(item.id)}" type="button">Editar</button><button class="gx-vault-btn danger" data-delete-item="${escapeHtml(item.id)}" type="button">Eliminar</button></div></article>`).join("") : '<div class="gx-vault-empty" style="grid-column:1/-1">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
       <form class="gx-vault-form" id="gxVaultForm" hidden><h3 id="gxVaultFormTitle">Nuevo acceso</h3><div class="gx-vault-form-grid">
         <div class="gx-vault-field"><label for="gxVaultItemCategory">Categoría</label><select id="gxVaultItemCategory" required>${categories.map(c=>`<option value="${c}">${c}</option>`).join("")}</select></div>
         <div class="gx-vault-field"><label for="gxVaultItemTitle">Nombre del acceso</label><input id="gxVaultItemTitle" maxlength="120" required placeholder="Ej. TikTok Backstage"></div>
@@ -149,6 +178,8 @@
     });
     body.querySelector("#gxVaultCategoryFilter").addEventListener("change", () => renderVault());
     body.querySelector("#gxVaultNew").addEventListener("click", () => showEditor(null));
+    body.querySelector("#gxVaultTeams").addEventListener("click", manageTeams);
+    body.querySelectorAll("[data-view-item]").forEach(btn => btn.addEventListener("click", () => showItemDetail(items.find(i => i.id === btn.dataset.viewItem))));
     body.querySelector("#gxVaultChangePin").addEventListener("click", showChangePin);
     body.querySelector("#gxVaultLock").addEventListener("click", () => { pin = ""; showLock(false, "Sesión bloqueada. Ingresa tu PIN para continuar."); });
     body.querySelector("#gxVaultForm").addEventListener("submit", saveItem);
