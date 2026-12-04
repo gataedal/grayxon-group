@@ -3367,21 +3367,22 @@ function ensureGrayxonLiveKitLayout(){
       overflow:hidden!important;
     }
     #grayxonLiveKitStage > [data-gx-livekit-tile][data-gx-livekit-main="true"]{
-      order:0!important;display:grid!important;flex:1 1 0!important;width:100%!important;height:auto!important;
-      min-height:0!important;max-height:none!important;aspect-ratio:auto!important;
+      order:0!important;display:grid!important;flex:0 0 auto!important;flex-shrink:0!important;
+      width:100%!important;height:auto!important;min-height:0!important;
+      max-height:42dvh!important;aspect-ratio:5 / 4!important;overflow:hidden!important;
     }
     #grayxonLiveKitStage > [data-gx-livekit-attendee-strip]{
-      order:1!important;display:flex!important;flex:0 0 clamp(150px,18dvh,210px)!important;
-      height:clamp(150px,18dvh,210px)!important;min-height:150px!important;max-height:210px!important;
-      flex-flow:row nowrap!important;align-items:stretch!important;gap:7px!important;width:100%!important;
-      min-width:0!important;max-width:100%!important;margin:0!important;padding:0 0 2px!important;
+      order:1!important;display:flex!important;flex:0 0 auto!important;height:auto!important;
+      min-height:0!important;max-height:none!important;flex-flow:row nowrap!important;
+      align-items:stretch!important;gap:10px!important;width:100%!important;min-width:0!important;
+      max-width:100%!important;margin:0!important;padding:0 0 2px!important;
       overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain!important;
       -webkit-overflow-scrolling:touch!important;scroll-snap-type:x mandatory!important;scrollbar-width:none!important;
     }
     #grayxonLiveKitStage > [data-gx-livekit-attendee-strip] > [data-gx-livekit-tile]{
-      display:grid!important;position:relative!important;flex:0 0 calc((100% - 14px)/3)!important;
-      width:calc((100% - 14px)/3)!important;height:100%!important;min-width:0!important;min-height:0!important;
-      max-height:none!important;aspect-ratio:auto!important;scroll-snap-align:start!important;overflow:hidden!important;
+      display:grid!important;position:relative!important;flex:0 0 calc((100% - 20px)/3)!important;
+      width:calc((100% - 20px)/3)!important;height:auto!important;min-width:0!important;min-height:0!important;
+      max-height:none!important;aspect-ratio:1 / 1!important;scroll-snap-align:start!important;overflow:hidden!important;
     }
     #grayxonLiveKitStage [data-gx-livekit-mini-controls]{display:none!important}
   }`;document.head.appendChild(qualityStyle);}
