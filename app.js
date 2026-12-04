@@ -3209,8 +3209,9 @@ function syncGrayxonLiveKitHandTiles(stage=document.querySelector('#grayxonLiveK
     const avB=b.dataset.gxLivekitMicEnabled==='true'&&b.dataset.gxLivekitCameraEnabled==='true'?1:0;
     return avB-avA;
   });
-  if(main&&main!==stage.firstElementChild)stage.insertBefore(main,stage.firstElementChild);
-  minis.forEach(tile=>stage.appendChild(tile));
+  const attendeeStrip=ensureGrayxonLiveKitAttendeeStrip(stage);
+  if(main&&main!==attendeeStrip)stage.insertBefore(main,attendeeStrip);
+  minis.forEach(tile=>attendeeStrip.appendChild(tile));
 }
 function showGrayxonLiveChatToast(name,message){
   const call=document.querySelector('#grayxonLiveKitStage')||document.querySelector('#grayxonLiveKitHost');
@@ -3347,11 +3348,13 @@ function ensureGrayxonLiveKitLayout(){
   document.head.appendChild(style);
   if(!document.documentElement.dataset.gxLiveKitAudioResume){document.documentElement.dataset.gxLiveKitAudioResume='1';document.addEventListener('pointerdown',()=>{document.querySelectorAll('audio[data-gx-livekit-audio]').forEach(audio=>{if(audio.paused){const play=audio.play?.();if(play?.catch)play.catch(()=>{});}});},true);}
   if(!document.getElementById('gx-livekit-quality-layout')){const qualityStyle=document.createElement('style');qualityStyle.id='gx-livekit-quality-layout';qualityStyle.textContent=`#grayxonLiveKitStage{height:100%!important;min-height:0!important;box-sizing:border-box!important;padding:66px 24px 104px!important;overflow:auto!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;grid-template-rows:minmax(0,1fr) auto!important;align-content:stretch!important;gap:10px!important}
-  #grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"]{grid-column:1/-1!important;grid-row:1!important;height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important}
-  #grayxonLiveKitStage [data-gx-livekit-tile]:not([data-gx-livekit-main="true"]){grid-column:auto!important;grid-row:auto!important;height:96px!important;min-height:90px!important;max-height:112px!important;aspect-ratio:16/9!important}
+  @media(min-width:601px){
+    #grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"]{grid-column:1/-1!important;grid-row:1!important;height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important}
+    #grayxonLiveKitStage [data-gx-livekit-tile]:not([data-gx-livekit-main="true"]){grid-column:auto!important;grid-row:auto!important;height:96px!important;min-height:90px!important;max-height:112px!important;aspect-ratio:16/9!important}
+  }
   #grayxonLiveKitStage [data-gx-livekit-speaking="true"]{border:2px solid #25f4ee!important;box-shadow:0 0 0 2px #25f4ee25,0 0 22px #25f4ee55!important}
   #grayxonLiveKitStage [data-gx-livekit-speaking="true"] [data-gx-livekit-label]::after{content:' · HABLANDO';color:#25f4ee;font-size:9px;font-weight:900}
-  @media(max-width:600px){#grayxonLiveKitStage{height:100%!important;min-height:0!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto!important;align-content:start!important;align-items:start!important;padding:58px 10px calc(116px + env(safe-area-inset-bottom))!important;gap:7px!important;overflow-x:hidden!important;overflow-y:auto!important}#grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"]{grid-column:1/-1!important;grid-row:auto!important;height:25dvh!important;min-height:140px!important;max-height:210px!important;aspect-ratio:16/9!important}#grayxonLiveKitStage [data-gx-livekit-tile]:not([data-gx-livekit-main="true"]){grid-column:auto!important;grid-row:auto!important;height:clamp(78px,12dvh,90px)!important;min-height:78px!important;max-height:90px!important;aspect-ratio:16/9!important}}
+  /* La distribución móvil queda definida únicamente por gx-livekit-responsive-layout. */
   body.grayxon-live-training-call .gx-chat-panel{position:absolute!important;top:auto!important;right:24px!important;bottom:92px!important;left:auto!important;width:min(390px,calc(100% - 48px))!important;height:min(68dvh,620px)!important;max-height:calc(100% - 180px)!important}
   body.grayxon-live-training-call .gx-participants-panel{position:absolute!important;top:0!important;right:0!important;bottom:0!important;width:min(390px,90vw)!important;padding:68px 14px 90px!important}
   .gx-participant-row{padding:12px 9px!important;margin:5px 0!important;border:1px solid #ffffff12!important;border-radius:12px!important;background:#ffffff05!important;gap:10px!important}.gx-participant-name{font-size:13px!important;font-weight:750!important}.gx-participant-status{font-size:11px!important;line-height:1.4!important}
