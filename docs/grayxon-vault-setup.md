@@ -43,8 +43,6 @@ El módulo comprueba el UID propietario `ca2264d6-e7fc-41bc-b757-cbcd9a237dc2`, 
 
 3. Verificar que las variables integradas de Supabase estén disponibles para Edge Functions: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` y `SUPABASE_SECRET_KEYS`. El código admite como alternativa las variables heredadas `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`.
 
-El secreto fue configurado por el propietario antes del despliegue. Su valor nunca debe pegarse en el repositorio, en chats ni en archivos versionados. Si se pierde, no será posible descifrar los accesos guardados.
-
 La migración y la Edge Function ya están desplegadas en producción. El frontend quedó integrado en `main`; la publicación efectiva del portal depende del mecanismo de hosting conectado al repositorio y debe confirmarse desde el portal.
 
 ## Primera apertura
