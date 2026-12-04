@@ -493,3 +493,167 @@ body.grayxon-live-training-call .gx-call-controls [data-gx-call="video"] {
   #grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"] video{object-fit:contain!important;background:#000!important}
   #grayxonLiveKitStage [data-gx-livekit-tile] [data-gx-livekit-label]{left:6px!important;bottom:6px!important;max-width:calc(100% - 12px)!important;font-size:10px!important}
 }
+
+/* Grayxon LiveKit mobile polish: compact host/attendee spacing and a balanced control dock. */
+@media (max-width: 600px) {
+  #grayxonLiveKitStage {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 7px !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+    padding: calc(54px + env(safe-area-inset-top)) 12px calc(88px + env(safe-area-inset-bottom)) !important;
+    overflow: hidden !important;
+  }
+  #grayxonLiveKitStage > [data-gx-livekit-tile][data-gx-livekit-main="true"] {
+    order: 0 !important;
+    display: grid !important;
+    flex: 0 0 clamp(205px, 34dvh, 270px) !important;
+    width: 100% !important;
+    height: clamp(205px, 34dvh, 270px) !important;
+    min-height: 0 !important;
+    max-height: 270px !important;
+    aspect-ratio: 5 / 4 !important;
+    border-radius: 17px !important;
+    overflow: hidden !important;
+  }
+  #grayxonLiveKitStage > [data-gx-livekit-attendee-strip] {
+    order: 1 !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-flow: row nowrap !important;
+    align-items: stretch !important;
+    gap: 7px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 0 2px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    scroll-snap-type: x mandatory !important;
+    scrollbar-width: none !important;
+    touch-action: pan-x pan-y !important;
+  }
+  #grayxonLiveKitStage > [data-gx-livekit-attendee-strip]::-webkit-scrollbar { display: none !important; }
+  #grayxonLiveKitStage > [data-gx-livekit-attendee-strip] > [data-gx-livekit-tile] {
+    display: grid !important;
+    position: relative !important;
+    flex: 0 0 calc((100% - 14px) / 3) !important;
+    width: calc((100% - 14px) / 3) !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 88px !important;
+    max-height: 108px !important;
+    aspect-ratio: 4 / 3 !important;
+    border-radius: 13px !important;
+    scroll-snap-align: start !important;
+    overflow: hidden !important;
+  }
+  #grayxonLiveKitStage [data-gx-livekit-tile] video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+  #grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"] video {
+    object-fit: cover !important;
+    background: #08090b !important;
+  }
+  #grayxonLiveKitStage [data-gx-livekit-tile] [data-gx-livekit-label] {
+    left: 7px !important;
+    bottom: 7px !important;
+    max-width: calc(100% - 14px) !important;
+    padding: 5px 8px !important;
+    border-radius: 9px !important;
+    font-size: 10px !important;
+    line-height: 1.1 !important;
+    background: rgba(5, 7, 10, .72) !important;
+    backdrop-filter: blur(8px) !important;
+  }
+
+  body.grayxon-live-training-call .gx-call-controls {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-width: none !important;
+    padding: 9px 8px !important;
+    box-sizing: border-box !important;
+    border: 1px solid rgba(255,255,255,.10) !important;
+    border-radius: 19px !important;
+    background: rgba(17, 20, 27, .96) !important;
+    box-shadow: 0 10px 32px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.05) !important;
+    backdrop-filter: blur(18px) !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls > button {
+    display: flex !important;
+    flex: 1 1 0 !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    min-width: 0 !important;
+    width: auto !important;
+    min-height: 54px !important;
+    padding: 4px 1px !important;
+    border: 0 !important;
+    border-radius: 13px !important;
+    background: transparent !important;
+    color: #f4f5f7 !important;
+    overflow: hidden !important;
+    transition: background .16s ease, transform .16s ease !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls > button:active {
+    background: rgba(255,255,255,.10) !important;
+    transform: scale(.96) !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls > button .gx-ctl-icon,
+  body.grayxon-live-training-call .gx-call-controls > button .gx-ctl-icon svg {
+    display: grid !important;
+    place-items: center !important;
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 21px !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls > button > span:last-child {
+    display: block !important;
+    max-width: 100% !important;
+    font-size: 8px !important;
+    font-weight: 650 !important;
+    line-height: 1.05 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls > button.gx-call-end {
+    flex: 0 0 48px !important;
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    background: #fe2c55 !important;
+    color: #fff !important;
+    box-shadow: 0 4px 14px rgba(254,44,85,.28) !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls > button.gx-call-end .gx-ctl-icon,
+  body.grayxon-live-training-call .gx-call-controls > button.gx-call-end .gx-ctl-icon svg {
+    width: 23px !important;
+    height: 23px !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls > button.gx-call-end > span:last-child {
+    font-size: 7px !important;
+  }
+}
