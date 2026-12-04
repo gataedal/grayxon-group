@@ -195,7 +195,7 @@
       const confirmNext = body.querySelector("#gxVaultNewPinConfirm").value;
       const error = body.querySelector("#gxVaultChangePinError");
       const button = e.submitter;
-      if (!/^\\d{6,12}$/.test(next)) { error.textContent = "El nuevo PIN debe tener entre 6 y 12 dígitos."; return; }
+      if (!/^\d{6,12}$/.test(next)) { error.textContent = "El nuevo PIN debe tener entre 6 y 12 dígitos."; return; }
       if (next !== confirmNext) { error.textContent = "Los nuevos PIN no coinciden."; return; }
       if (current === next) { error.textContent = "El nuevo PIN debe ser diferente al actual."; return; }
       button.disabled = true;
