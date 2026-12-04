@@ -4016,6 +4016,11 @@ async function startGrayxonLiveKitTraining(training, options={}){
         localTile.querySelectorAll('video').forEach(video=>video.remove());
         if(avatar){avatar.style.display='flex';avatar.style.visibility='visible';}
       }
+      // Recalculate the local stage after the screen-share tile disappears.
+      // Re-rendering participant shells (without attaching tracks) reapplies
+      // the main-tile selection and lets the camera reclaim the large area.
+      room.remoteParticipants.forEach(participant=>renderGrayxonLiveKitTrack(null,participant,stage));
+      renderGrayxonLiveKitTrack(null,room.localParticipant,stage);
       syncLocalMediaControls();
     };
     syncLocalMediaControls();
