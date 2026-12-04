@@ -46,8 +46,8 @@ function getClients(token: string) {
   const url = Deno.env.get("SUPABASE_URL");
   const publishableKeys = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
   const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
-  const publishable = publishableKeys ? JSON.parse(publishableKeys)["default"] : Deno.env.get("SUPABASE_ANON_KEY");
-  const secret = secretKeys ? JSON.parse(secretKeys)["default"] : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const publishable = (publishableKeys ? JSON.parse(publishableKeys)["default"] : null) || Deno.env.get("SUPABASE_ANON_KEY");
+  const secret = (secretKeys ? JSON.parse(secretKeys)["default"] : null) || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !publishable || !secret) throw new Error("Faltan variables internas de Supabase.");
   const authClient = createClient(url, publishable, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${token}` } } });
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
