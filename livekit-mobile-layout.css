@@ -107,7 +107,7 @@ body.grayxon-live-training-call .gx-self-camera-menu {
 
 
 /* Single source of truth for the mobile LiveKit stage and control dock. */
-#grayxonLiveKitStage [data-gx-livekit-attendee-strip] { display: contents; }
+/* El contenedor de participantes conserva su caja flex para permitir el scroll horizontal. */
 
 @media (max-width: 600px) {
   #grayxonLiveKitStage {
