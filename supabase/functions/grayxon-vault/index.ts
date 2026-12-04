@@ -147,6 +147,22 @@ Deno.serve(async (req) => {
     }
     await configTable.update({ failed_attempts: 0, locked_until: null }).eq("id", "singleton");
 
+    if (action === "change_pin") {
+      const newPin = String(body?.new_pin || "");
+      if (!/^\\d{6,12}$/.test(newPin)) return json({ error: "El nuevo PIN debe tener entre 6 y 12 dígitos." }, 400, origin);
+      if (newPin === pin) return json({ error: "El nuevo PIN debe ser diferente al actual." }, 400, origin);
+      const newSalt = crypto.getRandomValues(new Uint8Array(16));
+      const newHash = await derivePin(newPin, newSalt);
+      const { error } = await configTable.update({
+        pin_salt: b64(newSalt),
+        pin_hash: b64(newHash),
+        failed_attempts: 0,
+        locked_until: null,
+      }).eq("id", "singleton");
+      if (error) throw error;
+      return json({ success: true }, 200, origin);
+    }
+
     if (action === "list") {
       const { data, error } = await admin.from("gx_vault_items").select("id,payload_ciphertext,payload_iv,created_at,updated_at").eq("owner_uid", OWNER_UID).order("updated_at", { ascending: false });
       if (error) throw error;
