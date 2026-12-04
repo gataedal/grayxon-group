@@ -3907,7 +3907,7 @@ async function startGrayxonLiveKitTraining(training, options={}){
           else if(name==='NotFoundError'||name==='DevicesNotFoundError')toast('No se encontró una cámara o un micrófono disponible.');
           else if(name==='NotReadableError'||name==='TrackStartError')toast('El dispositivo no está disponible o está siendo usado por otra aplicación.');
           else toast(message||'No se pudo ejecutar el control. Inténtalo nuevamente.');
-        finally{if(action==='video'||action==='audio'){mediaActionBusy=false;button.disabled=false;}}
+        }finally{if(action==='video'||action==='audio'){mediaActionBusy=false;button.disabled=false;}}
       };
     });
     const closeMoreMenu=()=>{const menu=$('.gx-call-more-menu');if(menu){menu.hidden=true;menu.classList.add('hidden');}$('[data-gx-call="more"]')?.setAttribute('aria-expanded','false');};
