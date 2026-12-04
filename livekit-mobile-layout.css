@@ -410,3 +410,49 @@ body.grayxon-live-training-call .gx-self-camera-menu {
     flex: 0 0 31px !important;
   }
 }
+
+/* Ajuste definitivo móvil LiveKit: escenario compacto y controles solo en la barra inferior. */
+@media (max-width: 600px) {
+  #grayxonLiveKitStage {
+    height: 100% !important;
+    min-height: 0 !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-rows: auto !important;
+    align-content: start !important;
+    align-items: start !important;
+    padding: 58px 10px calc(116px + env(safe-area-inset-bottom)) !important;
+    gap: 7px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+  #grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"] {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+    height: 25dvh !important;
+    min-height: 140px !important;
+    max-height: 210px !important;
+    aspect-ratio: 16 / 9 !important;
+  }
+  #grayxonLiveKitStage [data-gx-livekit-tile]:not([data-gx-livekit-main="true"]) {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    height: clamp(78px, 12dvh, 90px) !important;
+    min-height: 78px !important;
+    max-height: 90px !important;
+    aspect-ratio: 16 / 9 !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls [data-gx-call="audio"],
+  body.grayxon-live-training-call .gx-call-controls [data-gx-call="video"],
+  body.grayxon-live-training-call .gx-call-controls [data-gx-call="hand"] {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+}
+body.grayxon-live-training-call .gx-call-controls [data-gx-call="audio"],
+body.grayxon-live-training-call .gx-call-controls [data-gx-call="video"] {
+  display: flex !important;
+}
+#grayxonLiveKitStage [data-gx-livekit-mini-controls] {
+  display: none !important;
+}
