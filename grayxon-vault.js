@@ -41,9 +41,13 @@
     const style = document.createElement("style");
     style.id = "gx-vault-style";
     style.textContent = `
-      #gxVaultOverlay{position:fixed;inset:0;z-index:50000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,4,7,.82);backdrop-filter:blur(10px)}
-      #gxVaultOverlay.is-open{display:flex}
-      #gxVaultPanel{width:min(980px,100%);max-height:min(92dvh,900px);overflow:auto;border:1px solid #39434e;border-radius:22px;background:radial-gradient(ellipse at 90% 0,#20313b55,transparent 35%),linear-gradient(145deg,#171c22,#0a0d11 72%);box-shadow:0 28px 90px #000b;color:#f3f5f7}
+      #gxVaultOverlay{display:none;width:100%;min-height:65vh;color:#f3f5f7}
+      #gxVaultOverlay.is-open{display:block}
+      #gxVaultPanel{width:100%;min-height:65vh;overflow:visible;border:1px solid #39434e;border-radius:22px;background:radial-gradient(ellipse at 90% 0,#20313b55,transparent 35%),linear-gradient(145deg,#171c22,#0a0d11 72%);box-shadow:0 18px 55px #0005;color:#f3f5f7}
+      .gx-vault-page-intro{padding:20px 23px;border-bottom:1px solid #ffffff15;background:linear-gradient(110deg,#151c22,#101419)}
+      .gx-vault-page-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+      .gx-vault-page-actions strong{font-size:12px;letter-spacing:.15em;color:#dce5eb}
+      .gx-vault-back{border:1px solid #39434e;border-radius:10px;background:#ffffff08;color:#e9edf1;padding:9px 12px;font-size:12px;font-weight:700}
       .gx-vault-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 23px;border-bottom:1px solid #ffffff15;background:#11161beF;backdrop-filter:blur(14px)}
       .gx-vault-brand{display:flex;align-items:center;gap:13px;min-width:0}.gx-vault-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #63717d;border-radius:13px;background:linear-gradient(145deg,#27333d,#111820);color:#77e0e7;font-size:21px}
       .gx-vault-brand strong{display:block;font-size:15px;letter-spacing:.16em}.gx-vault-brand small{display:block;margin-top:4px;color:#8d9aa7;font-size:10px;letter-spacing:.15em}
@@ -66,7 +70,7 @@
       .gx-vault-form{margin-top:18px;padding:18px;border:1px solid #35414b;border-radius:16px;background:#0e1318}.gx-vault-form h3{margin:0 0 12px;font-size:15px}
       .gx-vault-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 13px}.gx-vault-form .wide{grid-column:1/-1}
       .gx-vault-error{min-height:18px;color:#ff9daa;font-size:11px;margin-top:7px}
-      @media(max-width:680px){#gxVaultOverlay{padding:8px;align-items:flex-start}#gxVaultPanel{max-height:calc(100dvh - 16px);border-radius:16px;margin:8px 0}.gx-vault-head{padding:15px}.gx-vault-body{padding:14px}.gx-vault-grid{grid-template-columns:1fr}.gx-vault-form-grid{grid-template-columns:1fr}.gx-vault-form .wide{grid-column:auto}.gx-vault-toolbar{align-items:stretch}.gx-vault-toolbar>*{width:100%!important}.gx-vault-lock{margin:15px auto;padding:19px}}
+      @media(max-width:680px){#gxVaultPanel{border-radius:16px}.gx-vault-page-intro{padding:15px}.gx-vault-head{padding:15px}.gx-vault-body{padding:14px}.gx-vault-grid{grid-template-columns:1fr}.gx-vault-form-grid{grid-template-columns:1fr}.gx-vault-form .wide{grid-column:auto}.gx-vault-toolbar{align-items:stretch}.gx-vault-toolbar>*{width:100%!important}.gx-vault-lock{margin:15px auto;padding:19px}}
     `;
     document.head.appendChild(style);
   }
@@ -74,25 +78,27 @@
   function ensureModal() {
     if (root) return root;
     ensureStyles();
-    root = document.createElement("div");
+    const main = document.querySelector("main.wrap");
+    if (!main) throw new Error("No se encontró el área principal del portal.");
+    root = document.createElement("section");
     root.id = "gxVaultOverlay";
-    root.innerHTML = `<section id="gxVaultPanel" role="dialog" aria-modal="true" aria-labelledby="gxVaultTitle">
-      <header class="gx-vault-head"><div class="gx-vault-brand"><div class="gx-vault-mark">▣</div><div><strong id="gxVaultTitle">GRAYXON VAULT</strong><small>ACCESO PRIVADO · CIFRADO</small></div></div><button class="gx-vault-close" type="button" aria-label="Cerrar">×</button></header>
-      <div class="gx-vault-body" id="gxVaultBody"></div>
-    </section>`;
-    document.body.appendChild(root);
-    root.querySelector(".gx-vault-close").addEventListener("click", closeVault);
-    root.addEventListener("click", e => { if (e.target === root) closeVault(); });
-    root.addEventListener("keydown", e => { if (e.key === "Escape") closeVault(); });
+    root.className = "page hidden";
+    root.innerHTML = '<section id="gxVaultPanel" aria-labelledby="gxVaultTitle"><div class="gx-vault-page-intro"><div class="gx-vault-page-actions"><strong>ÁREA PRIVADA · ADMINISTRACIÓN</strong><button class="gx-vault-back" type="button" id="gxVaultClose">← Volver al panel</button></div><h1 id="gxVaultTitle" style="margin:15px 0 0;font-size:clamp(25px,4vw,36px);letter-spacing:-.035em">GRAYXON VAULT</h1><p style="margin:6px 0 0;color:#9da9b6;font-size:12px">Gestión centralizada de credenciales, equipos y accesos confidenciales.</p></div><div class="gx-vault-body" id="gxVaultBody"></div></section>';
+    main.appendChild(root);
+    root.querySelector("#gxVaultClose").addEventListener("click", closeVault);
     return root;
   }
-  function closeVault() {
+  function closeVault(returnToDashboard = true) {
     if (!root) return;
+    const wasOpen = root.classList.contains("is-open");
     root.classList.remove("is-open");
-    pin = "";
-    items = [];
-    editingId = null;
+    root.classList.add("hidden");
+    pin = ""; items = []; editingId = null;
     root.querySelector("#gxVaultBody").replaceChildren();
+    if (wasOpen && returnToDashboard) {
+      if (typeof window.grayxonNavigateToDashboard === "function") window.grayxonNavigateToDashboard();
+      else document.querySelectorAll("main.wrap > .page").forEach(page => page.classList.toggle("hidden", page.id !== "admin"));
+    }
   }
   function showLock(setup = false, message = "") {
     const body = root.querySelector("#gxVaultBody");
@@ -272,7 +278,11 @@
   }
   async function openVault() {
     if (!(await isOwner())) { notify("Esta cuenta no está autorizada para Grayxon Vault."); return; }
-    ensureModal().classList.add("is-open");
+    const page = ensureModal();
+    document.querySelectorAll("main.wrap > .page").forEach(section => { if (section !== page) section.classList.add("hidden"); });
+    page.classList.remove("hidden");
+    page.classList.add("is-open");
+    window.scrollTo({ top: 0, behavior: "instant" });
     pin = "";
     const body = root.querySelector("#gxVaultBody");
     body.innerHTML = '<div class="gx-vault-lock"><h2>Verificando acceso…</h2><p>Comprobando la protección del Vault.</p></div>';
@@ -313,7 +323,7 @@
       menuObserver.observe(itemsNode, { childList: true, subtree: true });
     }
     client.auth.onAuthStateChange((_event, session) => {
-      if (session?.user?.id !== OWNER_UID) closeVault();
+      if (session?.user?.id !== OWNER_UID) closeVault(false);
       syncMenu().catch(() => {});
     });
     document.addEventListener("visibilitychange", () => { if (document.hidden) closeVault(); });
