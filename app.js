@@ -4016,6 +4016,11 @@ async function startGrayxonLiveKitTraining(training, options={}){
         localTile.querySelectorAll('video').forEach(video=>video.remove());
         if(avatar){avatar.style.display='flex';avatar.style.visibility='visible';}
       }
+      // Recalculate the local stage immediately after removing the screen-share tile.
+      // Rendering the existing camera track also reapplies the main-tile ordering,
+      // even when its video element was already attached and no new track event fires.
+      if(cameraOn)renderGrayxonLiveKitTrack(cameraTrack,room.localParticipant,stage);
+      updateShareControl(!!getPublishedScreenShare());
       syncLocalMediaControls();
     };
     syncLocalMediaControls();
