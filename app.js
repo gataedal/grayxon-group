@@ -3438,6 +3438,28 @@ function organizeGrayxonLiveKitStage(stage){
   if(main)stage.insertBefore(main,strip);
   tiles.forEach(tile=>{if(tile!==main)strip.appendChild(tile);});
 }
+function refreshGrayxonLiveKitStageLayout(stage,participantHint=null,tileHint=null){
+  if(!stage)return null;
+  const tiles=Array.from(stage.querySelectorAll('[data-gx-livekit-tile]'));
+  const pinnedId=String(window.__gxLiveKitPinnedParticipantId||'');
+  let hostId=String(window.__gxHostParticipantId||'');
+  if(!hostId&&participantHint){
+    try{const metadata=JSON.parse(String(participantHint.metadata||'{}'));hostId=String(metadata.session_host_user_id||'');if(hostId)window.__gxHostParticipantId=hostId;}catch(_){}
+  }
+  const pinnedShare=pinnedId&&tiles.find(item=>item.dataset.gxLivekitIdentity===pinnedId&&item.dataset.gxLivekitScreenShare==='true');
+  const hostShare=hostId&&tiles.find(item=>item.dataset.gxLivekitIdentity===hostId&&item.dataset.gxLivekitScreenShare==='true');
+  const pinnedTile=pinnedId&&tiles.find(item=>item.dataset.gxLivekitIdentity===pinnedId&&item.dataset.gxLivekitScreenShare!=='true');
+  const hostTile=hostId&&tiles.find(item=>item.dataset.gxLivekitIdentity===hostId&&item.dataset.gxLivekitScreenShare!=='true');
+  const activeShare=tiles.find(item=>item.dataset.gxLivekitScreenShare==='true');
+  const localIdentity=String(gxLiveKitRoom?.localParticipant?.identity||'');
+  const localTile=tiles.find(item=>item.dataset.gxLivekitIdentity===localIdentity&&item.dataset.gxLivekitScreenShare!=='true');
+  const mainTile=hostShare||hostTile||activeShare||pinnedShare||pinnedTile||localTile||tileHint||tiles[0]||null;
+  tiles.forEach(item=>{item.dataset.gxLivekitMain=String(item===mainTile);});
+  const selfMenu=$('.gx-self-camera-menu-wrap');
+  if(selfMenu)selfMenu.style.display=mainTile?.dataset.gxLivekitIdentity===localIdentity&&mainTile?.dataset.gxLivekitScreenShare!=='true'?'flex':'none';
+  organizeGrayxonLiveKitStage(stage);
+  return mainTile;
+}
 function renderGrayxonLiveKitTrack(track, participant, host){
   if(!host)return;
   const attendeeStrip=ensureGrayxonLiveKitAttendeeStrip(host);
@@ -3454,23 +3476,7 @@ function renderGrayxonLiveKitTrack(track, participant, host){
   const cameraEnabled=isLocal?!!gxLiveKitRoom?.localParticipant?.isCameraEnabled:!!participant?.isCameraEnabled;
   tile.dataset.gxLivekitMicEnabled=String(micEnabled);
   tile.dataset.gxLivekitCameraEnabled=String(cameraEnabled);
-  const pinnedId=String(window.__gxLiveKitPinnedParticipantId||'');
-  let hostId=String(window.__gxHostParticipantId||'');
-  const participantMetadata=(()=>{try{return JSON.parse(String(participant?.metadata||'{}'));}catch(_){return {};}})();
-  const metadataHostId=String(participantMetadata.session_host_user_id||'');
-  if(metadataHostId&&!hostId){hostId=metadataHostId;window.__gxHostParticipantId=metadataHostId;}
-  const tiles=Array.from(host.querySelectorAll('[data-gx-livekit-tile]'));
-  const pinnedShare=pinnedId&&tiles.find(item=>item.dataset.gxLivekitIdentity===pinnedId&&item.dataset.gxLivekitScreenShare==='true');
-  const hostShare=hostId&&tiles.find(item=>item.dataset.gxLivekitIdentity===hostId&&item.dataset.gxLivekitScreenShare==='true');
-  const pinnedTile=pinnedId&&tiles.find(item=>item.dataset.gxLivekitIdentity===pinnedId&&item.dataset.gxLivekitScreenShare!=='true');
-  const hostTile=hostId&&tiles.find(item=>item.dataset.gxLivekitIdentity===hostId&&item.dataset.gxLivekitScreenShare!=='true');
-  const activeShare=tiles.find(item=>item.dataset.gxLivekitScreenShare==='true');
-  const localTile=tiles.find(item=>item.dataset.gxLivekitIdentity===String(gxLiveKitRoom?.localParticipant?.identity||'')&&item.dataset.gxLivekitScreenShare!=='true');
-  const mainTile=hostShare||hostTile||activeShare||pinnedShare||pinnedTile||localTile||tile;
-  const selfMenu=$('.gx-self-camera-menu-wrap');
-  if(selfMenu)selfMenu.style.display=mainTile?.dataset.gxLivekitIdentity===String(gxLiveKitRoom?.localParticipant?.identity||'')&&mainTile?.dataset.gxLivekitScreenShare!=='true'?'flex':'none';
-  tiles.forEach(item=>{item.dataset.gxLivekitMain=String(item===mainTile);});
-  organizeGrayxonLiveKitStage(host);
+  refreshGrayxonLiveKitStageLayout(host,participant,tile);
   let label=tile.querySelector('[data-gx-livekit-label]');
   if(!label){label=document.createElement('div');label.dataset.gxLivekitLabel='1';label.textContent=(participant?.name||participant?.identity||'Participante')+(isScreenShare?' · Compartiendo pantalla':isLocal?' · Tú':'');tile.appendChild(label);}
   let avatar=tile.querySelector('.gx-livekit-avatar');
@@ -3739,6 +3745,8 @@ async function startGrayxonLiveKitTraining(training, options={}){
         if(remainingVideo){remainingVideo.style.display='block';remainingVideo.style.visibility='visible';if(avatar){avatar.style.display='none';avatar.style.visibility='hidden';}}
         else if(avatar){avatar.style.display='flex';avatar.style.visibility='visible';}
       }
+      refreshGrayxonLiveKitStageLayout(stage,participant);
+      syncGrayxonLiveKitHandTiles(stage);
     });
     room.on(LK.RoomEvent.TrackUnsubscribed,(track,publication,participant)=>{
       // Quita únicamente la pista que LiveKit acaba de desuscribir. Al terminar
@@ -3760,6 +3768,7 @@ async function startGrayxonLiveKitTraining(training, options={}){
           }
         }
       }
+      if(participant){refreshGrayxonLiveKitStageLayout(stage,participant);syncGrayxonLiveKitHandTiles(stage);}
     });
     room.on(LK.RoomEvent.TrackMuted,(publication,participant)=>{
       if(publication?.kind!=='video'||!participant)return;
@@ -3835,7 +3844,13 @@ async function startGrayxonLiveKitTraining(training, options={}){
     room.on(LK.RoomEvent.TrackUnmuted,(_publication,participant)=>{
       if(participant===room.localParticipant)syncLocalMediaControls();
     });
-    room.on(LK.RoomEvent.ParticipantDisconnected,participant=>{const departedId=String(participant?.identity||participant?.sid||'');if(departedId)grayxonRaisedHands.delete(departedId);removeParticipant(participant);syncGrayxonLiveKitHandTiles(stage);});
+    room.on(LK.RoomEvent.ParticipantDisconnected,participant=>{
+      const departedId=String(participant?.identity||participant?.sid||'');
+      if(departedId)grayxonRaisedHands.delete(departedId);
+      removeParticipant(participant);
+      refreshGrayxonLiveKitStageLayout(stage);
+      syncGrayxonLiveKitHandTiles(stage);
+    });
     room.on(LK.RoomEvent.ParticipantConnected,participant=>{
       try{
         const metadata=JSON.parse(String(participant?.metadata||'{}'));
