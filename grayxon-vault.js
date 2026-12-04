@@ -43,7 +43,7 @@
     style.textContent = `
       #gxVaultOverlay{display:none;width:100%;min-height:65vh;color:#f3f5f7}
       #gxVaultOverlay.is-open{display:block}
-      #gxVaultPanel{width:100%;min-height:65vh;overflow:visible;border:1px solid #39434e;border-radius:22px;background:radial-gradient(ellipse at 90% 0,#20313b55,transparent 35%),linear-gradient(145deg,#171c22,#0a0d11 72%);box-shadow:0 18px 55px #0005;color:#f3f5f7}
+      #gxVaultPanel{width:100%;min-height:65vh;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none;color:#f3f5f7}
       .gx-vault-page-intro{padding:20px 23px;border-bottom:1px solid #ffffff15;background:linear-gradient(110deg,#151c22,#101419)}
       .gx-vault-page-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
       .gx-vault-page-actions strong{font-size:12px;letter-spacing:.15em;color:#dce5eb}
@@ -52,7 +52,7 @@
       .gx-vault-brand{display:flex;align-items:center;gap:13px;min-width:0}.gx-vault-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #63717d;border-radius:13px;background:linear-gradient(145deg,#27333d,#111820);color:#77e0e7;font-size:21px}
       .gx-vault-brand strong{display:block;font-size:15px;letter-spacing:.16em}.gx-vault-brand small{display:block;margin-top:4px;color:#8d9aa7;font-size:10px;letter-spacing:.15em}
       .gx-vault-close{width:38px;height:38px;border:1px solid #39434e;border-radius:11px;background:#ffffff08;color:#e9edf1;font-size:22px}
-      .gx-vault-body{padding:22px}.gx-vault-intro{margin:0 0 18px;color:#aab5bf;font-size:12px;line-height:1.6}
+      .gx-vault-body{padding:22px}
       .gx-vault-lock{width:min(420px,100%);margin:30px auto;padding:25px;border:1px solid #35414b;border-radius:18px;background:linear-gradient(145deg,#1b2229,#10151a)}
       .gx-vault-lock h2{margin:0 0 8px;font-size:22px}.gx-vault-lock p{margin:0 0 17px;color:#98a6b3;font-size:12px;line-height:1.6}
       .gx-vault-field{display:grid;gap:6px;margin:12px 0}.gx-vault-field label{color:#aab5bf;font-size:11px;font-weight:700}.gx-vault-field input,.gx-vault-field select,.gx-vault-field textarea{width:100%;min-width:0;padding:11px 12px;border:1px solid #3a4651;border-radius:10px;background:#090d11;color:#f3f5f7;outline:none;font:inherit;font-size:13px}.gx-vault-field textarea{min-height:82px;resize:vertical}
@@ -69,8 +69,7 @@
       .gx-vault-toolbar .gx-vault-field:focus{border-color:#54cbd4;box-shadow:0 0 0 2px #25f4ee14}
       .gx-vault-toolbar #gxVaultNew{min-height:39px;padding:9px 13px;border:1px solid #39878b;border-radius:10px;background:linear-gradient(110deg,#19383c,#18252e);color:#a5f5f5;font-size:12px;font-weight:750;box-shadow:none;letter-spacing:0}
       .gx-vault-toolbar #gxVaultNew:hover{border-color:#54cbd4;filter:brightness(1.08)}
-      .gx-vault-toolbar>.gx-vault-btn{box-sizing:border-box;height:39px;min-height:39px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap}
-      .gx-vault-toolbar #gxVaultNew{height:39px;min-height:39px;padding:0 13px;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+      .gx-vault-toolbar>.gx-vault-btn{box-sizing:border-box!important;height:40px!important;min-height:40px!important;max-height:40px!important;padding:0 13px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;align-self:center!important;line-height:1!important;vertical-align:middle;white-space:nowrap}
 
       .gx-vault-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
       .gx-vault-card{min-width:0;padding:16px;border:1px solid #303c46;border-radius:15px;background:linear-gradient(145deg,#171e24,#10151a)}
@@ -269,8 +268,7 @@
     const displayCategory = item => item.category === "Managers" ? "Otros" : item.category;
     const filtered = items.filter(item => (!category || displayCategory(item) === category) &&
       [item.title,item.username,displayCategory(item),item.website].join(" ").toLowerCase().includes(query));
-    body.innerHTML = `<p class="gx-vault-intro">Tus credenciales se cifran en el servidor con AES-256-GCM. El PIN se verifica en servidor y permanece solo en memoria mientras esta ventana esté abierta.</p>
-      <div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultChangePin" type="button">Cambiar PIN</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
+    body.innerHTML = `<div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultChangePin" type="button">Cambiar PIN</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
       <div class="gx-vault-groups" id="gxVaultGrid">${categories.map(name => { const entries = filtered.filter(item => displayCategory(item) === name); return entries.length ? renderAccessGroup(name, entries) : ""; }).join("") || '<div class="gx-vault-empty">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
       <div class="gx-vault-modal" id="gxVaultModal" hidden><form class="gx-vault-form" id="gxVaultForm"><h3 id="gxVaultFormTitle">Nuevo acceso</h3><div class="gx-vault-form-grid">
         <div class="gx-vault-field"><label for="gxVaultItemCategory">Categoría</label><select id="gxVaultItemCategory" required>${categories.map(c=>`<option value="${c}">${c}</option>`).join("")}</select></div>
