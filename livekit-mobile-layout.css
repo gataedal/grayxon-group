@@ -1,4 +1,8 @@
-/* Audio y cámara permanecen en la barra común de llamada para todos los participantes. */
+/* Micrófono y cámara solo se controlan desde la barra inferior compartida.
+   No mostrar controles flotantes sobre ninguna cámara o miniatura. */
+#grayxonLiveKitStage [data-gx-livekit-mini-controls] {
+  display: none !important;
+}
 body.grayxon-live-training-call .gx-call-controls [data-gx-call="audio"],
 body.grayxon-live-training-call .gx-call-controls [data-gx-call="video"] {
   display: flex !important;
@@ -302,8 +306,7 @@ body.grayxon-live-training-call .gx-call-controls > button:disabled { opacity: .
     overflow: hidden !important;
   }
 
-  body.grayxon-live-training-call .gx-call-controls > button .gx-ctl-icon,
-  body.grayxon-live-training-call .gx-call-controls > button .gx-ctl-icon svg {
+  body.grayxon-live-training-call .gx-call-controls > button .gx-ctl-icon {
     display: grid !important;
     place-items: center !important;
     width: 40px !important;
@@ -311,6 +314,11 @@ body.grayxon-live-training-call .gx-call-controls > button:disabled { opacity: .
     border-radius: 50% !important;
     background: #292e38 !important;
     font-size: 20px !important;
+  }
+  body.grayxon-live-training-call .gx-call-controls > button .gx-ctl-icon svg {
+    width: 21px !important;
+    height: 21px !important;
+    background: transparent !important;
   }
 
   body.grayxon-live-training-call .gx-call-controls > button > span:last-child {
