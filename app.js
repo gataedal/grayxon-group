@@ -3345,7 +3345,7 @@ function ensureGrayxonLiveKitLayout(){
   #grayxonLiveKitStage [data-gx-livekit-tile]:not([data-gx-livekit-main="true"]){grid-column:auto!important;grid-row:auto!important;height:96px!important;min-height:90px!important;max-height:112px!important;aspect-ratio:16/9!important}
   #grayxonLiveKitStage [data-gx-livekit-speaking="true"]{border:2px solid #25f4ee!important;box-shadow:0 0 0 2px #25f4ee25,0 0 22px #25f4ee55!important}
   #grayxonLiveKitStage [data-gx-livekit-speaking="true"] [data-gx-livekit-label]::after{content:' · HABLANDO';color:#25f4ee;font-size:9px;font-weight:900}
-  @media(max-width:600px){#grayxonLiveKitStage{height:100%!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto!important;align-content:start!important;align-items:start!important;padding:58px 10px calc(108px + env(safe-area-inset-bottom))!important;gap:7px!important;overflow-x:hidden!important;overflow-y:auto!important}#grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"]{grid-column:1/-1!important;grid-row:auto!important;height:32dvh!important;min-height:150px!important;max-height:32dvh!important;aspect-ratio:auto!important}#grayxonLiveKitStage [data-gx-livekit-tile]:not([data-gx-livekit-main="true"]){grid-column:auto!important;grid-row:auto!important;height:clamp(76px,11dvh,96px)!important;min-height:76px!important;max-height:96px!important;aspect-ratio:16/9!important}}
+  @media(max-width:600px){#grayxonLiveKitStage{height:100%!important;min-height:0!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:auto!important;align-content:start!important;align-items:start!important;padding:58px 10px calc(116px + env(safe-area-inset-bottom))!important;gap:7px!important;overflow-x:hidden!important;overflow-y:auto!important}#grayxonLiveKitStage [data-gx-livekit-tile][data-gx-livekit-main="true"]{grid-column:1/-1!important;grid-row:auto!important;height:25dvh!important;min-height:140px!important;max-height:210px!important;aspect-ratio:16/9!important}#grayxonLiveKitStage [data-gx-livekit-tile]:not([data-gx-livekit-main="true"]){grid-column:auto!important;grid-row:auto!important;height:clamp(78px,12dvh,90px)!important;min-height:78px!important;max-height:90px!important;aspect-ratio:16/9!important}}
   body.grayxon-live-training-call .gx-chat-panel{position:absolute!important;top:auto!important;right:24px!important;bottom:92px!important;left:auto!important;width:min(390px,calc(100% - 48px))!important;height:min(68dvh,620px)!important;max-height:calc(100% - 180px)!important}
   body.grayxon-live-training-call .gx-participants-panel{position:absolute!important;top:0!important;right:0!important;bottom:0!important;width:min(390px,90vw)!important;padding:68px 14px 90px!important}
   .gx-participant-row{padding:12px 9px!important;margin:5px 0!important;border:1px solid #ffffff12!important;border-radius:12px!important;background:#ffffff05!important;gap:10px!important}.gx-participant-name{font-size:13px!important;font-weight:750!important}.gx-participant-status{font-size:11px!important;line-height:1.4!important}
@@ -3397,50 +3397,8 @@ function renderGrayxonLiveKitTrack(track, participant, host){
     tile.insertBefore(avatar,label);
   }
   if(isLocal&&!isScreenShare){
-    let controls=tile.querySelector('[data-gx-livekit-mini-controls]');
-    if(!controls){
-      controls=document.createElement('div');
-      controls.dataset.gxLivekitMiniControls='1';
-      controls.style.cssText='position:absolute;right:7px;bottom:38px;z-index:8;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;pointer-events:none';controls.dataset.gxLivekitMiniControlsReady='1';
-      const makeControl=(kind,label)=>{
-        const button=document.createElement('button');
-        button.type='button';
-        button.dataset.gxMiniMedia=kind;
-        button.setAttribute('aria-label',label);
-        button.style.cssText='width:31px;height:31px;border:1px solid #ffffff45;border-radius:50%;background:#101319e8;color:#fff;display:grid;place-items:center;padding:0;pointer-events:auto;box-shadow:0 2px 8px #0008;touch-action:manipulation';
-        button.innerHTML=kind==='audio'
-          ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"></path></svg>'
-          : kind==='video'
-          ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"></rect><path d="m16 10 5-3v10l-5-3"></path></svg>'
-          : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7l1-2a1.7 1.7 0 0 1 3 1l-2 7c-.7 2.4-2.3 4-5 4h-2c-2 0-3.3-1-4.5-2.5L4 14a1.8 1.8 0 0 1 2.7-2.3z"></path></svg>';
-        if(kind==='hand'){button.dataset.gxMiniHand='1';button.setAttribute('aria-pressed','false');}
-        button.addEventListener('click',ev=>{
-          ev.preventDefault();ev.stopPropagation();
-          const mainButton=kind==='hand'?$('[data-gx-call="hand"]'):$('[data-gx-call="'+kind+'"]');
-          if(!gxLiveKitRoom?.localParticipant){toast('La llamada no está conectada.');return;}
-          if(mainButton)mainButton.click();
-          else toast('El control de '+(kind==='audio'?'micrófono':kind==='video'?'cámara':'mano')+' no está disponible.');
-        });
-        return button;
-      };
-      controls.appendChild(makeControl('audio','Micrófono','mic','mic-off'));
-      controls.appendChild(makeControl('video','Cámara','video','video-off'));
-      controls.appendChild(makeControl('hand','Levantar la mano'));
-      tile.appendChild(controls);
-    }
-    const local=gxLiveKitRoom?.localParticipant;
-    const micOn=!!local?.isMicrophoneEnabled;
-    const camOn=!!local?.isCameraEnabled;
-    const micButton=controls.querySelector('[data-gx-mini-media="audio"]');
-    const camButton=controls.querySelector('[data-gx-mini-media="video"]');
-    [[micButton,micOn,'Micrófono'],[camButton,camOn,'Cámara']].forEach(([button,enabled,label])=>{
-      if(!button)return;
-      button.dataset.enabled=String(enabled);
-      button.style.background=enabled?'#101319e8':'#b42336';
-      button.setAttribute('aria-pressed',String(enabled));
-      button.setAttribute('aria-label',enabled?'Apagar '+label.toLowerCase():'Activar '+label.toLowerCase());
-      button.title=enabled?label+' encendido':label+' apagado';
-    });
+    // Los controles personales viven únicamente en la barra normal de llamada.
+    tile.querySelector('[data-gx-livekit-mini-controls]')?.remove();
   }
   syncGrayxonLiveKitHandTiles(host);
   if(!track||track.kind!=='video')return;
