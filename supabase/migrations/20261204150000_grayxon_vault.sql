@@ -67,3 +67,31 @@ create policy gx_vault_owner_delete on public.gx_vault_items
 
 comment on table public.gx_vault_items is
   'Grayxon Vault: solo ciphertext AES-GCM; lectura/escritura de aplicación mediante Edge Function autenticada.';
+
+-- Incremento atómico de intentos fallidos para evitar que solicitudes concurrentes
+-- puedan eludir el límite de cinco intentos.
+create or replace function public.gx_vault_record_failed_pin(p_locked_until timestamptz)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_attempts integer;
+begin
+  update public.gx_vault_config
+  set
+    failed_attempts = failed_attempts + 1,
+    locked_until = case
+      when failed_attempts + 1 >= 5 then p_locked_until
+      else null
+    end
+  where id = 'singleton'
+  returning failed_attempts into v_attempts;
+
+  return coalesce(v_attempts, 0);
+end;
+$$;
+
+revoke all on function public.gx_vault_record_failed_pin(timestamptz) from public, anon, authenticated;
+grant execute on function public.gx_vault_record_failed_pin(timestamptz) to service_role;
