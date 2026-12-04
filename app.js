@@ -3359,6 +3359,7 @@ function ensureGrayxonLiveKitLayout(){
   .gx-participants-head [data-gx-mute-all]{border:1px solid #fe2c5566!important;border-radius:9px!important;background:#2a151b!important;color:#ffb2bf!important;padding:8px 10px!important;font-size:11px!important;font-weight:800!important}
   @media(max-width:600px){body.grayxon-live-training-call .gx-chat-panel{left:10px!important;right:10px!important;bottom:70px!important;width:auto!important;height:min(42dvh,340px)!important;max-height:calc(100% - 100px)!important}}`;document.head.appendChild(qualityStyle);}
 
+}
 function ensureGrayxonLiveKitAttendeeStrip(stage){
   if(!stage)return null;
   let strip=stage.querySelector(':scope > [data-gx-livekit-attendee-strip]');
