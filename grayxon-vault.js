@@ -129,7 +129,7 @@
     const filtered = items.filter(item => (!category || item.category === category) &&
       [item.title,item.username,item.category,item.website].join(" ").toLowerCase().includes(query));
     body.innerHTML = `<p class="gx-vault-intro">Tus credenciales se cifran en el servidor con AES-256-GCM. El PIN se verifica en servidor y permanece solo en memoria mientras esta ventana esté abierta.</p>
-      <div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
+      <div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultChangePin" type="button">Cambiar PIN</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
       <div class="gx-vault-grid" id="gxVaultGrid">${filtered.length ? filtered.map(item=>`<article class="gx-vault-card" data-vault-card="${escapeHtml(item.id)}"><div class="gx-vault-card-top"><div><div class="gx-vault-category">${escapeHtml(item.category)}</div><h3>${escapeHtml(item.title)}</h3></div><span style="color:#7e8c98">▣</span></div><div class="gx-vault-card-meta">${item.username ? "Usuario: "+escapeHtml(item.username) : "Sin usuario"}<br>${item.website ? escapeHtml(item.website) : ""}</div><div class="gx-vault-card-actions"><button class="gx-vault-btn" data-copy-secret="${escapeHtml(item.id)}" type="button">Copiar clave</button><button class="gx-vault-btn" data-edit-item="${escapeHtml(item.id)}" type="button">Editar</button><button class="gx-vault-btn danger" data-delete-item="${escapeHtml(item.id)}" type="button">Eliminar</button></div></article>`).join("") : '<div class="gx-vault-empty" style="grid-column:1/-1">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
       <form class="gx-vault-form" id="gxVaultForm" hidden><h3 id="gxVaultFormTitle">Nuevo acceso</h3><div class="gx-vault-form-grid">
         <div class="gx-vault-field"><label for="gxVaultItemCategory">Categoría</label><select id="gxVaultItemCategory" required>${categories.map(c=>`<option value="${c}">${c}</option>`).join("")}</select></div>
@@ -142,6 +142,7 @@
     body.querySelector("#gxVaultSearch").addEventListener("input", () => renderVault());
     body.querySelector("#gxVaultCategoryFilter").addEventListener("change", () => renderVault());
     body.querySelector("#gxVaultNew").addEventListener("click", () => showEditor(null));
+    body.querySelector("#gxVaultChangePin").addEventListener("click", showChangePin);
     body.querySelector("#gxVaultLock").addEventListener("click", () => { pin = ""; showLock(false, "Sesión bloqueada. Ingresa tu PIN para continuar."); });
     body.querySelector("#gxVaultForm").addEventListener("submit", saveItem);
     body.querySelector("#gxVaultCancel").addEventListener("click", () => { editingId = null; renderVault(); });
@@ -175,6 +176,41 @@
     form.scrollIntoView({ behavior: "smooth", block: "start" });
     form.querySelector("#gxVaultItemTitle").focus();
   }
+  function showChangePin() {
+    const body = root.querySelector("#gxVaultBody");
+    body.innerHTML = `<div class="gx-vault-lock"><h2>Cambiar PIN privado</h2><p>Confirma tu PIN actual y establece uno nuevo de 6 a 12 dígitos.</p>
+      <form id="gxVaultChangePinForm">
+        <div class="gx-vault-field"><label for="gxVaultCurrentPin">PIN actual</label><input id="gxVaultCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required></div>
+        <div class="gx-vault-field"><label for="gxVaultNewPin">Nuevo PIN</label><input id="gxVaultNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required></div>
+        <div class="gx-vault-field"><label for="gxVaultNewPinConfirm">Confirmar nuevo PIN</label><input id="gxVaultNewPinConfirm" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required></div>
+        <div class="gx-vault-error" id="gxVaultChangePinError"></div>
+        <div class="gx-vault-card-actions"><button class="gx-vault-btn primary" type="submit">Guardar nuevo PIN</button><button class="gx-vault-btn" id="gxVaultChangePinCancel" type="button">Cancelar</button></div>
+      </form></div>`;
+    body.querySelector("#gxVaultChangePinCancel").addEventListener("click", loadItems);
+    body.querySelector("#gxVaultCurrentPin").focus();
+    body.querySelector("#gxVaultChangePinForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const current = body.querySelector("#gxVaultCurrentPin").value;
+      const next = body.querySelector("#gxVaultNewPin").value;
+      const confirmNext = body.querySelector("#gxVaultNewPinConfirm").value;
+      const error = body.querySelector("#gxVaultChangePinError");
+      const button = e.submitter;
+      if (!/^\\d{6,12}$/.test(next)) { error.textContent = "El nuevo PIN debe tener entre 6 y 12 dígitos."; return; }
+      if (next !== confirmNext) { error.textContent = "Los nuevos PIN no coinciden."; return; }
+      if (current === next) { error.textContent = "El nuevo PIN debe ser diferente al actual."; return; }
+      button.disabled = true;
+      try {
+        await api("change_pin", { pin: current, new_pin: next });
+        pin = next;
+        await loadItems();
+        notify("PIN actualizado correctamente.");
+      } catch (err) {
+        error.textContent = err.message || "No fue posible cambiar el PIN.";
+        button.disabled = false;
+      }
+    });
+  }
+
   async function saveItem(e) {
     e.preventDefault();
     const form = e.currentTarget;
