@@ -1,0 +1,296 @@
+(() => {
+  "use strict";
+  if (window.__GRAYXON_VAULT_LOADED) return;
+  window.__GRAYXON_VAULT_LOADED = true;
+
+  const OWNER_UID = "ca2264d6-e7fc-41bc-b757-cbcd9a237dc2";
+  const categories = ["Grayxon", "Managers", "Plataformas", "Finanzas", "Otros"];
+  const client = window.GRAYXON_SUPABASE_CLIENT;
+  let pin = "";
+  let items = [];
+  let editingId = null;
+  let root = null;
+  let menuObserver = null;
+
+  const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const notify = (message) => {
+    const toast = document.getElementById("toast");
+    if (toast) { toast.textContent = message; toast.classList.remove("hidden"); setTimeout(() => toast.classList.add("hidden"), 3200); }
+    else window.alert(message);
+  };
+  async function isOwner() {
+    if (!client || window.grayxonDashboardPage !== "admin") return false;
+    const { data } = await client.auth.getSession();
+    return data?.session?.user?.id === OWNER_UID;
+  }
+  async function api(action, extra = {}) {
+    const { data, error } = await client.functions.invoke("grayxon-vault", { body: { action, pin, ...extra } });
+    if (error) {
+      let message = error.message || "No fue posible conectar con Grayxon Vault.";
+      try { const context = error.context; if (context?.json) { const body = await context.json(); message = body?.error || message; } } catch (_) {}
+      throw new Error(message);
+    }
+    if (data?.error) throw new Error(data.error);
+    return data || {};
+  }
+
+  function ensureStyles() {
+    if (document.getElementById("gx-vault-style")) return;
+    const style = document.createElement("style");
+    style.id = "gx-vault-style";
+    style.textContent = `
+      #gxVaultOverlay{position:fixed;inset:0;z-index:50000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,4,7,.82);backdrop-filter:blur(10px)}
+      #gxVaultOverlay.is-open{display:flex}
+      #gxVaultPanel{width:min(980px,100%);max-height:min(92dvh,900px);overflow:auto;border:1px solid #39434e;border-radius:22px;background:radial-gradient(ellipse at 90% 0,#20313b55,transparent 35%),linear-gradient(145deg,#171c22,#0a0d11 72%);box-shadow:0 28px 90px #000b;color:#f3f5f7}
+      .gx-vault-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 23px;border-bottom:1px solid #ffffff15;background:#11161beF;backdrop-filter:blur(14px)}
+      .gx-vault-brand{display:flex;align-items:center;gap:13px;min-width:0}.gx-vault-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #63717d;border-radius:13px;background:linear-gradient(145deg,#27333d,#111820);color:#77e0e7;font-size:21px}
+      .gx-vault-brand strong{display:block;font-size:15px;letter-spacing:.16em}.gx-vault-brand small{display:block;margin-top:4px;color:#8d9aa7;font-size:10px;letter-spacing:.15em}
+      .gx-vault-close{width:38px;height:38px;border:1px solid #39434e;border-radius:11px;background:#ffffff08;color:#e9edf1;font-size:22px}
+      .gx-vault-body{padding:22px}.gx-vault-intro{margin:0 0 18px;color:#aab5bf;font-size:12px;line-height:1.6}
+      .gx-vault-lock{width:min(420px,100%);margin:30px auto;padding:25px;border:1px solid #35414b;border-radius:18px;background:linear-gradient(145deg,#1b2229,#10151a)}
+      .gx-vault-lock h2{margin:0 0 8px;font-size:22px}.gx-vault-lock p{margin:0 0 17px;color:#98a6b3;font-size:12px;line-height:1.6}
+      .gx-vault-field{display:grid;gap:6px;margin:12px 0}.gx-vault-field label{color:#aab5bf;font-size:11px;font-weight:700}.gx-vault-field input,.gx-vault-field select,.gx-vault-field textarea{width:100%;min-width:0;padding:11px 12px;border:1px solid #3a4651;border-radius:10px;background:#090d11;color:#f3f5f7;outline:none;font:inherit;font-size:13px}.gx-vault-field textarea{min-height:82px;resize:vertical}
+      .gx-vault-field input:focus,.gx-vault-field select:focus,.gx-vault-field textarea:focus{border-color:#54cbd4;box-shadow:0 0 0 3px #25f4ee14}
+      .gx-vault-btn{min-height:39px;padding:9px 13px;border:1px solid #4b5a65;border-radius:10px;background:linear-gradient(145deg,#26313a,#151c22);color:#f3f5f7;font-size:12px;font-weight:750}
+      .gx-vault-btn.primary{border-color:#39878b;background:linear-gradient(110deg,#19383c,#18252e);color:#a5f5f5}.gx-vault-btn.danger{border-color:#70404a;background:#28171d;color:#ffb4c0}
+      .gx-vault-btn:disabled{opacity:.5;cursor:wait}
+      .gx-vault-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}.gx-vault-toolbar input{flex:1;min-width:180px}
+      .gx-vault-toolbar select{width:auto;min-width:150px}
+      .gx-vault-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      .gx-vault-card{min-width:0;padding:16px;border:1px solid #303c46;border-radius:15px;background:linear-gradient(145deg,#171e24,#10151a)}
+      .gx-vault-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.gx-vault-card h3{margin:0;font-size:14px;overflow-wrap:anywhere}.gx-vault-category{color:#76dce4;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase}
+      .gx-vault-card-meta{margin:10px 0;color:#99a6b2;font-size:11px;overflow-wrap:anywhere}.gx-vault-card-actions{display:flex;gap:7px;flex-wrap:wrap}
+      .gx-vault-empty{padding:34px 18px;text-align:center;border:1px dashed #3a4651;border-radius:15px;color:#94a1ad;font-size:12px;line-height:1.6}
+      .gx-vault-form{margin-top:18px;padding:18px;border:1px solid #35414b;border-radius:16px;background:#0e1318}.gx-vault-form h3{margin:0 0 12px;font-size:15px}
+      .gx-vault-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 13px}.gx-vault-form .wide{grid-column:1/-1}
+      .gx-vault-error{min-height:18px;color:#ff9daa;font-size:11px;margin-top:7px}
+      @media(max-width:680px){#gxVaultOverlay{padding:8px;align-items:flex-start}#gxVaultPanel{max-height:calc(100dvh - 16px);border-radius:16px;margin:8px 0}.gx-vault-head{padding:15px}.gx-vault-body{padding:14px}.gx-vault-grid{grid-template-columns:1fr}.gx-vault-form-grid{grid-template-columns:1fr}.gx-vault-form .wide{grid-column:auto}.gx-vault-toolbar{align-items:stretch}.gx-vault-toolbar>*{width:100%!important}.gx-vault-lock{margin:15px auto;padding:19px}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function ensureModal() {
+    if (root) return root;
+    ensureStyles();
+    root = document.createElement("div");
+    root.id = "gxVaultOverlay";
+    root.innerHTML = `<section id="gxVaultPanel" role="dialog" aria-modal="true" aria-labelledby="gxVaultTitle">
+      <header class="gx-vault-head"><div class="gx-vault-brand"><div class="gx-vault-mark">▣</div><div><strong id="gxVaultTitle">GRAYXON VAULT</strong><small>ACCESO PRIVADO · CIFRADO</small></div></div><button class="gx-vault-close" type="button" aria-label="Cerrar">×</button></header>
+      <div class="gx-vault-body" id="gxVaultBody"></div>
+    </section>`;
+    document.body.appendChild(root);
+    root.querySelector(".gx-vault-close").addEventListener("click", closeVault);
+    root.addEventListener("click", e => { if (e.target === root) closeVault(); });
+    root.addEventListener("keydown", e => { if (e.key === "Escape") closeVault(); });
+    return root;
+  }
+  function closeVault() {
+    if (!root) return;
+    root.classList.remove("is-open");
+    pin = "";
+    items = [];
+    editingId = null;
+    root.querySelector("#gxVaultBody").replaceChildren();
+  }
+  function showLock(setup = false, message = "") {
+    const body = root.querySelector("#gxVaultBody");
+    body.innerHTML = `<div class="gx-vault-lock"><h2>${setup ? "Configura tu PIN privado" : "Desbloquear Grayxon Vault"}</h2><p>${setup ? "Crea un PIN de 6 a 12 dígitos. Se guardará únicamente su hash seguro; no se almacena en el navegador." : "Esta segunda verificación protege tus accesos incluso cuando tu sesión del portal ya está abierta."}</p>
+      <form id="gxVaultPinForm"><div class="gx-vault-field"><label for="gxVaultPin">PIN de seguridad</label><input id="gxVaultPin" type="password" inputmode="numeric" autocomplete="off" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required></div>
+      ${setup ? '<div class="gx-vault-field"><label for="gxVaultPinConfirm">Confirmar PIN</label><input id="gxVaultPinConfirm" type="password" inputmode="numeric" autocomplete="off" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required></div>' : ""}
+      <div class="gx-vault-error" id="gxVaultLockError">${escapeHtml(message)}</div><button class="gx-vault-btn primary" type="submit" style="width:100%;margin-top:8px">${setup ? "Crear PIN y entrar" : "Desbloquear"}</button></form></div>`;
+    body.querySelector("#gxVaultPin").focus();
+    body.querySelector("#gxVaultPinForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const entered = body.querySelector("#gxVaultPin").value;
+      const error = body.querySelector("#gxVaultLockError");
+      if (setup && entered !== body.querySelector("#gxVaultPinConfirm").value) { error.textContent = "Los PIN no coinciden."; return; }
+      if (!/^\d{6,12}$/.test(entered)) { error.textContent = "Usa entre 6 y 12 dígitos."; return; }
+      const button = e.submitter; button.disabled = true; error.textContent = "";
+      try {
+        pin = entered;
+        if (setup) await api("setup");
+        await loadItems();
+      } catch (err) {
+        pin = "";
+        error.textContent = err.message || "No fue posible desbloquear.";
+        button.disabled = false;
+      }
+    });
+  }
+  async function loadItems() {
+    const data = await api("list");
+    items = Array.isArray(data.items) ? data.items : [];
+    renderVault();
+  }
+  function renderVault() {
+    const body = root.querySelector("#gxVaultBody");
+    const category = body.querySelector("#gxVaultCategoryFilter")?.value || "";
+    const query = (body.querySelector("#gxVaultSearch")?.value || "").toLowerCase();
+    const filtered = items.filter(item => (!category || item.category === category) &&
+      [item.title,item.username,item.category,item.website].join(" ").toLowerCase().includes(query));
+    body.innerHTML = `<p class="gx-vault-intro">Tus credenciales se cifran en el servidor con AES-256-GCM. El PIN se verifica en servidor y permanece solo en memoria mientras esta ventana esté abierta.</p>
+      <div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultChangePin" type="button">Cambiar PIN</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
+      <div class="gx-vault-grid" id="gxVaultGrid">${filtered.length ? filtered.map(item=>`<article class="gx-vault-card" data-vault-card="${escapeHtml(item.id)}"><div class="gx-vault-card-top"><div><div class="gx-vault-category">${escapeHtml(item.category)}</div><h3>${escapeHtml(item.title)}</h3></div><span style="color:#7e8c98">▣</span></div><div class="gx-vault-card-meta">${item.username ? "Usuario: "+escapeHtml(item.username) : "Sin usuario"}<br>${item.website ? escapeHtml(item.website) : ""}</div><div class="gx-vault-card-actions"><button class="gx-vault-btn" data-copy-secret="${escapeHtml(item.id)}" type="button">Copiar clave</button><button class="gx-vault-btn" data-edit-item="${escapeHtml(item.id)}" type="button">Editar</button><button class="gx-vault-btn danger" data-delete-item="${escapeHtml(item.id)}" type="button">Eliminar</button></div></article>`).join("") : '<div class="gx-vault-empty" style="grid-column:1/-1">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
+      <form class="gx-vault-form" id="gxVaultForm" hidden><h3 id="gxVaultFormTitle">Nuevo acceso</h3><div class="gx-vault-form-grid">
+        <div class="gx-vault-field"><label for="gxVaultItemCategory">Categoría</label><select id="gxVaultItemCategory" required>${categories.map(c=>`<option value="${c}">${c}</option>`).join("")}</select></div>
+        <div class="gx-vault-field"><label for="gxVaultItemTitle">Nombre del acceso</label><input id="gxVaultItemTitle" maxlength="120" required placeholder="Ej. TikTok Backstage"></div>
+        <div class="gx-vault-field"><label for="gxVaultItemUsername">Usuario / correo</label><input id="gxVaultItemUsername" maxlength="240" autocomplete="off"></div>
+        <div class="gx-vault-field"><label for="gxVaultItemSecret">Contraseña / clave</label><input id="gxVaultItemSecret" type="password" maxlength="4000" autocomplete="new-password"></div>
+        <div class="gx-vault-field wide"><label for="gxVaultItemWebsite">Enlace</label><input id="gxVaultItemWebsite" maxlength="500" placeholder="https://…"></div>
+        <div class="gx-vault-field wide"><label for="gxVaultItemNotes">Notas</label><textarea id="gxVaultItemNotes" maxlength="3000"></textarea></div>
+      </div><div class="gx-vault-error" id="gxVaultFormError"></div><div class="gx-vault-card-actions"><button class="gx-vault-btn primary" type="submit">Guardar acceso</button><button class="gx-vault-btn" id="gxVaultCancel" type="button">Cancelar</button></div></form>`;
+    body.querySelector("#gxVaultSearch").addEventListener("input", e => {
+      const start = e.currentTarget.selectionStart;
+      const end = e.currentTarget.selectionEnd;
+      renderVault();
+      const nextSearch = body.querySelector("#gxVaultSearch");
+      nextSearch.focus();
+      if (start !== null && end !== null) nextSearch.setSelectionRange(start, end);
+    });
+    body.querySelector("#gxVaultCategoryFilter").addEventListener("change", () => renderVault());
+    body.querySelector("#gxVaultNew").addEventListener("click", () => showEditor(null));
+    body.querySelector("#gxVaultChangePin").addEventListener("click", showChangePin);
+    body.querySelector("#gxVaultLock").addEventListener("click", () => { pin = ""; showLock(false, "Sesión bloqueada. Ingresa tu PIN para continuar."); });
+    body.querySelector("#gxVaultForm").addEventListener("submit", saveItem);
+    body.querySelector("#gxVaultCancel").addEventListener("click", () => { editingId = null; renderVault(); });
+    body.querySelectorAll("[data-edit-item]").forEach(btn => btn.addEventListener("click", () => showEditor(items.find(i => i.id === btn.dataset.editItem))));
+    body.querySelectorAll("[data-copy-secret]").forEach(btn => btn.addEventListener("click", async () => {
+      const item = items.find(i => i.id === btn.dataset.copySecret);
+      if (!item) return;
+      try { await navigator.clipboard.writeText(item.secret || ""); notify("Clave copiada."); }
+      catch (_) { notify("El navegador no permitió copiar la clave."); }
+    }));
+    body.querySelectorAll("[data-delete-item]").forEach(btn => btn.addEventListener("click", async () => {
+      const item = items.find(i => i.id === btn.dataset.deleteItem);
+      if (!item || !confirm(`¿Eliminar el acceso “${item.title}”? Esta acción no se puede deshacer.`)) return;
+      btn.disabled = true;
+      try { await api("delete", { id: item.id }); await loadItems(); notify("Acceso eliminado."); }
+      catch (err) { btn.disabled = false; notify(err.message); }
+    }));
+    if (editingId) showEditor(items.find(i => i.id === editingId));
+  }
+  function showEditor(item) {
+    editingId = item?.id || null;
+    const form = root.querySelector("#gxVaultForm");
+    form.hidden = false;
+    form.querySelector("#gxVaultFormTitle").textContent = item ? "Editar acceso" : "Nuevo acceso";
+    form.querySelector("#gxVaultItemCategory").value = item?.category || "Grayxon";
+    form.querySelector("#gxVaultItemTitle").value = item?.title || "";
+    form.querySelector("#gxVaultItemUsername").value = item?.username || "";
+    form.querySelector("#gxVaultItemSecret").value = item?.secret || "";
+    form.querySelector("#gxVaultItemWebsite").value = item?.website || "";
+    form.querySelector("#gxVaultItemNotes").value = item?.notes || "";
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+    form.querySelector("#gxVaultItemTitle").focus();
+  }
+  function showChangePin() {
+    const body = root.querySelector("#gxVaultBody");
+    body.innerHTML = `<div class="gx-vault-lock"><h2>Cambiar PIN privado</h2><p>Confirma tu PIN actual y establece uno nuevo de 6 a 12 dígitos.</p>
+      <form id="gxVaultChangePinForm">
+        <div class="gx-vault-field"><label for="gxVaultCurrentPin">PIN actual</label><input id="gxVaultCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required></div>
+        <div class="gx-vault-field"><label for="gxVaultNewPin">Nuevo PIN</label><input id="gxVaultNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required></div>
+        <div class="gx-vault-field"><label for="gxVaultNewPinConfirm">Confirmar nuevo PIN</label><input id="gxVaultNewPinConfirm" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" pattern="[0-9]{6,12}" required></div>
+        <div class="gx-vault-error" id="gxVaultChangePinError"></div>
+        <div class="gx-vault-card-actions"><button class="gx-vault-btn primary" type="submit">Guardar nuevo PIN</button><button class="gx-vault-btn" id="gxVaultChangePinCancel" type="button">Cancelar</button></div>
+      </form></div>`;
+    body.querySelector("#gxVaultChangePinCancel").addEventListener("click", loadItems);
+    body.querySelector("#gxVaultCurrentPin").focus();
+    body.querySelector("#gxVaultChangePinForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const current = body.querySelector("#gxVaultCurrentPin").value;
+      const next = body.querySelector("#gxVaultNewPin").value;
+      const confirmNext = body.querySelector("#gxVaultNewPinConfirm").value;
+      const error = body.querySelector("#gxVaultChangePinError");
+      const button = e.submitter;
+      if (!/^\d{6,12}$/.test(next)) { error.textContent = "El nuevo PIN debe tener entre 6 y 12 dígitos."; return; }
+      if (next !== confirmNext) { error.textContent = "Los nuevos PIN no coinciden."; return; }
+      if (current === next) { error.textContent = "El nuevo PIN debe ser diferente al actual."; return; }
+      button.disabled = true;
+      try {
+        await api("change_pin", { pin: current, new_pin: next });
+        pin = next;
+        await loadItems();
+        notify("PIN actualizado correctamente.");
+      } catch (err) {
+        error.textContent = err.message || "No fue posible cambiar el PIN.";
+        button.disabled = false;
+      }
+    });
+  }
+
+  async function saveItem(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const error = form.querySelector("#gxVaultFormError");
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true; error.textContent = "";
+    const item = {
+      category: form.querySelector("#gxVaultItemCategory").value,
+      title: form.querySelector("#gxVaultItemTitle").value,
+      username: form.querySelector("#gxVaultItemUsername").value,
+      secret: form.querySelector("#gxVaultItemSecret").value,
+      website: form.querySelector("#gxVaultItemWebsite").value,
+      notes: form.querySelector("#gxVaultItemNotes").value,
+    };
+    try {
+      await api("save", { id: editingId, item });
+      editingId = null;
+      await loadItems();
+      notify("Acceso guardado de forma cifrada.");
+    } catch (err) { error.textContent = err.message; button.disabled = false; }
+  }
+  async function openVault() {
+    if (!(await isOwner())) { notify("Esta cuenta no está autorizada para Grayxon Vault."); return; }
+    ensureModal().classList.add("is-open");
+    pin = "";
+    const body = root.querySelector("#gxVaultBody");
+    body.innerHTML = '<div class="gx-vault-lock"><h2>Verificando acceso…</h2><p>Comprobando la protección del Vault.</p></div>';
+    try {
+      const status = await api("status");
+      showLock(!status.initialized);
+    } catch (err) { showLock(false, err.message); }
+  }
+
+  async function syncMenu() {
+    const itemsNode = document.getElementById("gxInternalMenuItems");
+    if (!itemsNode) return;
+    const allowed = await isOwner();
+    const existing = itemsNode.querySelector("[data-gx-vault-open]");
+    if (!allowed) { existing?.remove(); closeVault(); return; }
+    if (existing) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "gx-internal-menu-item";
+    button.dataset.gxVaultOpen = "1";
+    button.innerHTML = '<span class="gx-internal-menu-item-icon">▣</span><span class="gx-internal-menu-item-label">Grayxon Vault</span><span class="gx-internal-menu-item-arrow">›</span>';
+    const logout = itemsNode.querySelector('[data-gx-menu-key="logout"]');
+    itemsNode.insertBefore(button, logout || null);
+  }
+
+  document.addEventListener("click", e => {
+    const button = e.target.closest?.("[data-gx-vault-open]");
+    if (!button) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    document.getElementById("gxInternalMenuOverlay")?.classList.remove("is-open");
+    openVault();
+  }, true);
+  async function init() {
+    if (!client) return;
+    const itemsNode = document.getElementById("gxInternalMenuItems");
+    if (itemsNode && !menuObserver) {
+      menuObserver = new MutationObserver(() => syncMenu().catch(() => {}));
+      menuObserver.observe(itemsNode, { childList: true, subtree: true });
+    }
+    client.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.id !== OWNER_UID) closeVault();
+      syncMenu().catch(() => {});
+    });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) closeVault(); });
+    const roleObserver = new MutationObserver(() => syncMenu().catch(() => {}));
+    roleObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    await syncMenu();
+    setTimeout(() => syncMenu().catch(() => {}), 900);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
+  else init();
+})();
