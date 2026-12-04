@@ -3397,7 +3397,7 @@ function refreshGrayxonLiveKitStageLayout(stage,participantHint=null,tileHint=nu
   const activeShare=tiles.find(item=>item.dataset.gxLivekitScreenShare==='true');
   const localIdentity=String(gxLiveKitRoom?.localParticipant?.identity||'');
   const localTile=tiles.find(item=>item.dataset.gxLivekitIdentity===localIdentity&&item.dataset.gxLivekitScreenShare!=='true');
-  const mainTile=activeShare||pinnedShare||hostShare||pinnedTile||hostTile||localTile||tileHint||tiles[0]||null;
+  const mainTile=hostShare||activeShare||pinnedShare||pinnedTile||hostTile||localTile||tileHint||tiles[0]||null;
   tiles.forEach(item=>{item.dataset.gxLivekitMain=String(item===mainTile);});
   const selfMenu=$('.gx-self-camera-menu-wrap');
   if(selfMenu)selfMenu.style.display=mainTile?.dataset.gxLivekitIdentity===localIdentity&&mainTile?.dataset.gxLivekitScreenShare!=='true'?'flex':'none';
