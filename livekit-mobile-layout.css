@@ -1,7 +1,7 @@
-/* LiveKit media controls: vertical stack over the local preview only. */
-body.grayxon-livekit-active .gx-call-controls [data-gx-call="audio"],
-body.grayxon-livekit-active .gx-call-controls [data-gx-call="video"] {
-  display: none !important;
+/* Los controles de micrófono y cámara pertenecen siempre a la barra inferior. */
+body.grayxon-live-training-call .gx-call-controls [data-gx-call="audio"],
+body.grayxon-live-training-call .gx-call-controls [data-gx-call="video"] {
+  display: flex !important;
 }
 #grayxonLiveKitStage [data-gx-livekit-mini-controls] {
   position: absolute !important;
@@ -373,3 +373,8 @@ body.grayxon-live-training-call .gx-self-camera-menu {
   }
 }
 
+/* Controles multimedia exclusivamente en la barra inferior, en PC y móvil.
+   Nunca dibujar controles flotantes encima de las tarjetas. */
+body.grayxon-live-training-call #grayxonLiveKitStage [data-gx-livekit-mini-controls] {
+  display: none !important;
+}
