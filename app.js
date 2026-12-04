@@ -322,11 +322,17 @@ async function enableGrayxonPushFromAccount() {
 // v14: training audiences are controlled by live_training_audience + RLS.
 let gxLiveCallRealtimeChannel = null;
 let gxLiveCallRealtimeTrainingId = null;
+let gxLiveCallRealtimeReady = Promise.resolve(false);
 async function sendGrayxonLiveBroadcast(event,payload){
   const channel=gxLiveCallRealtimeChannel;
   if(!channel){console.warn('Grayxon LIVE: canal de sincronización aún no está conectado.',event);return {error:new Error('Canal de sincronización no conectado')};}
-  try{const status=await channel.send({type:'broadcast',event,payload});if(status!=='ok'){const error=new Error('Estado de envío: '+String(status));console.warn('Grayxon LIVE: no se pudo confirmar el evento',event,status);return {error};}return {status};}
-  catch(error){console.warn('Grayxon LIVE: no se pudo enviar el evento',event,error);return {error};}
+  try{
+    const ready=await gxLiveCallRealtimeReady;
+    if(!ready)return {error:new Error('El canal de sincronización no terminó de conectarse. Inténtalo de nuevo en unos segundos.')};
+    const status=await channel.send({type:'broadcast',event,payload});
+    if(status!=='ok'){const error=new Error('Estado de envío: '+String(status));console.warn('Grayxon LIVE: no se pudo confirmar el evento',event,status);return {error};}
+    return {status};
+  }catch(error){console.warn('Grayxon LIVE: no se pudo enviar el evento',event,error);return {error};}
 }
 let currentLiveTraining = null;
 let currentLiveParticipantRow = null;
@@ -3352,9 +3358,30 @@ function ensureGrayxonLiveKitLayout(){
   .gx-participant-actions{display:flex!important;flex-wrap:wrap!important;gap:6px!important;width:calc(100% - 46px)!important;margin:7px 0 0 46px!important}.gx-participant-actions button{min-height:30px!important;padding:6px 9px!important;border:1px solid #ffffff20!important;border-radius:8px!important;background:#1a2029!important;color:#f3f5f7!important;font-size:10px!important;font-weight:750!important}.gx-participant-actions .gx-participant-kick{border-color:#fe2c5555!important;background:#2a151b!important;color:#ff9aaa!important}
   .gx-participants-head [data-gx-mute-all]{border:1px solid #fe2c5566!important;border-radius:9px!important;background:#2a151b!important;color:#ffb2bf!important;padding:8px 10px!important;font-size:11px!important;font-weight:800!important}
   @media(max-width:600px){body.grayxon-live-training-call .gx-chat-panel{left:10px!important;right:10px!important;bottom:70px!important;width:auto!important;height:min(42dvh,340px)!important;max-height:calc(100% - 100px)!important}}`;document.head.appendChild(qualityStyle);}
+
+}
+function ensureGrayxonLiveKitAttendeeStrip(stage){
+  if(!stage)return null;
+  let strip=stage.querySelector(':scope > [data-gx-livekit-attendee-strip]');
+  if(!strip){
+    strip=document.createElement('div');
+    strip.dataset.gxLivekitAttendeeStrip='1';
+    strip.setAttribute('aria-label','Participantes');
+    stage.appendChild(strip);
+  }
+  return strip;
+}
+function organizeGrayxonLiveKitStage(stage){
+  if(!stage)return;
+  const strip=ensureGrayxonLiveKitAttendeeStrip(stage);
+  const tiles=Array.from(stage.querySelectorAll('[data-gx-livekit-tile]'));
+  const main=tiles.find(tile=>tile.dataset.gxLivekitMain==='true')||tiles[0]||null;
+  if(main)stage.insertBefore(main,strip);
+  tiles.forEach(tile=>{if(tile!==main)strip.appendChild(tile);});
 }
 function renderGrayxonLiveKitTrack(track, participant, host){
   if(!host)return;
+  const attendeeStrip=ensureGrayxonLiveKitAttendeeStrip(host);
   const identity=String(participant?.identity||participant?.sid||'remote');
   const isLocal=!!(gxLiveKitRoom&&participant===gxLiveKitRoom.localParticipant);
   const source=String(track?.source||'').toLowerCase().replace(/[_-]/g,'');
@@ -3362,7 +3389,7 @@ function renderGrayxonLiveKitTrack(track, participant, host){
   const safeIdentity=identity.replace(/[^a-zA-Z0-9_-]/g,'_');
   const tileId=isScreenShare?'gx-livekit-share-'+safeIdentity:(isLocal?'gx-livekit-local':'gx-livekit-'+safeIdentity);
   let tile=host.querySelector('[data-gx-livekit-tile="'+CSS.escape(tileId)+'"]');
-  if(!tile){tile=document.createElement('div');tile.dataset.gxLivekitTile=tileId;host.appendChild(tile);}
+  if(!tile){tile=document.createElement('div');tile.dataset.gxLivekitTile=tileId;attendeeStrip.appendChild(tile);}
   tile.dataset.gxLivekitIdentity=identity;tile.dataset.gxLivekitScreenShare=String(isScreenShare);
   const micEnabled=isLocal?!!gxLiveKitRoom?.localParticipant?.isMicrophoneEnabled:!!participant?.isMicrophoneEnabled;
   const cameraEnabled=isLocal?!!gxLiveKitRoom?.localParticipant?.isCameraEnabled:!!participant?.isCameraEnabled;
@@ -3383,8 +3410,8 @@ function renderGrayxonLiveKitTrack(track, participant, host){
   const mainTile=hostShare||hostTile||activeShare||pinnedShare||pinnedTile||localTile||tile;
   const selfMenu=$('.gx-self-camera-menu-wrap');
   if(selfMenu)selfMenu.style.display=mainTile?.dataset.gxLivekitIdentity===String(gxLiveKitRoom?.localParticipant?.identity||'')&&mainTile?.dataset.gxLivekitScreenShare!=='true'?'flex':'none';
-  if(mainTile&&mainTile!==host.firstChild)host.insertBefore(mainTile,host.firstChild);
   tiles.forEach(item=>{item.dataset.gxLivekitMain=String(item===mainTile);});
+  organizeGrayxonLiveKitStage(host);
   let label=tile.querySelector('[data-gx-livekit-label]');
   if(!label){label=document.createElement('div');label.dataset.gxLivekitLabel='1';label.textContent=(participant?.name||participant?.identity||'Participante')+(isScreenShare?' · Compartiendo pantalla':isLocal?' · Tú':'');tile.appendChild(label);}
   let avatar=tile.querySelector('.gx-livekit-avatar');
@@ -3497,8 +3524,8 @@ async function startGrayxonLiveKitTraining(training, options={}){
               const hostTile=tiles.find(item=>item.dataset.gxLivekitIdentity===hostId);
               const localTile=tiles.find(item=>item.dataset.gxLivekitIdentity===String(room?.localParticipant?.identity||''));
               const main=hostTile||localTile||tiles[0];
-              if(main&&stage&&main!==stage.firstChild)stage.insertBefore(main,stage.firstChild);
               tiles.forEach(item=>item.dataset.gxLivekitMain=String(item===main));
+              organizeGrayxonLiveKitStage(stage);
               toast('Participante desfijado ✓');
               menu.hidden=true;
               return;
@@ -3512,8 +3539,8 @@ async function startGrayxonLiveKitTraining(training, options={}){
               if(broadcast?.error)throw new Error('No se pudo sincronizar la fijación con los demás participantes.');
               const tiles=Array.from(stage?.querySelectorAll('[data-gx-livekit-tile]')||[]);
               const pinned=tiles.find(item=>item.dataset.gxLivekitIdentity===targetId);
-              if(pinned&&stage&&pinned!==stage.firstChild)stage.insertBefore(pinned,stage.firstChild);
               tiles.forEach(item=>item.dataset.gxLivekitMain=String(item.dataset.gxLivekitIdentity===targetId));
+              organizeGrayxonLiveKitStage(stage);
               toast('Participante fijado para todos ✓');
             }else if(data.alreadyMutedOrNotPublished){
               toast(action==='audio'?'El participante no tiene un micrófono activo.':'El participante no tiene una cámara activa.');
@@ -3606,6 +3633,7 @@ async function startGrayxonLiveKitTraining(training, options={}){
         tiles.find(item=>item.dataset.gxLivekitIdentity===pinned)||
         tiles.find(item=>item.dataset.gxLivekitIdentity===String(window.__gxLocalParticipantId||''))||tiles[0];
       tiles.forEach(item=>{item.dataset.gxLivekitMain=String(item===main);});
+      organizeGrayxonLiveKitStage(stage);
     }
   };
   try{
@@ -3767,12 +3795,18 @@ async function startGrayxonLiveKitTraining(training, options={}){
     window.__gxLocalParticipantId=room.localParticipant.identity;
     window.__gxHostParticipantId=String(data.sessionHostUserId||'')===String(data.user?.id||'')?String(room.localParticipant.identity||''):'';
     if(!window.__gxHostParticipantId){for(const participant of room.remoteParticipants.values()){try{const metadata=JSON.parse(String(participant.metadata||'{}'));if(String(metadata.profile_user_id||participant.identity||'')===String(data.sessionHostUserId||'')){window.__gxHostParticipantId=String(participant.identity||'');break;}}catch(_){}}}
-    stage.innerHTML='';
-    const localTile=document.createElement('div');
-    localTile.dataset.gxLivekitTile='gx-livekit-local';
-    localTile.dataset.gxLivekitIdentity=String(room.localParticipant.identity||'');
-    localTile.style.cssText='position:relative;min-width:0;min-height:180px;background:#090a0c;border:1px solid #30343b;border-radius:12px;overflow:hidden;display:grid;place-items:center';
-    stage.appendChild(localTile);
+    // Do not clear the stage after connect: LiveKit may already have delivered
+    // remote tracks while the connection promise was resolving.
+    stage.querySelector('.live-training-loading')?.remove();
+    ensureGrayxonLiveKitAttendeeStrip(stage);
+    let localTile=stage.querySelector('[data-gx-livekit-tile="gx-livekit-local"]');
+    if(!localTile){
+      localTile=document.createElement('div');
+      localTile.dataset.gxLivekitTile='gx-livekit-local';
+      localTile.dataset.gxLivekitIdentity=String(room.localParticipant.identity||'');
+      localTile.style.cssText='position:relative;min-width:0;min-height:0;background:#090a0c;border:1px solid #30343b;border-radius:12px;overflow:hidden;display:grid;place-items:center';
+      ensureGrayxonLiveKitAttendeeStrip(stage).appendChild(localTile);
+    }
     renderGrayxonLiveKitTrack(null,room.localParticipant,stage);
     room.remoteParticipants.forEach(participant=>renderGrayxonLiveKitTrack(null,participant,stage));
     room.localParticipant.videoTrackPublications.forEach(pub=>{if(pub.track)renderGrayxonLiveKitTrack(pub.track,room.localParticipant,stage);});
@@ -3851,8 +3885,14 @@ async function startGrayxonLiveKitTraining(training, options={}){
             }
             return;
           }
-        }catch(err){console.warn('Control LiveKit no disponible:',action,err);toast('No se pudo ejecutar ese control. Revisa los permisos del dispositivo.');}
-        finally{if(action==='video'||action==='audio'){mediaActionBusy=false;button.disabled=false;}}
+        }catch(err){
+          console.warn('Control LiveKit no disponible:',action,err);
+          const name=String(err?.name||''),message=String(err?.message||'');
+          if(name==='NotAllowedError'||name==='PermissionDeniedError')toast('El navegador no concedió permiso para usar ese dispositivo. Revisa los permisos de cámara o micrófono.');
+          else if(name==='NotFoundError'||name==='DevicesNotFoundError')toast('No se encontró una cámara o un micrófono disponible.');
+          else if(name==='NotReadableError'||name==='TrackStartError')toast('El dispositivo no está disponible o está siendo usado por otra aplicación.');
+          else toast(message||'No se pudo ejecutar el control. Inténtalo nuevamente.');
+        }finally{if(action==='video'||action==='audio'){mediaActionBusy=false;button.disabled=false;}}
       };
     });
     const closeMoreMenu=()=>{const menu=$('.gx-call-more-menu');if(menu){menu.hidden=true;menu.classList.add('hidden');}$('[data-gx-call="more"]')?.setAttribute('aria-expanded','false');};
@@ -4073,7 +4113,11 @@ async function startGrayxonLiveKitTraining(training, options={}){
     };
     if(!gxLiveStartedAt)gxLiveStartedAt=Date.now();updateGrayxonLiveElapsed();if(!gxElapsedInterval)gxElapsedInterval=setInterval(updateGrayxonLiveElapsed,1000);startGrayxonWakeLock();await recordLiveTrainingJoin(training.id);elapsedStarted=true;
     if(gxLiveCallRealtimeChannel){try{sb?.removeChannel(gxLiveCallRealtimeChannel);}catch(_){}gxLiveCallRealtimeChannel=null;}
+    gxLiveCallRealtimeReady=Promise.resolve(false);
     gxLiveCallRealtimeTrainingId=training.id;
+    let resolveLiveCallRealtimeReady;
+    gxLiveCallRealtimeReady=new Promise(resolve=>{resolveLiveCallRealtimeReady=resolve;});
+    const liveCallRealtimeTimeout=setTimeout(()=>resolveLiveCallRealtimeReady(false),8000);
     gxLiveCallRealtimeChannel=sb.channel('grayxon-live-call-'+training.id,{config:{broadcast:{self:false}}})
       .on('broadcast',{event:'reaction'},({payload})=>{if(payload&&payload.userId!==session?.user?.id&&payload.emoji){showGrayxonReaction(String(payload.name||'Participante'),String(payload.emoji));playGrayxonSound('reaction');}})
       .on('broadcast',{event:'chat'},({payload})=>{if(payload&&payload.userId!==session?.user?.id&&payload.message){const chatName=String(payload.name||'Participante'),chatMessage=String(payload.message);appendGrayxonChatMessage(chatName,chatMessage);}})
@@ -4087,10 +4131,13 @@ async function startGrayxonLiveKitTraining(training, options={}){
         const hostTile=tiles.find(item=>item.dataset.gxLivekitIdentity===String(window.__gxHostParticipantId||''));
         const localTile=tiles.find(item=>item.dataset.gxLivekitIdentity===String(room?.localParticipant?.identity||''));
         const main=pinned||hostTile||localTile||tiles[0];
-        if(main&&stage&&main!==stage.firstChild)stage.insertBefore(main,stage.firstChild);
         tiles.forEach(item=>item.dataset.gxLivekitMain=String(item===main));
+        organizeGrayxonLiveKitStage(stage);
       })
-      .subscribe();
+      .subscribe(status=>{
+        if(status==='SUBSCRIBED'){clearTimeout(liveCallRealtimeTimeout);resolveLiveCallRealtimeReady(true);}
+        else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){clearTimeout(liveCallRealtimeTimeout);resolveLiveCallRealtimeReady(false);console.warn('Grayxon LIVE: el canal realtime no quedó conectado:',status);}
+      });
     toast(isHost?'Entraste al entrenamiento como anfitrión ✓':isAdmin?'Entraste como administrador ✓':'Entraste al entrenamiento ✓');
     gxLiveKitCleanup=()=>{joined=false;try{room?.removeAllListeners();}catch(_){}try{room?.localParticipant?.trackPublications?.forEach(pub=>{try{pub.track?.stop();}catch(_){}});}catch(_){}try{room?.disconnect();}catch(_){}if(gxLiveKitRoom===room)gxLiveKitRoom=null;};
     room.on(LK.RoomEvent.Disconnected,async()=>{
