@@ -70,6 +70,7 @@
       .gx-vault-toolbar #gxVaultNew{min-height:39px;padding:9px 13px;border:1px solid #39878b;border-radius:10px;background:linear-gradient(110deg,#19383c,#18252e);color:#a5f5f5;font-size:12px;font-weight:750;box-shadow:none;letter-spacing:0}
       .gx-vault-toolbar #gxVaultNew:hover{border-color:#54cbd4;filter:brightness(1.08)}
       .gx-vault-toolbar>.gx-vault-btn{box-sizing:border-box!important;height:40px!important;min-height:40px!important;max-height:40px!important;padding:0 13px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;align-self:center!important;line-height:1!important;vertical-align:middle;white-space:nowrap}
+      .gx-vault-toolbar #gxVaultNew{box-sizing:border-box!important;width:auto!important;height:40px!important;min-height:40px!important;max-height:40px!important;margin:0!important;padding:0 13px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;align-self:center!important;line-height:1!important;vertical-align:middle!important}
 
       .gx-vault-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
       .gx-vault-card{min-width:0;padding:16px;border:1px solid #303c46;border-radius:15px;background:linear-gradient(145deg,#171e24,#10151a)}
@@ -90,7 +91,8 @@
       .gx-vault-category-entry>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
       .gx-vault-category-entry>header strong{display:inline-block;padding:6px 10px;border:1px solid #347f86;border-radius:8px;background:#16363b;color:#a5f5f5;font-size:13px;font-weight:800}
       .gx-vault-form .gx-vault-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
-      .gx-vault-form .gx-vault-modal-actions .gx-vault-btn{flex:0 0 132px;width:132px;min-width:132px;max-width:132px;height:40px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;line-height:1;vertical-align:middle}
+      .gx-vault-form .gx-vault-modal-actions{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;gap:10px!important}
+      .gx-vault-form .gx-vault-modal-actions #gxVaultCancel,.gx-vault-form .gx-vault-modal-actions button[type="submit"]{box-sizing:border-box!important;flex:0 0 132px!important;width:132px!important;min-width:132px!important;max-width:132px!important;height:40px!important;min-height:40px!important;max-height:40px!important;margin:0!important;padding:0 14px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;align-self:center!important;line-height:1!important;vertical-align:middle!important}
       @media(max-width:480px){.gx-vault-form .gx-vault-modal-actions .gx-vault-btn{flex:1 1 0;min-width:0}}
 
       .gx-vault-group-count{color:#8796a2;font-size:10px;letter-spacing:0;font-weight:600}
