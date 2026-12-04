@@ -4,7 +4,7 @@
   window.__GRAYXON_VAULT_LOADED = true;
 
   const OWNER_UID = "ca2264d6-e7fc-41bc-b757-cbcd9a237dc2";
-  const baseCategories = ["Grayxon", "Managers", "Plataformas", "Finanzas", "Otros"];
+  const baseCategories = ["Grayxon", "Plataformas", "Finanzas", "Otros"];
   let teams = [];
   let categories = [...baseCategories];
   const client = window.GRAYXON_SUPABASE_CLIENT;
@@ -70,9 +70,9 @@
       .gx-vault-form{margin-top:18px;padding:18px;border:1px solid #35414b;border-radius:16px;background:#0e1318}.gx-vault-form h3{margin:0 0 12px;font-size:15px}
       .gx-vault-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 13px}.gx-vault-form .wide{grid-column:1/-1}
       .gx-vault-error{min-height:18px;color:#ff9daa;font-size:11px;margin-top:7px}
-      .gx-vault-groups{display:grid;gap:14px}
-      .gx-vault-group{overflow:hidden;border:1px solid #303c46;border-radius:14px;background:linear-gradient(145deg,#171e24,#10151a)}
-      .gx-vault-group-title{padding:12px 15px;border-bottom:1px solid #ffffff18;color:#83e2e8;font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+      .gx-vault-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));align-items:start;gap:14px}
+      .gx-vault-group{min-width:0;overflow:hidden;border:1px solid #303c46;border-radius:14px;background:linear-gradient(145deg,#171e24,#10151a);transition:border-color .18s,box-shadow .18s}.gx-vault-group[open]{border-color:#45616a;box-shadow:0 10px 28px #0003}
+      .gx-vault-group-title{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:13px 15px;list-style:none;cursor:pointer;color:#83e2e8;font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}.gx-vault-group-title::-webkit-details-marker{display:none}.gx-vault-group-title:after{content:"＋";color:#aab8c2;font-size:17px;font-weight:400;transition:transform .18s}.gx-vault-group[open]>.gx-vault-group-title{border-bottom:1px solid #ffffff18}.gx-vault-group[open]>.gx-vault-group-title:after{content:"−"}.gx-vault-group-count{margin-left:auto;color:#8796a2;font-size:10px;letter-spacing:0;font-weight:600}
       .gx-vault-entry{padding:13px 15px}.gx-vault-entry+.gx-vault-entry{border-top:1px solid #ffffff18}
       .gx-vault-entry-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.gx-vault-entry-head strong{font-size:13px}
       .gx-vault-inline-actions{display:flex;gap:5px}.gx-vault-icon{width:27px;height:27px;border:1px solid #3a4651;border-radius:8px;background:#ffffff08;color:#dce5eb;font-size:14px;cursor:pointer}
@@ -182,17 +182,18 @@
       '<div class="gx-vault-line"><label>Enlace</label><span class="value">' + (item.website ? '<a href="' + escapeHtml(item.website) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.website) + '</a>' : "No registrado") + '</span>' + copy(item.website) + '</div>' +
       '<div class="gx-vault-line"><label>Notas</label><span class="value">' + escapeHtml(item.notes || "Sin notas") + '</span>' + copy(item.notes) + '</div></article>';
     }).join("");
-    return '<section class="gx-vault-group"><div class="gx-vault-group-title">' + escapeHtml(category) + '</div>' + content + '</section>';
+    return '<details class="gx-vault-group"><summary class="gx-vault-group-title"><span>' + escapeHtml(category) + '</span><small class="gx-vault-group-count">' + entries.length + (entries.length === 1 ? " acceso" : " accesos") + '</small></summary>' + content + '</details>';
   }
   function renderVault() {
     const body = root.querySelector("#gxVaultBody");
     const category = body.querySelector("#gxVaultCategoryFilter")?.value || "";
     const query = (body.querySelector("#gxVaultSearch")?.value || "").toLowerCase();
-    const filtered = items.filter(item => (!category || item.category === category) &&
-      [item.title,item.username,item.category,item.website].join(" ").toLowerCase().includes(query));
+    const displayCategory = item => item.category === "Managers" ? "Otros" : item.category;
+    const filtered = items.filter(item => (!category || displayCategory(item) === category) &&
+      [item.title,item.username,displayCategory(item),item.website].join(" ").toLowerCase().includes(query));
     body.innerHTML = `<p class="gx-vault-intro">Tus credenciales se cifran en el servidor con AES-256-GCM. El PIN se verifica en servidor y permanece solo en memoria mientras esta ventana esté abierta.</p>
       <div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultTeams" type="button">Administrar equipos</button><button class="gx-vault-btn" id="gxVaultChangePin" type="button">Cambiar PIN</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
-      <div class="gx-vault-groups" id="gxVaultGrid">${categories.map(name => { const entries = filtered.filter(item => item.category === name); return entries.length ? renderAccessGroup(name, entries) : ""; }).join("") || '<div class="gx-vault-empty">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
+      <div class="gx-vault-groups" id="gxVaultGrid">${categories.map(name => { const entries = filtered.filter(item => displayCategory(item) === name); return entries.length ? renderAccessGroup(name, entries) : ""; }).join("") || '<div class="gx-vault-empty">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
       <form class="gx-vault-form" id="gxVaultForm" hidden><h3 id="gxVaultFormTitle">Nuevo acceso</h3><div class="gx-vault-form-grid">
         <div class="gx-vault-field"><label for="gxVaultItemCategory">Categoría</label><select id="gxVaultItemCategory" required>${categories.map(c=>`<option value="${c}">${c}</option>`).join("")}</select></div>
         <div class="gx-vault-field"><label for="gxVaultItemTitle">Nombre del acceso</label><input id="gxVaultItemTitle" maxlength="120" required placeholder="Ej. TikTok Backstage"></div>
@@ -234,7 +235,7 @@
     const form = root.querySelector("#gxVaultForm");
     form.hidden = false;
     form.querySelector("#gxVaultFormTitle").textContent = item ? "Editar acceso" : "Nuevo acceso";
-    form.querySelector("#gxVaultItemCategory").value = item?.category || "Grayxon";
+    form.querySelector("#gxVaultItemCategory").value = item?.category === "Managers" ? "Otros" : (item?.category || "Grayxon");
     form.querySelector("#gxVaultItemTitle").value = item?.title || "";
     form.querySelector("#gxVaultItemUsername").value = item?.username || "";
     form.querySelector("#gxVaultItemSecret").value = item?.secret || "";
