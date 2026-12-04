@@ -138,12 +138,14 @@ Deno.serve(async (req) => {
     const actual = await derivePin(pin, fromB64(config.pin_salt));
     const expected = fromB64(config.pin_hash);
     if (!constantTimeEqual(actual, expected)) {
-      const attempts = Number(config.failed_attempts || 0) + 1;
-      await configTable.update({
-        failed_attempts: attempts,
-        locked_until: attempts >= 5 ? new Date(Date.now() + 15 * 60_000).toISOString() : null,
-      }).eq("id", "singleton");
-      return json({ error: attempts >= 5 ? "Demasiados intentos. Vault bloqueado durante 15 minutos." : "PIN incorrecto." }, 401, origin);
+      const lockUntil = new Date(Date.now() + 15 * 60_000).toISOString();
+      const { data: attempts, error: attemptError } = await admin.rpc(
+        "gx_vault_record_failed_pin",
+        { p_locked_until: lockUntil },
+      );
+      if (attemptError) throw attemptError;
+      const locked = Number(attempts || 0) >= 5;
+      return json({ error: locked ? "Demasiados intentos. Vault bloqueado durante 15 minutos." : "PIN incorrecto." }, 401, origin);
     }
     await configTable.update({ failed_attempts: 0, locked_until: null }).eq("id", "singleton");
 
