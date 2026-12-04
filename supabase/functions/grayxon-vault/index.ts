@@ -166,62 +166,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === "team_list") {
-      const { data, error } = await admin.from("gx_vault_teams").select("id,name,created_at").eq("owner_uid", OWNER_UID).order("name", { ascending: true });
+      const { data, error } = await admin.from("teams").select("id,name,manager_id").order("name", { ascending: true });
       if (error) throw error;
       return json({ teams: data || [] }, 200, origin);
-    }
-
-    if (action === "team_create") {
-      const name = String(body?.name || "").trim();
-      if (name.length < 2 || name.length > 40) return json({ error: "El nombre del equipo debe tener entre 2 y 40 caracteres." }, 400, origin);
-      if (["Grayxon", "Plataformas", "Finanzas", "Otros"].some(v => v.toLowerCase() === name.toLowerCase())) {
-        return json({ error: "Ese nombre está reservado para una categoría principal." }, 409, origin);
-      }
-      const { data, error } = await admin.from("gx_vault_teams").insert({ owner_uid: OWNER_UID, name }).select("id,name,created_at").single();
-      if (error?.code === "23505") return json({ error: "Ya existe un equipo con ese nombre." }, 409, origin);
-      if (error) throw error;
-      return json({ success: true, team: data }, 200, origin);
-    }
-
-    if (action === "team_rename") {
-      const id = String(body?.id || "");
-      const name = String(body?.name || "").trim();
-      if (!/^[0-9a-f-]{36}$/i.test(id) || name.length < 2 || name.length > 40) return json({ error: "Datos de equipo inválidos." }, 400, origin);
-      if (["Grayxon", "Plataformas", "Finanzas", "Otros"].some(v => v.toLowerCase() === name.toLowerCase())) {
-        return json({ error: "Ese nombre está reservado para una categoría principal." }, 409, origin);
-      }
-      const { data, error } = await admin.from("gx_vault_teams").update({ name }).eq("id", id).eq("owner_uid", OWNER_UID).select("id,name").maybeSingle();
-      if (error?.code === "23505") return json({ error: "Ya existe un equipo con ese nombre." }, 409, origin);
-      if (error) throw error;
-      if (!data) return json({ error: "El equipo ya no existe." }, 404, origin);
-      const { data: rows, error: rowsError } = await admin.from("gx_vault_items").select("id,payload_ciphertext,payload_iv").eq("owner_uid", OWNER_UID);
-      if (rowsError) throw rowsError;
-      for (const row of rows || []) {
-        const payload = await decryptPayload(row.payload_ciphertext, row.payload_iv, encryptionKey);
-        if (payload.category === String(body?.old_name || "")) {
-          const encrypted = await encryptPayload({ ...payload, category: name }, encryptionKey);
-          const { error: updateError } = await admin.from("gx_vault_items").update({ ...encrypted, updated_at: new Date().toISOString() }).eq("id", row.id).eq("owner_uid", OWNER_UID);
-          if (updateError) throw updateError;
-        }
-      }
-      return json({ success: true, team: data }, 200, origin);
-    }
-
-    if (action === "team_delete") {
-      const id = String(body?.id || "");
-      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Identificador de equipo inválido." }, 400, origin);
-      const { data: team, error: teamError } = await admin.from("gx_vault_teams").select("id,name").eq("id", id).eq("owner_uid", OWNER_UID).maybeSingle();
-      if (teamError) throw teamError;
-      if (!team) return json({ error: "El equipo ya no existe." }, 404, origin);
-      const { data: rows, error: rowsError } = await admin.from("gx_vault_items").select("id,payload_ciphertext,payload_iv").eq("owner_uid", OWNER_UID);
-      if (rowsError) throw rowsError;
-      for (const row of rows || []) {
-        const payload = await decryptPayload(row.payload_ciphertext, row.payload_iv, encryptionKey);
-        if (payload.category === team.name) return json({ error: "Este equipo todavía tiene accesos. Reasígnalos o elimínalos antes de borrar el equipo." }, 409, origin);
-      }
-      const { error } = await admin.from("gx_vault_teams").delete().eq("id", id).eq("owner_uid", OWNER_UID);
-      if (error) throw error;
-      return json({ success: true }, 200, origin);
     }
 
     if (action === "list") {
@@ -237,7 +184,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "save") {
-      const { data: teams, error: teamsError } = await admin.from("gx_vault_teams").select("name").eq("owner_uid", OWNER_UID);
+      const { data: teams, error: teamsError } = await admin.from("teams").select("name");
       if (teamsError) throw teamsError;
       const payload = validatePayload(body?.item, (teams || []).map((t: any) => t.name));
       const encrypted = await encryptPayload(payload, encryptionKey);
