@@ -70,7 +70,7 @@ async function decryptPayload(ciphertext: string, iv: string, key: CryptoKey) {
   return JSON.parse(decoder.decode(clear));
 }
 function validatePayload(input: any, teamNames: string[]) {
-  const allowed = ["Grayxon", "Managers", "Plataformas", "Finanzas", "Otros", ...teamNames];
+  const allowed = ["Grayxon", "Plataformas", "Finanzas", "Otros", ...teamNames];
   const value = {
     category: String(input?.category || ""),
     title: String(input?.title || "").trim(),
