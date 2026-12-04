@@ -34,7 +34,7 @@ El módulo comprueba el UID propietario `ca2264d6-e7fc-41bc-b757-cbcd9a237dc2`, 
    
    No pegar esta clave en GitHub, en el código del portal, en chats ni en archivos versionados. Conservar una copia segura fuera del repositorio; si se pierde, no será posible descifrar los accesos guardados.
 
-3. Verificar que las variables integradas de Supabase estén disponibles para Edge Functions: `SUPABASE_URL`, `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`.
+3. Verificar que las variables integradas de Supabase estén disponibles para Edge Functions: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` y `SUPABASE_SECRET_KEYS`. El código admite como alternativa las variables heredadas `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`.
 
 4. Realizar y verificar una copia restaurable de PostgreSQL y Storage. La rama Git de respaldo no sustituye esa copia.
 
