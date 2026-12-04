@@ -139,7 +139,14 @@
         <div class="gx-vault-field wide"><label for="gxVaultItemWebsite">Enlace</label><input id="gxVaultItemWebsite" maxlength="500" placeholder="https://…"></div>
         <div class="gx-vault-field wide"><label for="gxVaultItemNotes">Notas</label><textarea id="gxVaultItemNotes" maxlength="3000"></textarea></div>
       </div><div class="gx-vault-error" id="gxVaultFormError"></div><div class="gx-vault-card-actions"><button class="gx-vault-btn primary" type="submit">Guardar acceso</button><button class="gx-vault-btn" id="gxVaultCancel" type="button">Cancelar</button></div></form>`;
-    body.querySelector("#gxVaultSearch").addEventListener("input", () => renderVault());
+    body.querySelector("#gxVaultSearch").addEventListener("input", e => {
+      const start = e.currentTarget.selectionStart;
+      const end = e.currentTarget.selectionEnd;
+      renderVault();
+      const nextSearch = body.querySelector("#gxVaultSearch");
+      nextSearch.focus();
+      if (start !== null && end !== null) nextSearch.setSelectionRange(start, end);
+    });
     body.querySelector("#gxVaultCategoryFilter").addEventListener("change", () => renderVault());
     body.querySelector("#gxVaultNew").addEventListener("click", () => showEditor(null));
     body.querySelector("#gxVaultChangePin").addEventListener("click", showChangePin);
