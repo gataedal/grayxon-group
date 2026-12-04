@@ -3354,7 +3354,35 @@ function ensureGrayxonLiveKitLayout(){
   }
   #grayxonLiveKitStage [data-gx-livekit-speaking="true"]{border:2px solid #25f4ee!important;box-shadow:0 0 0 2px #25f4ee25,0 0 22px #25f4ee55!important}
   #grayxonLiveKitStage [data-gx-livekit-speaking="true"] [data-gx-livekit-label]::after{content:' · HABLANDO';color:#25f4ee;font-size:9px;font-weight:900}
-  /* La distribución móvil queda definida únicamente por gx-livekit-responsive-layout. */
+  /* La distribución móvil prevalece sobre la cuadrícula heredada del layout base. */
+  @media(max-width:600px){
+    #grayxonLiveKitStage{
+      display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;
+      grid-template-columns:none!important;grid-template-rows:none!important;
+      align-items:stretch!important;justify-content:flex-start!important;align-content:stretch!important;
+      width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+      box-sizing:border-box!important;padding:58px 10px calc(116px + env(safe-area-inset-bottom))!important;
+      gap:10px!important;overflow:hidden!important;
+    }
+    #grayxonLiveKitStage > [data-gx-livekit-tile][data-gx-livekit-main="true"]{
+      display:grid!important;flex:0 0 auto!important;grid-column:auto!important;grid-row:auto!important;
+      width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;
+      max-height:42dvh!important;aspect-ratio:5 / 4!important;overflow:hidden!important;
+    }
+    #grayxonLiveKitStage > [data-gx-livekit-attendee-strip]{
+      display:flex!important;flex:0 0 auto!important;flex-flow:row nowrap!important;
+      grid-column:auto!important;grid-row:auto!important;align-items:stretch!important;
+      width:100%!important;min-width:0!important;max-width:100%!important;gap:10px!important;
+      overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain!important;
+      -webkit-overflow-scrolling:touch!important;scroll-snap-type:x mandatory!important;
+    }
+    #grayxonLiveKitStage > [data-gx-livekit-attendee-strip] > [data-gx-livekit-tile]{
+      display:grid!important;flex:0 0 calc((100% - 20px)/3)!important;
+      width:calc((100% - 20px)/3)!important;height:auto!important;min-width:0!important;
+      min-height:0!important;max-height:none!important;aspect-ratio:1 / 1!important;
+      grid-column:auto!important;grid-row:auto!important;scroll-snap-align:start!important;
+    }
+  }
   body.grayxon-live-training-call .gx-chat-panel{position:absolute!important;top:auto!important;right:24px!important;bottom:92px!important;left:auto!important;width:min(390px,calc(100% - 48px))!important;height:min(68dvh,620px)!important;max-height:calc(100% - 180px)!important}
   body.grayxon-live-training-call .gx-participants-panel{position:absolute!important;top:0!important;right:0!important;bottom:0!important;width:min(390px,90vw)!important;padding:68px 14px 90px!important}
   .gx-participant-row{padding:12px 9px!important;margin:5px 0!important;border:1px solid #ffffff12!important;border-radius:12px!important;background:#ffffff05!important;gap:10px!important}.gx-participant-name{font-size:13px!important;font-weight:750!important}.gx-participant-status{font-size:11px!important;line-height:1.4!important}
