@@ -70,6 +70,15 @@
       .gx-vault-form{margin-top:18px;padding:18px;border:1px solid #35414b;border-radius:16px;background:#0e1318}.gx-vault-form h3{margin:0 0 12px;font-size:15px}
       .gx-vault-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 13px}.gx-vault-form .wide{grid-column:1/-1}
       .gx-vault-error{min-height:18px;color:#ff9daa;font-size:11px;margin-top:7px}
+      .gx-vault-groups{display:grid;gap:14px}
+      .gx-vault-group{overflow:hidden;border:1px solid #303c46;border-radius:14px;background:linear-gradient(145deg,#171e24,#10151a)}
+      .gx-vault-group-title{padding:12px 15px;border-bottom:1px solid #ffffff18;color:#83e2e8;font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+      .gx-vault-entry{padding:13px 15px}.gx-vault-entry+.gx-vault-entry{border-top:1px solid #ffffff18}
+      .gx-vault-entry-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.gx-vault-entry-head strong{font-size:13px}
+      .gx-vault-inline-actions{display:flex;gap:5px}.gx-vault-icon{width:27px;height:27px;border:1px solid #3a4651;border-radius:8px;background:#ffffff08;color:#dce5eb;font-size:14px;cursor:pointer}
+      .gx-vault-line{display:grid;grid-template-columns:110px minmax(0,1fr) auto;align-items:center;gap:9px;padding:6px 0;font-size:12px}
+      .gx-vault-line label{color:#8f9eaa}.gx-vault-line .value{min-width:0;color:#e6ebef;overflow-wrap:anywhere;white-space:pre-wrap}.gx-vault-line a{color:#9be9ed;text-decoration:none}
+      @media(max-width:600px){.gx-vault-line{grid-template-columns:1fr auto;gap:3px 8px}.gx-vault-line label{grid-column:1/-1}.gx-vault-line .value{grid-column:1}}
       @media(max-width:680px){#gxVaultPanel{border-radius:16px}.gx-vault-page-intro{padding:15px}.gx-vault-head{padding:15px}.gx-vault-body{padding:14px}.gx-vault-grid{grid-template-columns:1fr}.gx-vault-form-grid{grid-template-columns:1fr}.gx-vault-form .wide{grid-column:auto}.gx-vault-toolbar{align-items:stretch}.gx-vault-toolbar>*{width:100%!important}.gx-vault-lock{margin:15px auto;padding:19px}}
     `;
     document.head.appendChild(style);
@@ -163,6 +172,18 @@
     body.querySelector("#gxVaultRevealSecret").addEventListener("click", e => { const input = body.querySelector("#gxVaultDetailSecret"); input.type = input.type === "password" ? "text" : "password"; e.currentTarget.textContent = input.type === "password" ? "Mostrar clave" : "Ocultar clave"; });
     body.querySelector("#gxVaultCopyDetail").addEventListener("click", async () => { try { await navigator.clipboard.writeText(item.secret || ""); notify("Clave copiada."); } catch (_) { notify("El navegador no permitió copiar la clave."); } });
   }
+  function renderAccessGroup(category, entries) {
+    const content = entries.map(item => {
+      const id = escapeHtml(item.id);
+      const copy = value => '<button class="gx-vault-icon" type="button" data-copy-value="' + escapeHtml(value || "") + '" title="Copiar" aria-label="Copiar">⧉</button>';
+      return '<article class="gx-vault-entry"><div class="gx-vault-entry-head"><strong>' + escapeHtml(item.title || "Plataforma") + '</strong><div class="gx-vault-inline-actions"><button class="gx-vault-icon" type="button" data-edit-item="' + id + '" title="Editar" aria-label="Editar">✎</button><button class="gx-vault-icon" type="button" data-delete-item="' + id + '" title="Eliminar" aria-label="Eliminar">⌫</button></div></div>' +
+      '<div class="gx-vault-line"><label>Usuario</label><span class="value">' + escapeHtml(item.username || "No registrado") + '</span>' + copy(item.username) + '</div>' +
+      '<div class="gx-vault-line"><label>Contraseña</label><span class="value"><input type="password" readonly data-secret-field="' + id + '" value="' + escapeHtml(item.secret || "") + '" style="width:100%;max-width:400px;padding:0;border:0;background:transparent;color:inherit;font:inherit;outline:none"></span><span class="gx-vault-inline-actions"><button class="gx-vault-icon" type="button" data-toggle-secret="' + id + '" title="Mostrar u ocultar" aria-label="Mostrar u ocultar">◉</button>' + copy(item.secret) + '</span></div>' +
+      '<div class="gx-vault-line"><label>Enlace</label><span class="value">' + (item.website ? '<a href="' + escapeHtml(item.website) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.website) + '</a>' : "No registrado") + '</span>' + copy(item.website) + '</div>' +
+      '<div class="gx-vault-line"><label>Notas</label><span class="value">' + escapeHtml(item.notes || "Sin notas") + '</span>' + copy(item.notes) + '</div></article>';
+    }).join("");
+    return '<section class="gx-vault-group"><div class="gx-vault-group-title">' + escapeHtml(category) + '</div>' + content + '</section>';
+  }
   function renderVault() {
     const body = root.querySelector("#gxVaultBody");
     const category = body.querySelector("#gxVaultCategoryFilter")?.value || "";
@@ -171,7 +192,7 @@
       [item.title,item.username,item.category,item.website].join(" ").toLowerCase().includes(query));
     body.innerHTML = `<p class="gx-vault-intro">Tus credenciales se cifran en el servidor con AES-256-GCM. El PIN se verifica en servidor y permanece solo en memoria mientras esta ventana esté abierta.</p>
       <div class="gx-vault-toolbar"><input class="gx-vault-field" id="gxVaultSearch" placeholder="Buscar acceso…" value="${escapeHtml(query)}"><select class="gx-vault-field" id="gxVaultCategoryFilter"><option value="">Todas las categorías</option>${categories.map(c=>`<option value="${c}" ${c===category?"selected":""}>${c}</option>`).join("")}</select><button class="gx-vault-btn primary" id="gxVaultNew" type="button">＋ Agregar acceso</button><button class="gx-vault-btn" id="gxVaultTeams" type="button">Administrar equipos</button><button class="gx-vault-btn" id="gxVaultChangePin" type="button">Cambiar PIN</button><button class="gx-vault-btn" id="gxVaultLock" type="button">Bloquear</button></div>
-      <div class="gx-vault-grid" id="gxVaultGrid">${filtered.length ? filtered.map(item=>`<article class="gx-vault-card" data-vault-card="${escapeHtml(item.id)}"><div class="gx-vault-card-top"><div><div class="gx-vault-category">${escapeHtml(item.category)}</div><h3>${escapeHtml(item.title)}</h3></div><span style="color:#7e8c98">▣</span></div><div class="gx-vault-card-meta">${item.username ? "Usuario: "+escapeHtml(item.username) : "Sin usuario"}<br>${item.website ? escapeHtml(item.website) : ""}</div><div class="gx-vault-card-actions"><button class="gx-vault-btn" data-view-item="${escapeHtml(item.id)}" type="button">Ver ficha</button><button class="gx-vault-btn" data-copy-secret="${escapeHtml(item.id)}" type="button">Copiar clave</button><button class="gx-vault-btn" data-edit-item="${escapeHtml(item.id)}" type="button">Editar</button><button class="gx-vault-btn danger" data-delete-item="${escapeHtml(item.id)}" type="button">Eliminar</button></div></article>`).join("") : '<div class="gx-vault-empty" style="grid-column:1/-1">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
+      <div class="gx-vault-groups" id="gxVaultGrid">${categories.map(name => { const entries = filtered.filter(item => item.category === name); return entries.length ? renderAccessGroup(name, entries) : ""; }).join("") || '<div class="gx-vault-empty">No hay accesos que coincidan. Agrega el primero para comenzar.</div>'}</div>
       <form class="gx-vault-form" id="gxVaultForm" hidden><h3 id="gxVaultFormTitle">Nuevo acceso</h3><div class="gx-vault-form-grid">
         <div class="gx-vault-field"><label for="gxVaultItemCategory">Categoría</label><select id="gxVaultItemCategory" required>${categories.map(c=>`<option value="${c}">${c}</option>`).join("")}</select></div>
         <div class="gx-vault-field"><label for="gxVaultItemTitle">Nombre del acceso</label><input id="gxVaultItemTitle" maxlength="120" required placeholder="Ej. TikTok Backstage"></div>
@@ -191,18 +212,14 @@
     body.querySelector("#gxVaultCategoryFilter").addEventListener("change", () => renderVault());
     body.querySelector("#gxVaultNew").addEventListener("click", () => showEditor(null));
     body.querySelector("#gxVaultTeams").addEventListener("click", manageTeams);
-    body.querySelectorAll("[data-view-item]").forEach(btn => btn.addEventListener("click", () => showItemDetail(items.find(i => i.id === btn.dataset.viewItem))));
     body.querySelector("#gxVaultChangePin").addEventListener("click", showChangePin);
     body.querySelector("#gxVaultLock").addEventListener("click", () => { pin = ""; showLock(false, "Sesión bloqueada. Ingresa tu PIN para continuar."); });
     body.querySelector("#gxVaultForm").addEventListener("submit", saveItem);
     body.querySelector("#gxVaultCancel").addEventListener("click", () => { editingId = null; renderVault(); });
     body.querySelectorAll("[data-edit-item]").forEach(btn => btn.addEventListener("click", () => showEditor(items.find(i => i.id === btn.dataset.editItem))));
-    body.querySelectorAll("[data-copy-secret]").forEach(btn => btn.addEventListener("click", async () => {
-      const item = items.find(i => i.id === btn.dataset.copySecret);
-      if (!item) return;
-      try { await navigator.clipboard.writeText(item.secret || ""); notify("Clave copiada."); }
-      catch (_) { notify("El navegador no permitió copiar la clave."); }
-    }));
+    body.querySelectorAll("[data-copy-value]").forEach(btn => btn.addEventListener("click", async () => { try { await navigator.clipboard.writeText(btn.dataset.copyValue || ""); notify("Copiado."); } catch (_) { notify("No se pudo copiar."); } }));
+    body.querySelectorAll("[data-toggle-secret]").forEach(btn => btn.addEventListener("click", () => { const field=body.querySelector('[data-secret-field="' + btn.dataset.toggleSecret + '"]'); if(field) field.type=field.type==="password"?"text":"password"; }));
+    
     body.querySelectorAll("[data-delete-item]").forEach(btn => btn.addEventListener("click", async () => {
       const item = items.find(i => i.id === btn.dataset.deleteItem);
       if (!item || !confirm(`¿Eliminar el acceso “${item.title}”? Esta acción no se puede deshacer.`)) return;
