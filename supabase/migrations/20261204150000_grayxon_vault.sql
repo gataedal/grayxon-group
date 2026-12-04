@@ -1,10 +1,7 @@
 -- Grayxon Vault: aislado del resto del portal y restringido al UID propietario.
 -- Los valores se cifran en la Edge Function; el cliente nunca recibe la clave de cifrado.
 
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-
-create table if not exists private.gx_vault_config (
+create table if not exists public.gx_vault_config (
   id text primary key check (id = 'singleton'),
   pin_salt text not null,
   pin_hash text not null,
@@ -12,9 +9,9 @@ create table if not exists private.gx_vault_config (
   locked_until timestamptz,
   initialized_at timestamptz not null default now()
 );
-alter table private.gx_vault_config enable row level security;
-revoke all on private.gx_vault_config from public, anon, authenticated;
-grant all on private.gx_vault_config to service_role;
+alter table public.gx_vault_config enable row level security;
+revoke all on public.gx_vault_config from public, anon, authenticated;
+grant all on public.gx_vault_config to service_role;
 
 create table if not exists public.gx_vault_items (
   id uuid primary key default gen_random_uuid(),
