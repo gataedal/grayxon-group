@@ -183,8 +183,9 @@ function bindAgendaRealtime(){
  }
  if(!agendaFallbackTimer){
   agendaFallbackTimer=setInterval(()=>{
-   if(session?.user?.id===uid&&profile?.role==='creator'&&current==='space'&&!document.hidden){
-    agendaDirty.add(uid);
+   const activeUid=session?.user?.id;
+   if(activeUid&&profile?.role==='creator'&&current==='space'&&!document.hidden){
+    agendaDirty.add(activeUid);
     loadUpcomingActivities(true,true).catch(()=>{});
    }
   },30000);
