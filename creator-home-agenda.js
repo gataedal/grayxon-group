@@ -137,12 +137,24 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
 }
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
 window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
-function refreshAgenda(forceRefresh=false){if(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session'))return;const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
+function refreshAgenda(forceRefresh=false){if(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session'))return;if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
+let agendaRealtimeUserId=null,agendaRealtimeRetryTimer=null,agendaFallbackTimer=null;
 function bindAgendaRealtime(){
- if(window.__gxCreatorHomeAgendaRealtime||!sb?.channel)return;
+ const uid=session?.user?.id;
+ if(!uid||!sb?.channel)return;
+ // La suscripción debe crearse después de autenticar al usuario. La versión
+ // anterior se inicializaba al cargar el HTML, antes del login, y podía quedar
+ // conectada sin el JWT del creador.
+ if(window.__gxCreatorHomeAgendaRealtime&&agendaRealtimeUserId===uid)return;
+ if(window.__gxCreatorHomeAgendaRealtime){
+  try{sb.removeChannel(window.__gxCreatorHomeAgendaRealtime);}catch(_){}
+  window.__gxCreatorHomeAgendaRealtime=null;
+ }
+ if(agendaRealtimeRetryTimer){clearTimeout(agendaRealtimeRetryTimer);agendaRealtimeRetryTimer=null;}
+ agendaRealtimeUserId=uid;
+ const invalidate=()=>{const activeUid=session?.user?.id;if(!activeUid)return;agendaDirty.add(activeUid);agendaLoadedAt.delete(activeUid);if(current==='space'&&profile?.role==='creator')loadUpcomingActivities(true,true).catch(()=>{});};
  try{
-  const invalidate=()=>{const uid=session?.user?.id;if(!uid)return;agendaDirty.add(uid);agendaLoadedAt.delete(uid);if(current==='space'&&profile?.role==='creator')loadUpcomingActivities(true,true).catch(()=>{});};
-  window.__gxCreatorHomeAgendaRealtime=sb.channel('gx-creator-home-agenda-refresh')
+  const channel=sb.channel('gx-creator-home-agenda-refresh-'+uid)
    .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},invalidate)
    .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},invalidate)
    .on('postgres_changes',{event:'*',schema:'public',table:'gx_events'},invalidate)
@@ -150,9 +162,33 @@ function bindAgendaRealtime(){
    .on('postgres_changes',{event:'*',schema:'public',table:'gx_event_participants'},invalidate)
    .on('postgres_changes',{event:'*',schema:'public',table:'missions'},invalidate)
    .on('postgres_changes',{event:'*',schema:'public',table:'gx_tasks'},invalidate)
-   .on('postgres_changes',{event:'*',schema:'public',table:'profile_details'},invalidate)
-   .subscribe();
- }catch(error){console.warn('Creator home agenda realtime:',error?.message||error);}
+   .on('postgres_changes',{event:'*',schema:'public',table:'profile_details'},invalidate);
+  window.__gxCreatorHomeAgendaRealtime=channel;
+  channel.subscribe(status=>{
+   if(status==='SUBSCRIBED')return;
+   if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+    console.warn('Creator home agenda realtime:',status);
+    if(session?.user?.id===uid){
+     window.__gxCreatorHomeAgendaRealtime=null;
+     if(agendaRealtimeRetryTimer)clearTimeout(agendaRealtimeRetryTimer);
+     agendaRealtimeRetryTimer=setTimeout(()=>{agendaRealtimeRetryTimer=null;bindAgendaRealtime();},5000);
+    }
+   }
+  });
+ }catch(error){
+  console.warn('Creator home agenda realtime:',error?.message||error);
+  window.__gxCreatorHomeAgendaRealtime=null;
+  if(agendaRealtimeRetryTimer)clearTimeout(agendaRealtimeRetryTimer);
+  agendaRealtimeRetryTimer=setTimeout(()=>{agendaRealtimeRetryTimer=null;bindAgendaRealtime();},5000);
+ }
+ if(!agendaFallbackTimer){
+  agendaFallbackTimer=setInterval(()=>{
+   if(session?.user?.id===uid&&profile?.role==='creator'&&current==='space'&&!document.hidden){
+    agendaDirty.add(uid);
+    loadUpcomingActivities(true,true).catch(()=>{});
+   }
+  },30000);
+ }
 }
 const ANNOUNCEMENT_CACHE_TTL=10*60*1000;
 function announcementCacheKey(uid){return 'gx_creator_announcements_'+uid+'_'+String(profile?.team_id||'no-team');}
