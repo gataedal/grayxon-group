@@ -17,7 +17,7 @@ El módulo comprueba el UID propietario `ca2264d6-e7fc-41bc-b757-cbcd9a237dc2`, 
 - RLS está habilitado y las políticas fijan el UID propietario literal.
 - Los permisos directos de Data API para `anon` y `authenticated` están revocados; el cliente usa la Edge Function.
 - El PIN se deriva con PBKDF2-HMAC-SHA-256 (210.000 iteraciones) y salt aleatorio. No se guarda en texto plano.
-- Cinco PIN incorrectos activan un bloqueo de 15 minutos.
+- Cinco PIN incorrectos activan un bloqueo de 15 minutos; el contador se incrementa atómicamente en PostgreSQL para resistir intentos concurrentes.
 - El PIN permanece solo en memoria del navegador mientras el Vault está abierto; cerrar la ventana lo elimina de memoria.
 - La clave AES nunca se incluye en el repositorio ni en el cliente.
 
