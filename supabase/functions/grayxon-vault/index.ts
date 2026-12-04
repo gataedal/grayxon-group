@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const action = String(body?.action || "");
-    const configTable = admin.schema("private").from("gx_vault_config");
+    const configTable = admin.from("gx_vault_config");
 
     if (action === "status") {
       const { data, error } = await configTable.select("id").eq("id", "singleton").maybeSingle();
