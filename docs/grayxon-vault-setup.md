@@ -1,10 +1,17 @@
 # Grayxon Vault — instalación y puesta en marcha
 
-## Estado
+## Estado de producción
 
-Esta implementación está aislada en `feature/grayxon-vault`. No se ha aplicado la migración, no se ha desplegado la Edge Function y no se ha fusionado a `main`.
+Grayxon Vault quedó integrado en `main` mediante el PR #249 (merge commit `56cf2f7d783709ff9d47d26dd1883e34273277a4`).
 
-La rama `backup/pre-grayxon-vault-2026-12-04` conserva el commit de producción previo a estos cambios. **Es una copia del código Git; no es una copia de seguridad de PostgreSQL ni de Storage.** Antes de aplicar la migración en producción, debe existir una copia de seguridad de base de datos y de los objetos de Storage que se pueda restaurar.
+- Migración aplicada: `grayxon_vault` (versión `20261204193845`).
+- Edge Function `grayxon-vault`: activa, versión 1, con `verify_jwt = true`.
+- Tablas `gx_vault_config` y `gx_vault_items`: creadas con RLS habilitado.
+- Las tablas están vacías al momento de la verificación.
+- El secreto `GRAYXON_VAULT_ENCRYPTION_KEY` fue configurado por el propietario; su valor no se consulta ni se guarda en Git.
+- La rama `backup/pre-grayxon-vault-2026-12-04` conserva el commit de producción previo. **Es una copia del código Git, no una copia de seguridad de PostgreSQL ni de Storage.** No se obtuvo una exportación restaurable completa de esos recursos.
+
+La migración es aditiva: crea exclusivamente los objetos nuevos de Grayxon Vault y no modifica tablas existentes ni objetos de Storage.
 
 ## Identidad autorizada
 
@@ -21,7 +28,7 @@ El módulo comprueba el UID propietario `ca2264d6-e7fc-41bc-b757-cbcd9a237dc2`, 
 - El PIN permanece solo en memoria del navegador mientras el Vault está abierto; cerrar la ventana lo elimina de memoria.
 - La clave AES nunca se incluye en el repositorio ni en el cliente.
 
-## Configuración necesaria antes del despliegue
+## Configuración del secreto
 
 1. Generar una clave AES de 32 bytes codificada en Base64 en un equipo seguro. Por ejemplo:
 
@@ -36,13 +43,9 @@ El módulo comprueba el UID propietario `ca2264d6-e7fc-41bc-b757-cbcd9a237dc2`, 
 
 3. Verificar que las variables integradas de Supabase estén disponibles para Edge Functions: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEYS` y `SUPABASE_SECRET_KEYS`. El código admite como alternativa las variables heredadas `SUPABASE_ANON_KEY` y `SUPABASE_SERVICE_ROLE_KEY`.
 
-4. Realizar y verificar una copia restaurable de PostgreSQL y Storage. La rama Git de respaldo no sustituye esa copia.
+El secreto fue configurado por el propietario antes del despliegue. Su valor nunca debe pegarse en el repositorio, en chats ni en archivos versionados. Si se pierde, no será posible descifrar los accesos guardados.
 
-5. Aplicar `supabase/migrations/20261204150000_grayxon_vault.sql` en producción.
-
-6. Desplegar `supabase/functions/grayxon-vault/index.ts` con `verify_jwt = true`.
-
-7. Publicar el frontend solo después de validar la función y las políticas.
+La migración y la Edge Function ya están desplegadas en producción. El frontend quedó integrado en `main`; la publicación efectiva del portal depende del mecanismo de hosting conectado al repositorio y debe confirmarse desde el portal.
 
 ## Primera apertura
 
@@ -50,9 +53,9 @@ Al abrir Grayxon Vault desde el menú administrativo, el propietario crea un PIN
 
 Categorías disponibles: Grayxon, Managers, Plataformas, Finanzas y Otros.
 
-## Pruebas previas a publicar
+## Verificación funcional pendiente
 
-- Cuenta propietaria: el acceso aparece en el menú administrativo.
+- Cuenta propietaria: el acceso debe aparecer en el menú administrativo al cargar la versión actualizada del portal.
 - Otra cuenta con rol admin, si se crea en el futuro: no ve el acceso y la Edge Function responde 403.
 - Manager y creador: no ven el acceso y la Edge Function responde 403.
 - Sin sesión válida: la Edge Function responde 401.
@@ -63,4 +66,4 @@ Categorías disponibles: Grayxon, Managers, Plataformas, Finanzas y Otros.
 
 ## Reversión
 
-Antes de publicar, conservar el backup Git y los respaldos verificables de PostgreSQL/Storage. Para revertir el frontend, restaurar `portal.html` y retirar `grayxon-vault.js`. Para revertir la base de datos, usar un procedimiento revisado que preserve cualquier credencial creada desde la apertura; no ejecutar `DROP TABLE` como reversión automática.
+La rama de backup Git conserva el código anterior. Para revertir el frontend, restaurar únicamente la inclusión del módulo en `portal.html`. Para revertir la función, deshabilitar o retirar únicamente `grayxon-vault`. Si ya existen credenciales, no eliminar las tablas ni la clave maestra: cualquier reversión de base de datos debe preservar los ciphertext y el secreto de cifrado. No ejecutar `DROP TABLE` como reversión automática.
