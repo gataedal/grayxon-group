@@ -28,7 +28,7 @@
     b.setAttribute('aria-label','Mi bandeja'); b.title='Mi bandeja';
     b.innerHTML='<span class="gx-mailbox-open-glow" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 12h5l1.7 2.2h3.6l1.7-2.2h5"/><path d="M8 8.5h8"/></svg><span class="gx-mailbox-open-label">Buzón</span><span class="gx-mailbox-count" hidden></span>';
     document.body.appendChild(b);
-    b.addEventListener('click',open);
+    b.addEventListener('click',()=>open());
     refreshBadge();
   }
   async function refreshBadge() {
