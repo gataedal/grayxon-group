@@ -171,7 +171,7 @@ async function showGrayxonPushPrompt(){
   // If this installation already has a valid subscription, silently repair the
   // database row (for example after clearing account data) and do not bother the creator.
   try{
-    const registration=await navigator.serviceWorker.register('./sw.js?v=51',{scope:'./',updateViaCache:'none'});
+    const registration=await navigator.serviceWorker.register('./sw.js?v=52',{scope:'./',updateViaCache:'none'});
     const existing=await registration?.pushManager?.getSubscription();
     if(existing && Notification.permission==='granted'){
       const repaired = await registerGrayxonPush({requestPermission:false});
