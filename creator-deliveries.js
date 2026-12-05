@@ -192,12 +192,14 @@
     document.body.classList.add('gx-creator-deliveries-active');
     document.body.style.overflow='hidden';
     screen.hidden=false;
+    window.grayxonRefreshPortalBackButton?.();
     loadDeliveries().then(()=>{if(deliveryId)openDelivery(deliveryId)});
   }
   function closeScreen(){
     if(!screen)return;
     screen.hidden=true;closeDetail();
     document.body.classList.remove('gx-creator-deliveries-active');
+    window.grayxonRefreshPortalBackButton?.();
     document.body.style.overflow=previousOverflow;
   }
   // Permite que la navegación principal cierre esta pantalla superpuesta
