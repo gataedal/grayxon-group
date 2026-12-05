@@ -1312,7 +1312,13 @@ function nav(p, push = true) {
   // El dashboard inmediato se pinta una sola vez desde spaceTpl(). Evitamos
   // reconstruirlo aquí y volver a reemplazarlo al entrar en el template.
   if (p === 'live-training') { const se=$('#space'); if(se){se.hidden=true;se.classList.add('hidden');se.style.setProperty('display','none','important');} document.body.classList.add('grayxon-live-training-active'); }
-  if (push && current !== p) {
+  const closingCreatorDeliveries = window.grayxonPrepareCreatorDeliveriesNavigation?.() === true;
+  if (closingCreatorDeliveries) {
+    const url = p === 'home'
+      ? `${window.location.pathname}${window.location.search}`
+      : `${window.location.pathname}${window.location.search}#${p}`;
+    history.replaceState({page:p, gxPortalNav:true, from:current}, '', url);
+  } else if (push && current !== p) {
     const url = p === 'home'
       ? `${window.location.pathname}${window.location.search}`
       : `${window.location.pathname}${window.location.search}#${p}`;
