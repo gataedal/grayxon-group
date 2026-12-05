@@ -7,6 +7,7 @@ const now=()=>Date.now(),dateOf=v=>{const d=v?new Date(v):null;return d&&Number.
 const dateLabel=d=>new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',weekday:'short',day:'numeric',month:'short'}).format(d);
 const timeLabel=d=>new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',hour:'numeric',minute:'2-digit'}).format(d);
 const TYPES={training:['ENTRENAMIENTO','🎥','#25d8d1'],event:['EVENTO','🎉','#25f4ee'],battle:['BATALLA','⚔️','#fe2c55'],mission:['MISIÓN','🎯','#d879c8'],task:['TAREA','▣','#c7a35b'],birthday:['CUMPLEAÑOS','🎂','#b6a0ff']};
+function isCreatorDashboardContext(){return profile?.role==='creator'||(!profile?.role&&document.body.classList.contains('grayxon-creator-session'));}
 function ensureStyles(){
  if(document.getElementById('gx-creator-home-agenda-v1'))return;
  const style=document.createElement('style');style.id='gx-creator-home-agenda-v1';
@@ -18,7 +19,7 @@ function ensureStyles(){
 }
 function openCalendar(){try{if(typeof window.grayxonOpenCalendar==='function'){window.grayxonOpenCalendar();return;}}catch(error){console.error('No se pudo abrir el calendario desde Próximas actividades:',error);}const button=document.querySelector('#grayxonBottomNav [data-gx-bottom="calendar"]');if(button){button.click();return;}if(typeof nav==='function')nav('calendar');}
 function ensureAgendaSection(){
- if(profile?.role?profile.role!=='creator':(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session')))return null;
+ if(!isCreatorDashboardContext())return null;
  document.body.classList.add('grayxon-creator-session');
  const space=document.getElementById('space');if(!space)return null;
  let section=space.querySelector('#gxCreatorUpcomingActivities');
@@ -59,7 +60,7 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
  if(typeof ensureEventsGlobalRealtime==='function')ensureEventsGlobalRealtime();
  if(typeof ensureCreatorDashboardTrainingRealtime==='function')ensureCreatorDashboardTrainingRealtime();
  const section=ensureAgendaSection(),host=section?.querySelector('#gxCreatorEventHighlights'),uid=session?.user?.id;
- if(!host||!uid||profile?.role!=='creator'||current!=='space')return;
+ if(!host||!uid||!isCreatorDashboardContext()||current!=='space')return;
  ensureStyles();
  if(forceRefresh){agendaLoadedAt.delete(uid);agendaDirty.add(uid);if(!silentRefresh)try{localStorage.removeItem('gx_creator_agenda_'+uid);}catch(_){}}
  const cached=readAgendaCache(uid);
@@ -145,7 +146,7 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
 }
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
 window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
-function refreshAgenda(forceRefresh=false){if(profile?.role?profile.role!=='creator':(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session')))return;document.body.classList.add('grayxon-creator-session');if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
+function refreshAgenda(forceRefresh=false){if(!isCreatorDashboardContext())return;document.body.classList.add('grayxon-creator-session');if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
 let agendaRealtimeUserId=null,agendaRealtimeRetryTimer=null,agendaFallbackTimer=null;
 function bindAgendaRealtime(){
  const uid=session?.user?.id;
