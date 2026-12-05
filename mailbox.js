@@ -19,8 +19,12 @@
       const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=10'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
     }
   }
+  function isRoleHomePage() {
+    const homeByRole={creator:'space',manager:'manager',admin:'admin'};
+    return document.body?.dataset?.grayxonPage===homeByRole[role()];
+  }
   function ensureButton() {
-    if (!state.backendReady || !authorized()) { $('#gxMailboxOpen')?.remove(); return; }
+    if (!state.backendReady || !authorized() || !isRoleHomePage()) { $('#gxMailboxOpen')?.remove(); return; }
     const existing=$('#gxMailboxOpen');
     if (existing) { if (existing.parentElement!==document.body) document.body.appendChild(existing); return; }
     const b=document.createElement('button');
@@ -356,7 +360,7 @@
   async function boot() {
     injectStyles();
     const observer=new MutationObserver(()=>{openIfAuthChanged();});
-    observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+    observer.observe(document.body,{attributes:true,attributeFilter:['class','data-grayxon-page']});
     let tries=0; const timer=setInterval(()=>{openIfAuthChanged();if(++tries>120)clearInterval(timer);},250);
     window.addEventListener('grayxon:mailbox-refresh',refreshBadge);
     openIfAuthChanged();
@@ -366,7 +370,7 @@
       const tryOpen=()=>{if(authorized()&&state.backendReady){open(target);return true;}return false;};
       if(!tryOpen()){
         const authObserver=new MutationObserver(()=>{if(tryOpen())authObserver.disconnect();});
-        authObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+        authObserver.observe(document.body,{attributes:true,attributeFilter:['class','data-grayxon-page']});
         let attempts=0;const wait=setInterval(()=>{if(tryOpen()||++attempts>=80){clearInterval(wait);authObserver.disconnect();}},250);
       }
       params.delete('grayxonPush');params.delete('page');params.delete('target');

@@ -1247,6 +1247,40 @@ function isCreatorSession(){
   return !!session && (profile?.role === 'creator' || document.body.classList.contains('grayxon-creator-session'));
 }
 
+function updateCreatorBackButton(page=current) {
+  const existing=document.getElementById('gxCreatorBackButton');
+  const isCreator=isCreatorSession()||profile?.role==='creator';
+  const allowed=['training','live-training','missions','profile','announcements','payments','events'];
+  if(!isCreator||!allowed.includes(page)){existing?.remove();return;}
+  const active=document.getElementById(page);
+  const heading=active?.querySelector('h1');
+  const anchor=heading?.parentElement;
+  if(!active||!heading||!anchor){existing?.remove();return;}
+  anchor.classList.add('gx-creator-back-anchor');
+  let button=existing;
+  if(!button){
+    if(!document.getElementById('gx-creator-back-style')){
+      const style=document.createElement('style');
+      style.id='gx-creator-back-style';
+      style.textContent='.gx-creator-back-anchor{position:relative!important;padding-right:38px!important}#gxCreatorBackButton{position:absolute;right:0;display:grid;place-items:center;width:30px;height:30px;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:#20c5d0;opacity:.9;cursor:pointer;transition:opacity .15s,transform .15s}#gxCreatorBackButton:hover{opacity:1;transform:translateX(-2px)}#gxCreatorBackButton:active{opacity:.72}#gxCreatorBackButton svg{display:block;width:23px;height:23px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}';
+      document.head.appendChild(style);
+    }
+    button=document.createElement('button');
+    button.id='gxCreatorBackButton';
+    button.type='button';
+    button.setAttribute('aria-label','Volver a la sección anterior');
+    button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
+    button.addEventListener('click',()=>{
+      const state=history.state;
+      if(state?.gxPortalNav&&state.page===current&&state.from&&state.from!==current) history.back();
+      else window.grayxonNavigateToDashboard?.();
+    });
+  }
+  if(button.parentElement!==anchor)anchor.appendChild(button);
+  const headingRect=heading.getBoundingClientRect();
+  const anchorRect=anchor.getBoundingClientRect();
+  button.style.top=(headingRect.top-anchorRect.top+headingRect.height/2)+'px';
+}
 function nav(p, push = true) {
   const thisNav = ++navGeneration;
   const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'];
@@ -1274,9 +1308,13 @@ function nav(p, push = true) {
     const url = p === 'home'
       ? `${window.location.pathname}${window.location.search}`
       : `${window.location.pathname}${window.location.search}#${p}`;
-    history.pushState({page:p}, '', url);
+    history.pushState({page:p, gxPortalNav:true, from:current}, '', url);
   }
   current = p;
+  document.body.dataset.grayxonPage = p;
+  if(!push && (!history.state || !history.state.page)){
+    history.replaceState({page:p, gxPortalNav:true, from:null}, '', window.location.href);
+  }
   document.body.classList.toggle('grayxon-auth-active', p === 'auth');
   document.documentElement.classList.toggle('grayxon-auth-active', p === 'auth');
   if(p==='space' && isCreatorSession()) startCreatorLiveDashboardWatcher(); else stopCreatorLiveDashboardWatcher();
@@ -1323,9 +1361,9 @@ function nav(p, push = true) {
   if (p === 'space' && isCreatorSession()) {
     // Nunca bloqueamos la navegación esperando datos remotos. El dashboard ya está visible;
     // la actualización se ejecuta en segundo plano y solo pinta si seguimos en Mi espacio.
-    creatorDashboardTpl(thisNav).then(()=>refreshMyPendingPaymentsBadge()).catch(e => console.warn('Creator dashboard:', e));
+    creatorDashboardTpl(thisNav).then(()=>{refreshMyPendingPaymentsBadge();updateCreatorBackButton(p);}).catch(e => console.warn('Creator dashboard:', e));
   } else {
-    Promise.resolve(render()).then(()=>refreshMyPendingPaymentsBadge()).catch(e => console.warn('Render:', e));
+    Promise.resolve(render()).then(()=>{refreshMyPendingPaymentsBadge();updateCreatorBackButton(p);}).catch(e => console.warn('Render:', e));
   }
   window.scrollTo(0,0);
   if(typeof window.refreshGrayxonBottomActive==='function') setTimeout(window.refreshGrayxonBottomActive,0);
@@ -1454,7 +1492,7 @@ async function render(){
   if(current==='live-training')await liveTrainingTpl();
   if(current==='missions')await missionsTpl();
   if(current==='profile'){ $('#profile').innerHTML=await profileTpl(); if(profile?.role==='creator') loadCreatorProfileManager(); }
-  ensureInternalDashboardStyles(); bind(); updateHeaderAccessUI(); if(current==='profile') ensureCreatorNotificationMenuAction(); updateProfileBadge(); updateNotificationsUI(); updateCreatorSpaceFloat(); updateCreatorTopNav();
+  ensureInternalDashboardStyles(); bind(); updateHeaderAccessUI(); if(current==='profile') ensureCreatorNotificationMenuAction(); updateProfileBadge(); updateNotificationsUI(); updateCreatorSpaceFloat(); updateCreatorTopNav(); updateCreatorBackButton(current);
   if(session && ['space','manager','admin'].includes(current)) gxRefreshAnnouncementUnreadCount();
   $$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===current || (b.dataset.page==='space' && current==='manager')));
 }
@@ -7906,7 +7944,8 @@ window.addEventListener('popstate', () => {
   const page = history.state?.page || hashPage || 'home';
   if (page === 'live-training') ensureLiveTrainingPage();
   current = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events'].includes(page) ? page : 'home';
-  render();
+  document.body.dataset.grayxonPage = current;
+  Promise.resolve(render()).then(()=>updateCreatorBackButton(current)).catch(e=>console.warn('Back navigation render:',e));
   updateCreatorSpaceFloat();
   updateCreatorTopNav();
   window.scrollTo(0, 0);
