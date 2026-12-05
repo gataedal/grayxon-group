@@ -20,14 +20,13 @@
     }
   }
   function ensureButton() {
-    const actions=$('.header-actions'), bell=$('#notificationsBtn');
-    if (!state.backendReady || !actions || !bell || !authorized()) { $('#gxMailboxOpen')?.remove(); return; }
+    if (!state.backendReady || !authorized()) { $('#gxMailboxOpen')?.remove(); return; }
     if ($('#gxMailboxOpen')) return;
     const b=document.createElement('button');
     b.type='button'; b.id='gxMailboxOpen'; b.className='gx-mailbox-open';
     b.setAttribute('aria-label','Mi bandeja'); b.title='Mi bandeja';
-    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5h16v15H4z"/><path d="M4 14h4l1.5 2h5L16 14h4"/><path d="M8 8h8"/></svg><span class="gx-mailbox-count" hidden></span>';
-    bell.insertAdjacentElement('afterend',b);
+    b.innerHTML='<span class="gx-mailbox-open-glow" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 12h5l1.7 2.2h3.6l1.7-2.2h5"/><path d="M8 8.5h8"/></svg><span class="gx-mailbox-open-label">Buzón</span><span class="gx-mailbox-count" hidden></span>';
+    document.body.appendChild(b);
     b.addEventListener('click',open);
     refreshBadge();
   }
@@ -48,7 +47,7 @@
     modal.id='gxMailboxModal'; modal.className='gx-mailbox-modal'; modal.hidden=true;
     modal.innerHTML='<section class="gx-mailbox-dialog" role="dialog" aria-modal="true" aria-labelledby="gxMailboxTitle"><header class="gx-mailbox-head"><h1 id="gxMailboxTitle">Mi bandeja</h1><button type="button" class="gx-mailbox-close" aria-label="Cerrar">×</button></header><div class="gx-mailbox-content" id="gxMailboxContent"></div></section>';
     document.body.appendChild(modal);
-    modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('.gx-mailbox-close'))close();});
+    modal.addEventListener('click',e=>{if(e.target.closest('.gx-mailbox-close'))close();});
     modal.addEventListener('click',handleClick);
     modal.addEventListener('change',handleChange);
     modal.addEventListener('submit',handleSubmit);
