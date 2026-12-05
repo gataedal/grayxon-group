@@ -4518,40 +4518,40 @@ async function creatorTrainingsTpl(){
     style.textContent=`
       .creator-training-library{width:100%;max-width:1180px;min-width:0;box-sizing:border-box;margin:0 auto;padding:10px 20px 55px;display:block!important}
       .creator-training-library .live-training-hero{width:100%;box-sizing:border-box;margin:0 0 22px}
-      .creator-training-intro{display:flex;align-items:center;gap:18px;padding:22px 24px;margin:0 0 18px;border:1px solid rgba(183,156,255,.24);border-radius:22px;background:radial-gradient(ellipse at 85% 50%,rgba(167,139,250,.13),transparent 48%),linear-gradient(135deg,#171321,#0d0e13 68%);overflow:hidden}
-      .creator-training-intro-icon{width:58px;height:58px;flex:0 0 58px;display:grid;place-items:center;border:1px solid rgba(196,181,253,.35);border-radius:18px;background:rgba(167,139,250,.12);color:#c4b5fd;font-size:27px}
+      .creator-training-intro{display:flex;align-items:center;gap:18px;padding:22px 24px;margin:0 0 18px;border:1px solid rgba(139,92,246,.24);border-radius:22px;background:radial-gradient(ellipse at 85% 50%,rgba(139,92,246,.13),transparent 48%),linear-gradient(135deg,#171321,#0d0e13 68%);overflow:hidden}
+      .creator-training-intro-icon{width:58px;height:58px;flex:0 0 58px;display:grid;place-items:center;border:1px solid rgba(196,181,253,.35);border-radius:18px;background:rgba(139,92,246,.12);color:#c4b5fd;font-size:27px}
       .creator-training-intro h2{margin:0 0 5px;color:#f8f7fc;font-size:clamp(21px,3vw,29px);line-height:1.2;letter-spacing:-.025em}
       .creator-training-intro p{margin:0;color:#a7a1b6;font-size:14px;line-height:1.55}
       .creator-training-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 25px}
       .creator-training-tab{min-width:0;min-height:54px;display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 12px;border:1px solid #30313c;border-radius:15px;background:linear-gradient(145deg,#15161d,#0d0f14);color:#b5b2c2;font:inherit;font-size:14px;font-weight:800;cursor:pointer;transition:background .18s,border-color .18s,color .18s,transform .18s}
       .creator-training-tab:active{transform:scale(.98)}
-      .creator-training-tab[aria-selected="true"]{border-color:#a78bfa;background:linear-gradient(135deg,rgba(167,139,250,.22),rgba(124,92,190,.12));color:#e5dcff;box-shadow:0 0 0 1px rgba(167,139,250,.12),0 8px 24px rgba(95,65,150,.12)}
+      .creator-training-tab[aria-selected="true"]{border-color:#8b5cf6;background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(124,92,190,.12));color:#e5dcff;box-shadow:0 0 0 1px rgba(139,92,246,.12),0 8px 24px rgba(95,65,150,.12)}
       .creator-training-tab-count{min-width:23px;height:23px;padding:0 6px;display:inline-grid;place-items:center;border-radius:999px;background:rgba(255,255,255,.09);color:#d5d1df;font-size:12px;font-weight:900}
-      .creator-training-tab[aria-selected="true"] .creator-training-tab-count{background:#a78bfa;color:#171221}
+      .creator-training-tab[aria-selected="true"] .creator-training-tab-count{background:#8b5cf6;color:#171221}
       .creator-training-panel[hidden]{display:none!important}
       .creator-training-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 14px}
       .creator-training-section-head h2{margin:0;color:#f5f2fb;font-size:21px;line-height:1.25}
       .creator-training-section-head p{margin:5px 0 0;color:#9691a5;font-size:13px;line-height:1.45}
       .creator-training-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
       .creator-training-card{min-width:0;box-sizing:border-box;padding:20px;border:1px solid #302b3d;border-radius:19px;background:linear-gradient(145deg,#17151f,#0e1016 78%);box-shadow:0 12px 34px #0003;display:flex;flex-direction:column;gap:11px}
-      .creator-training-card-live{border-color:rgba(167,139,250,.55);background:radial-gradient(ellipse at 100% 0,rgba(167,139,250,.13),transparent 45%),linear-gradient(145deg,#1d1829,#101118 75%)}
+      .creator-training-card-live{border-color:rgba(139,92,246,.55);background:radial-gradient(ellipse at 100% 0,rgba(139,92,246,.13),transparent 45%),linear-gradient(145deg,#1d1829,#101118 75%)}
       .creator-training-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-      .creator-training-card-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border:1px solid rgba(196,181,253,.22);border-radius:13px;background:rgba(167,139,250,.09);color:#c4b5fd;font-size:22px;font-weight:800}
+      .creator-training-card-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border:1px solid rgba(196,181,253,.22);border-radius:13px;background:rgba(139,92,246,.09);color:#c4b5fd;font-size:22px;font-weight:800}
       .creator-training-status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.09em}
-      .creator-training-status-live{color:#e3d7ff;background:rgba(167,139,250,.14);border:1px solid rgba(167,139,250,.48)}
+      .creator-training-status-live{color:#e3d7ff;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.48)}
       .creator-training-status-live i{width:7px;height:7px;border-radius:50%;background:#c4b5fd;box-shadow:0 0 10px rgba(196,181,253,.75)}
-      .creator-training-status-scheduled{color:#cbbaff;background:rgba(167,139,250,.10);border:1px solid rgba(167,139,250,.32)}
+      .creator-training-status-scheduled{color:#cbbaff;background:rgba(139,92,246,.10);border:1px solid rgba(139,92,246,.32)}
       .creator-training-card h3{margin:1px 0 0;color:#faf9fd;font-size:20px;line-height:1.3;overflow-wrap:anywhere}
       .creator-training-instructor{margin:0;color:#b4adbf;font-size:13px}
       .creator-training-description{margin:0;color:#9d97a9;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
       .creator-training-card-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:10px;color:#d0c9dd;font-size:13px;line-height:1.45}
-      .creator-training-join{width:100%;min-height:46px;margin-top:5px;padding:11px 15px;border:1px solid #a78bfa;border-radius:13px;background:linear-gradient(135deg,#a78bfa,#8b6bd6);color:#171221;font-size:14px;font-weight:900;cursor:pointer}
+      .creator-training-join{width:100%;min-height:46px;margin-top:5px;padding:11px 15px;border:1px solid #8b5cf6;border-radius:13px;background:linear-gradient(135deg,#8b5cf6,#8b6bd6);color:#171221;font-size:14px;font-weight:900;cursor:pointer}
       .creator-training-join:hover{filter:brightness(1.06)}
       .creator-training-join-disabled,.creator-training-join:disabled{border-color:#393442!important;background:#24212b!important;color:#8d8799!important;opacity:1!important;cursor:not-allowed!important;filter:none!important}
-      .creator-training-empty{padding:28px 22px;border:1px dashed #49405d;border-radius:17px;color:#aaa3b9;text-align:center;font-size:14px;line-height:1.6;background:rgba(167,139,250,.035)}
+      .creator-training-empty{padding:28px 22px;border:1px dashed #49405d;border-radius:17px;color:#aaa3b9;text-align:center;font-size:14px;line-height:1.6;background:rgba(139,92,246,.035)}
       .creator-training-history-list{display:grid;gap:10px}
       .creator-training-history-card{min-width:0;display:flex;align-items:center;gap:13px;padding:15px 17px;border:1px solid #302b3d;border-radius:16px;background:linear-gradient(135deg,#15141c,#0e1015)}
-      .creator-training-history-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px;background:rgba(167,139,250,.13);color:#c4b5fd;font-size:19px;font-weight:900}
+      .creator-training-history-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px;background:rgba(139,92,246,.13);color:#c4b5fd;font-size:19px;font-weight:900}
       .creator-training-history-main{min-width:0;flex:1;display:grid;gap:4px}
       .creator-training-history-main strong{color:#f4f0fb;font-size:14px;overflow-wrap:anywhere}
       .creator-training-history-main span{color:#a39caf;font-size:12px;line-height:1.45}
