@@ -654,11 +654,19 @@ body.gx-internal-session header.top #notificationsBtn .notification-bell svg{
 body.gx-internal-session header.top #notificationsBtn .notification-badge{
   top:-5px!important;right:-5px!important;background:#20c5d0!important;color:#071114!important;
 }
-body.gx-internal-session header.top #notificationsPanel{
-  position:absolute!important;top:calc(100% + 10px)!important;right:-48px!important;left:auto!important;
-  bottom:auto!important;width:min(370px,calc(100vw - 20px))!important;max-width:370px!important;
+/* El controlador global coloca el panel en body: anclaje visual bajo la franja superior. */
+body.gx-internal-session #notificationsPanel{
+  position:fixed!important;top:calc(76px + 10px + env(safe-area-inset-top,0px))!important;
+  right:10px!important;left:auto!important;bottom:auto!important;
+  width:min(370px,calc(100vw - 20px))!important;max-width:370px!important;
   max-height:min(72dvh,620px)!important;overflow:auto!important;
   transform:none!important;z-index:20001!important;
+}
+body.gx-internal-session #profileMenu{
+  position:fixed!important;top:calc(76px + 10px + env(safe-area-inset-top,0px))!important;
+  left:10px!important;right:auto!important;bottom:auto!important;
+  width:min(270px,calc(100vw - 20px))!important;max-width:270px!important;
+  max-height:min(72dvh,560px)!important;overflow:auto!important;z-index:20002!important;
 }
 body.gx-internal-session header.top #adminOpen,
 body.gx-internal-session header.top #gxOpenReferrals{display:none!important}
@@ -696,7 +704,7 @@ body.gx-internal-session .gx-internal-back-bar span{min-width:0!important;color:
   body.gx-internal-session header.top #notificationsBtn{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important}
   body.gx-internal-session header.top .gx-header-brand-stack{right:10px!important;width:36px!important;height:36px!important;min-width:36px!important}
   body.gx-internal-session header.top #gxInternalMenuTrigger{width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;min-height:36px!important;flex-basis:36px!important}
-  body.gx-internal-session header.top #notificationsPanel{right:-46px!important;width:min(350px,calc(100vw - 18px))!important;max-width:350px!important}
+  body.gx-internal-session #notificationsPanel{top:calc(68px + 10px + env(safe-area-inset-top,0px))!important;right:10px!important;width:calc(100vw - 20px)!important;max-width:350px!important} body.gx-internal-session #profileMenu{top:calc(68px + 10px + env(safe-area-inset-top,0px))!important;left:10px!important;width:min(270px,calc(100vw - 20px))!important}
   body.gx-internal-session .gx-internal-back-bar{margin:6px 0 13px!important}
 }
 @media(prefers-reduced-motion:reduce){
