@@ -12,7 +12,7 @@
   let items = [];
   let editingId = null;
   let root = null;
-  let menuObserver = null;
+  let menuSyncVersion = 0;
 
   const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
   const notify = (message) => {
@@ -41,8 +41,7 @@
     const style = document.createElement("style");
     style.id = "gx-vault-style";
     style.textContent = `
-      #gxVaultOverlay{display:none;width:100%;min-height:65vh;color:#f3f5f7}
-      #gxVaultOverlay.is-open{display:block}
+      #gxVaultPage{width:100%;min-height:65vh;color:#f3f5f7}
       #gxVaultPanel{width:100%;min-height:65vh;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none;color:#f3f5f7}
       .gx-vault-page-intro{padding:20px 23px;border-bottom:1px solid #ffffff15;background:linear-gradient(110deg,#151c22,#101419)}
       .gx-vault-page-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -119,27 +118,18 @@
   function ensureModal() {
     if (root) return root;
     ensureStyles();
-    const main = document.querySelector("main.wrap");
-    if (!main) throw new Error("No se encontró el área principal del portal.");
-    root = document.createElement("section");
-    root.id = "gxVaultOverlay";
-    root.className = "page hidden";
-    root.innerHTML = '<section id="gxVaultPanel" aria-label="Accesos - Área privada"><div class="gx-vault-body" id="gxVaultBody"></div></section>';
-    main.appendChild(root);
-    const backBar = document.getElementById("gxInternalBackBar");
-    const backTitle = document.getElementById("gxInternalBackTitle");
-    if (backTitle) backTitle.textContent = "Accesos - Área privada";
-    if (backBar) backBar.hidden = false;
-    const backButton = document.getElementById("gxInternalBackButton");
-    if (backButton && !backButton.dataset.vaultBound) { backButton.addEventListener("click", () => closeVault()); backButton.dataset.vaultBound = "1"; }
+    root = document.getElementById("gxVaultPage");
+    if (!root) throw new Error("No se encontró la sección Grayxon Vault del portal.");
+    if (!root.querySelector("#gxVaultPanel")) {
+      root.innerHTML = '<section id="gxVaultPanel" aria-label="Accesos - Área privada"><header class="gx-vault-head"><div class="gx-vault-brand"><span class="gx-vault-mark" aria-hidden="true">▣</span><div><strong>GRAYXON VAULT</strong><small>ÁREA PRIVADA · ACCESOS PROTEGIDOS</small></div></div><button class="gx-vault-close" id="gxVaultClose" type="button" aria-label="Volver al panel">×</button></header><div class="gx-vault-body" id="gxVaultBody"></div></section>';
+      root.querySelector("#gxVaultClose").addEventListener("click", () => closeVault());
+    }
     return root;
   }
   function closeVault(returnToDashboard = true) {
     if (!root) return;
-    const wasOpen = root.classList.contains("is-open");
-    root.classList.remove("is-open");
+    const wasOpen = !root.classList.contains("hidden");
     root.classList.add("hidden");
-    const backBar = document.getElementById("gxInternalBackBar"); if (backBar) backBar.hidden = true;
     pin = ""; items = []; editingId = null;
     root.querySelector("#gxVaultBody").replaceChildren();
     if (wasOpen && returnToDashboard) {
@@ -386,9 +376,6 @@
     const page = ensureModal();
     document.querySelectorAll("main.wrap > .page").forEach(section => { if (section !== page) section.classList.add("hidden"); });
     page.classList.remove("hidden");
-    page.classList.add("is-open");
-    const backBar = document.getElementById("gxInternalBackBar"); if (backBar) backBar.hidden = false;
-    const backTitle = document.getElementById("gxInternalBackTitle"); if (backTitle) backTitle.textContent = "Accesos - Área privada";
     window.scrollTo({ top: 0, behavior: "instant" });
     pin = "";
     const body = root.querySelector("#gxVaultBody");
@@ -400,44 +387,39 @@
   }
 
   async function syncMenu() {
+    const version = ++menuSyncVersion;
     const itemsNode = document.getElementById("gxInternalMenuItems");
     if (!itemsNode) return;
     const allowed = await isOwner();
-    const existing = itemsNode.querySelector("[data-gx-vault-open]");
-    if (!allowed) { existing?.remove(); closeVault(); return; }
+    if (version !== menuSyncVersion) return;
+    const existing = itemsNode.querySelector('[data-gx-menu-key="vault"]');
+    if (!allowed) {
+      existing?.remove();
+      if (root && !root.classList.contains("hidden")) closeVault();
+      return;
+    }
     if (existing) return;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "gx-internal-menu-item";
-    button.dataset.gxVaultOpen = "1";
+    button.dataset.gxMenuKind = "utility";
+    button.dataset.gxMenuKey = "vault";
     button.innerHTML = '<span class="gx-internal-menu-item-icon">▣</span><span class="gx-internal-menu-item-label">Grayxon Vault</span><span class="gx-internal-menu-item-arrow">›</span>';
     const logout = itemsNode.querySelector('[data-gx-menu-key="logout"]');
     itemsNode.insertBefore(button, logout || null);
   }
 
-  document.addEventListener("click", e => {
-    const button = e.target.closest?.("[data-gx-vault-open]");
-    if (!button) return;
-    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    document.getElementById("gxInternalMenuOverlay")?.classList.remove("is-open");
-    openVault();
-  }, true);
+  window.grayxonOpenVault = openVault;
+  window.grayxonSyncVaultMenu = () => syncMenu().catch(() => {});
   async function init() {
     if (!client) return;
-    const itemsNode = document.getElementById("gxInternalMenuItems");
-    if (itemsNode && !menuObserver) {
-      menuObserver = new MutationObserver(() => syncMenu().catch(() => {}));
-      menuObserver.observe(itemsNode, { childList: true, subtree: true });
-    }
     client.auth.onAuthStateChange((_event, session) => {
       if (session?.user?.id !== OWNER_UID) closeVault(false);
       syncMenu().catch(() => {});
     });
-    // No cerrar el Vault al cambiar de pestaña; mantener la vista abierta.
     const roleObserver = new MutationObserver(() => syncMenu().catch(() => {}));
     roleObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     await syncMenu();
-    setTimeout(() => syncMenu().catch(() => {}), 900);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
