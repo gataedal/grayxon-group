@@ -4563,14 +4563,29 @@ async function creatorTrainingsTpl(){
       .creator-training-history-main strong{color:#f4f0fb;font-size:14px;overflow-wrap:anywhere}
       .creator-training-history-main span{color:#a39caf;font-size:12px;line-height:1.45}
       .creator-training-history-duration{color:#d1c5ef;font-size:12px;font-weight:800;text-align:right}
+      .creator-training-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+      .creator-training-tab{min-width:0;flex-wrap:nowrap;white-space:nowrap}
+      .creator-training-tab>span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:clip}
+      .creator-training-empty-card{min-height:104px!important;justify-content:center;align-items:center;padding:15px!important;text-align:center}
+      .creator-training-empty-card p{margin:0;color:#aaa3b9;font-size:13px;line-height:1.45}
       @media(max-width:680px){
         .creator-training-library{max-width:100%!important;padding:12px 14px 46px}
         .creator-training-intro{gap:13px;padding:17px 15px;border-radius:18px}
         .creator-training-intro-icon{width:47px;height:47px;flex-basis:47px;border-radius:14px;font-size:22px}
         .creator-training-intro p{font-size:12px}
-        .creator-training-tabs{gap:7px;margin-bottom:21px}
-        .creator-training-tab{min-height:49px;gap:5px;padding:8px 5px;border-radius:12px;font-size:12px}
-        .creator-training-tab-count{min-width:20px;height:20px;font-size:11px}
+        .creator-training-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:18px}
+        .creator-training-tab{min-width:0;min-height:44px;gap:4px;padding:7px 3px;border-radius:11px;font-size:clamp(10px,2.8vw,11px)}
+        .creator-training-tab>span:first-child{flex:0 1 auto;min-width:0;font-size:inherit;letter-spacing:-.02em}
+        .creator-training-tab-count{flex:0 0 18px;min-width:18px;width:18px;height:18px;padding:0;font-size:10px}
+        .creator-training-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+        .creator-training-card{min-height:0;padding:13px;gap:8px;border-radius:15px}
+        .creator-training-card h3,.creator-training-card-scheduled h3{font-size:15px;line-height:1.25}
+        .creator-training-instructor{font-size:11px;line-height:1.35}
+        .creator-training-description{font-size:12px;line-height:1.45}
+        .creator-training-more{min-height:25px;font-size:11px}
+        .creator-training-join{min-height:38px;padding:8px 6px;font-size:11px;line-height:1.25;white-space:normal}
+        .creator-training-empty-card{min-height:104px!important;padding:12px!important}
+        .creator-training-empty-card p{font-size:11px;line-height:1.4}
         .creator-training-section-head h2{font-size:18px}
         .creator-training-grid{grid-template-columns:minmax(0,1fr);gap:14px}
         .creator-training-card{min-height:0;padding:20px;border-radius:18px}
@@ -4588,22 +4603,17 @@ async function creatorTrainingsTpl(){
   const defaultTrainingTab=liveTrainings.length?'live':'scheduled';
   el.innerHTML=`<div class="live-training-page creator-training-library">
     <div class="live-training-hero"><div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div></div>
-    <section class="creator-training-intro">
-      <div class="creator-training-intro-icon" aria-hidden="true">▶</div>
-      <div><h2>Entrenamientos en vivo</h2><p>Aprende, participa y sigue creciendo con las sesiones de Grayxon</p></div>
-    </section>
     <div class="creator-training-tabs" role="tablist" aria-label="Categorías de entrenamientos">
       <button type="button" class="creator-training-tab" data-training-tab="scheduled" role="tab" aria-selected="${defaultTrainingTab==='scheduled'}"><span>Programados</span><span class="creator-training-tab-count">${scheduledTrainings.length}</span></button>
       <button type="button" class="creator-training-tab" data-training-tab="live" role="tab" aria-selected="${defaultTrainingTab==='live'}"><span>En vivo</span><span class="creator-training-tab-count">${liveTrainings.length}</span></button>
       <button type="button" class="creator-training-tab" data-training-tab="history" role="tab" aria-selected="false"><span>Historial</span><span class="creator-training-tab-count">${uniqueAttended.length}</span></button>
     </div>
     <section class="creator-training-panel" data-training-panel="scheduled" role="tabpanel" ${defaultTrainingTab==='scheduled'?'':'hidden'}>
-      <div class="creator-training-section-head"><div><h2>Próximos entrenamientos</h2><p>Sesiones programadas para que te prepares y participes</p></div></div>
-${scheduledCards?'<div class="creator-training-grid">'+scheduledCards+'</div>':'<div class="creator-training-empty">Por ahora no tienes entrenamientos programados. Cuando Grayxon programe uno para ti, aparecerá aquí.</div>'}
+<div class="creator-training-grid">${scheduledCards||'<article class="creator-training-card creator-training-empty-card"><p>Por ahora no tienes entrenamientos programados. Cuando Grayxon programe uno para ti, aparecerá aquí.</p></article>'}</div>
     </section>
     <section class="creator-training-panel" data-training-panel="live" role="tabpanel" ${defaultTrainingTab==='live'?'':'hidden'}>
       <div class="creator-training-section-head"><div><h2>Sesiones disponibles</h2><p>Entra a los entrenamientos que ya comenzaron</p></div></div>
-${liveCards?'<div class="creator-training-grid">'+liveCards+'</div>':'<div class="creator-training-empty">No hay entrenamientos en vivo en este momento. Cuando el anfitrión inicie una sesión asignada para ti, podrás unirte desde aquí.</div>'}
+<div class="creator-training-grid">${liveCards||'<article class="creator-training-card creator-training-empty-card"><p>No hay entrenamientos en vivo en este momento. Cuando el anfitrión inicie una sesión asignada para ti, podrás unirte desde aquí.</p></article>'}</div>
     </section>
     <section class="creator-training-panel" data-training-panel="history" role="tabpanel" hidden>
       <div class="creator-training-section-head"><div><h2>Tu historial</h2><p>Sesiones en las que registraste asistencia</p></div></div>
