@@ -5,7 +5,7 @@
 
   const BUCKET = 'gx-mailbox-files';
   const MAX_FILE_BYTES = 100 * 1024 * 1024;
-  const state = { backendReady:false, backendCheckAt:0, open:false, loading:false, creators:[], teams:[], files:[], scope:'selected', selected:[], recipientQuery:'', messages:[] };
+  const state = { backendReady:false, backendCheckAt:0, open:false, loading:false, creators:[], teams:[], files:[], scope:'selected', selected:[], selectedTeams:[], selectAllCreators:false, recipientQuery:'', pickerOpen:false, messages:[] };
   const $ = (s, root=document) => root.querySelector(s);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtDate = value => { try { return new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)); } catch (_) { return ''; } };
@@ -16,7 +16,7 @@
 
   function injectStyles() {
     if (!document.querySelector('link[data-gx-mailbox-css]')) {
-      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=5'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
+      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=6'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
     }
   }
   function ensureButton() {
@@ -86,12 +86,11 @@
     let teamQuery=sb.from('teams').select('id,name');
     if(role()==='manager'){
       const assigned=[...new Set(state.creators.map(c=>c.team_id).filter(Boolean))];
-      if(!assigned.length){state.teams=[];return;}
-      teamQuery=teamQuery.in('id',assigned);
+      if(assigned.length)teamQuery=teamQuery.in('id',assigned);
     }
     const {data:teams,error:teamError}=await teamQuery.order('name');
     if(!teamError)state.teams=teams||[];
-    state.selected=[];state.recipientQuery='';
+    state.selected=[];state.selectedTeams=[];state.recipientQuery='';state.pickerOpen=false;
   }
   async function loadInbox() {
     const {data,error}=await sb.from('gx_mailbox_recipients')
@@ -141,36 +140,39 @@
     const icon=String(f.mime_type||'').startsWith('video/')?'▶':String(f.mime_type||'').startsWith('image/')?'▧':f.mime_type==='application/pdf'?'PDF':'▤';
     return '<button type="button" class="gx-mailbox-file" data-mail-file="'+esc(f.id)+'" data-mail-path="'+esc(f.storage_path)+'" data-mail-name="'+esc(f.file_name)+'" data-mail-mime="'+esc(f.mime_type)+'"><span class="gx-mailbox-file-icon">'+icon+'</span><span class="gx-mailbox-file-copy"><strong>'+esc(f.file_name)+'</strong><small>'+esc(fmtSize(f.size_bytes))+'</small></span><span class="gx-mailbox-download">↧</span></button>';
   }
-  function recipientPeopleMarkup() {
+  function recipientPickerMarkup() {
     const q=String(state.recipientQuery||'').trim().toLocaleLowerCase('es');
+    const teams=state.teams.filter(t=>!q||t.name.toLocaleLowerCase('es').includes(q));
     const people=state.creators.filter(p=>{
       const hay=[p.username,p.full_name,p.role].filter(Boolean).join(' ').toLocaleLowerCase('es');
       return !q||hay.includes(q);
-    }).slice(0,80);
-    if(!people.length)return '<div class="gx-mailbox-picker-empty">No encontramos personas con esa búsqueda.</div>';
-    return people.map(p=>'<label class="gx-mailbox-person-option"><input type="checkbox" data-mail-person="'+esc(p.id)+'" '+(state.selected.includes(p.id)?'checked':'')+'><span><strong>'+esc(p.full_name||p.username||'Usuario')+'</strong><small>@'+esc(p.username||'sin_usuario')+' · '+esc(({admin:'Administrador',manager:'Manager',creator:'Creador'})[p.role]||p.role||'Usuario')+'</small></span></label>').join('');
+    }).slice(0,60);
+    const allOption=role()==='admin'&&!q?'<button type="button" class="gx-mailbox-picker-option gx-mailbox-all-option" data-mail-all="1"><span><strong>Todos los creadores activos</strong><small>Enviar a todos los creadores activos</small></span></button>':'';
+    const teamOptions=teams.map(t=>'<button type="button" class="gx-mailbox-picker-option" data-mail-team="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>Equipo · '+state.creators.filter(p=>p.role==='creator'&&p.team_id===t.id).length+' creadores activos</small></span><span class="gx-mailbox-picker-check">'+(state.selectedTeams.includes(t.id)?'✓':'＋')+'</span></button>').join('');
+    const peopleOptions=people.map(p=>'<button type="button" class="gx-mailbox-picker-option" data-mail-person="'+esc(p.id)+'"><span><strong>'+esc(p.full_name||p.username||'Usuario')+'</strong><small>@'+esc(p.username||'sin_usuario')+' · '+esc(({admin:'Administrador',manager:'Manager',creator:'Creador'})[p.role]||p.role||'Usuario')+'</small></span><span class="gx-mailbox-picker-check">'+(state.selected.includes(p.id)?'✓':'＋')+'</span></button>').join('');
+    if(!allOption&&!teamOptions&&!peopleOptions)return '<div class="gx-mailbox-picker-empty">No encontramos coincidencias.</div>';
+    return allOption+(teamOptions?'<div class="gx-mailbox-picker-section">Equipos</div>'+teamOptions:'')+(peopleOptions?'<div class="gx-mailbox-picker-section">Personas</div>'+peopleOptions:'');
   }
   function renderRecipientPicker() {
-    const list=$('#gxMailboxPeopleList');
-    if(list)list.innerHTML=recipientPeopleMarkup();
-    const chips=$('#gxMailboxSelectedPeople');
+    const chips=$('#gxMailboxRecipientChips');
     if(chips){
-      const selected=state.creators.filter(p=>state.selected.includes(p.id));
-      chips.innerHTML=selected.map(p=>'<span class="gx-mailbox-person-chip">'+esc(p.full_name||p.username||'Usuario')+'<button type="button" data-mail-remove-person="'+esc(p.id)+'" aria-label="Quitar">×</button></span>').join('');
+      const teamChips=state.teams.filter(t=>state.selectedTeams.includes(t.id)).map(t=>'<span class="gx-mailbox-recipient-chip is-team">'+esc(t.name)+'<button type="button" data-mail-remove-team="'+esc(t.id)+'" aria-label="Quitar equipo">×</button></span>');
+      const personChips=state.creators.filter(p=>state.selected.includes(p.id)).map(p=>'<span class="gx-mailbox-recipient-chip">'+esc(p.full_name||p.username||'Usuario')+'<button type="button" data-mail-remove-person="'+esc(p.id)+'" aria-label="Quitar persona">×</button></span>');
+      chips.innerHTML=teamChips.join('')+personChips.join('');
     }
+    const dropdown=$('#gxMailboxRecipientOptions');
+    if(dropdown){dropdown.innerHTML=recipientPickerMarkup();dropdown.hidden=!state.pickerOpen;}
   }
   function renderSender() {
-    const teamOptions=state.teams.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join('');
-    const admin=role()==='admin';
-    const compose='<form class="gx-mailbox-compose" id="gxMailboxSendForm"><div class="gx-mailbox-field"><span>Destinatarios</span><select id="gxMailboxScope" required><option value="selected">Personas específicas</option><option value="team">Equipo completo</option>'+(admin?'<option value="all">Todos los creadores activos</option>':'<option value="all">Todos mis creadores asignados</option>')+'</select></div><div id="gxMailboxSelectedWrap" class="gx-mailbox-field"><span id="gxMailboxRecipientHelp">Busca y selecciona una o varias personas</span><input id="gxMailboxRecipientSearch" type="search" autocomplete="off" placeholder="Escribe un nombre o usuario…"><div id="gxMailboxSelectedPeople" class="gx-mailbox-selected-people"></div><div id="gxMailboxPeopleList" class="gx-mailbox-people-list">'+recipientPeopleMarkup()+'</div></div><div id="gxMailboxTeamWrap" class="gx-mailbox-field" hidden><span>Selecciona el equipo</span><select id="gxMailboxTeam">'+teamOptions+'</select></div><label class="gx-mailbox-field"><span>Título</span><input id="gxMailboxTitleInput" maxlength="120" required placeholder="Escribe el título del envío"></label><label class="gx-mailbox-field"><span>Archivos</span><input id="gxMailboxFiles" type="file" multiple required></label><div id="gxMailboxFilePreview" class="gx-mailbox-file-preview"></div><div class="gx-mailbox-form-actions"><small>Hasta 100 MB por archivo.</small><button type="submit" class="gx-mailbox-send">Enviar archivos</button></div><p id="gxMailboxFeedback" class="gx-mailbox-feedback" aria-live="polite"></p></form>';
+    const compose='<form class="gx-mailbox-compose" id="gxMailboxSendForm"><div class="gx-mailbox-field"><span>Destinatarios</span><div class="gx-mailbox-recipient-control" id="gxMailboxRecipientControl"><div class="gx-mailbox-recipient-chips" id="gxMailboxRecipientChips"></div><input id="gxMailboxRecipientSearch" type="search" autocomplete="off" placeholder="Busca equipos o personas…"><div id="gxMailboxRecipientOptions" class="gx-mailbox-recipient-options" hidden></div></div><small class="gx-mailbox-recipient-hint">Selecciona uno o varios equipos, personas o ambos. Los equipos incluyen a todos sus creadores activos.</small></div><label class="gx-mailbox-field"><span>Título</span><input id="gxMailboxTitleInput" maxlength="120" required placeholder="Escribe el título del envío"></label><label class="gx-mailbox-field"><span>Archivos</span><input id="gxMailboxFiles" type="file" multiple required></label><div id="gxMailboxFilePreview" class="gx-mailbox-file-preview"></div><div class="gx-mailbox-form-actions"><small>Hasta 100 MB por archivo.</small><button type="submit" class="gx-mailbox-send">Enviar archivos</button></div><p id="gxMailboxFeedback" class="gx-mailbox-feedback" aria-live="polite"></p></form>';
     const history=state.messages.length?'<div class="gx-mailbox-history">'+state.messages.map(m=>'<article class="gx-mailbox-card"><div class="gx-mailbox-card-top"><strong>'+esc(m.title)+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+(m.files||[]).map(fileMarkup).join('')+'</div><div class="gx-mailbox-recipients">'+(m.recipients||[]).map(r=>'<span>'+esc(r.user.full_name||r.user.username||'Usuario')+' · '+(r.read_at?'Visto':'Pendiente')+'</span>').join('')+'</div></article>').join('')+'</div>':emptyView('Aún no has enviado archivos.');
     return compose+'<div class="gx-mailbox-history-heading">Envíos recientes</div>'+history;
   }
   function selectedRecipients() {
-    const scope=$('#gxMailboxScope')?.value||'selected';
-    if(scope==='all')return state.creators.filter(p=>p.role==='creator').map(p=>p.id);
-    if(scope==='team'){const team=$('#gxMailboxTeam')?.value;return state.creators.filter(p=>p.role==='creator'&&p.team_id===team).map(p=>p.id);}
-    return [...state.selected];
+    const ids=new Set(state.selected);
+    if(role()==='admin'&&state.selectAllCreators)state.creators.filter(p=>p.role==='creator').forEach(p=>ids.add(p.id));
+    state.creators.filter(p=>p.role==='creator'&&state.selectedTeams.includes(p.team_id)).forEach(p=>ids.add(p.id));
+    return [...ids];
   }
   async function handleSubmit(e) {
     if(e.target?.id!=='gxMailboxSendForm')return;
@@ -234,16 +236,6 @@
     } finally { if(button.isConnected){button.disabled=false;button.textContent='Enviar archivos';} }
   }
   async function handleChange(e) {
-    if(e.target?.id==='gxMailboxScope'){
-      const scope=e.target.value;
-      $('#gxMailboxSelectedWrap').hidden=scope!=='selected';
-      $('#gxMailboxTeamWrap').hidden=scope!=='team';
-    }
-    if(e.target?.matches?.('[data-mail-person]')){
-      const id=e.target.dataset.mailPerson;
-      state.selected=e.target.checked?[...new Set([...state.selected,id])]:state.selected.filter(x=>x!==id);
-      renderRecipientPicker();
-    }
     if(e.target?.id==='gxMailboxFiles'){
       const files=[...e.target.files||[]];
       $('#gxMailboxFilePreview').innerHTML=files.map(f=>'<span>'+esc(f.name)+' · '+esc(fmtSize(f.size))+'</span>').join('');
@@ -252,11 +244,21 @@
   function handleInput(e) {
     if(e.target?.id==='gxMailboxRecipientSearch'){
       state.recipientQuery=e.target.value;
-      const list=$('#gxMailboxPeopleList');
-      if(list)list.innerHTML=recipientPeopleMarkup();
+      state.pickerOpen=true;
+      renderRecipientPicker();
     }
   }
   async function handleClick(e) {
+    const removePerson=e.target.closest('[data-mail-remove-person]');
+    if(removePerson){state.selected=state.selected.filter(id=>id!==removePerson.dataset.mailRemovePerson);renderRecipientPicker();return;}
+    const removeTeam=e.target.closest('[data-mail-remove-team]');
+    if(removeTeam){state.selectedTeams=state.selectedTeams.filter(id=>id!==removeTeam.dataset.mailRemoveTeam);renderRecipientPicker();return;}
+    const choosePerson=e.target.closest('[data-mail-person]');
+    if(choosePerson){const id=choosePerson.dataset.mailPerson;state.selected=state.selected.includes(id)?state.selected.filter(x=>x!==id):[...state.selected,id];state.selectAllCreators=false;renderRecipientPicker();return;}
+    const chooseTeam=e.target.closest('[data-mail-team]');
+    if(chooseTeam){const id=chooseTeam.dataset.mailTeam;state.selectedTeams=state.selectedTeams.includes(id)?state.selectedTeams.filter(x=>x!==id):[...state.selectedTeams,id];renderRecipientPicker();return;}
+    if(e.target.closest('[data-mail-all]')){state.selectAllCreators=!state.selectAllCreators;state.selectedTeams=[];state.selected=[];renderRecipientPicker();return;}
+    if(e.target.closest('#gxMailboxRecipientSearch')){state.pickerOpen=true;renderRecipientPicker();return;}
     const card=e.target.closest('[data-mail-recipient]');
     if(card&&!e.target.closest('[data-mail-file]')){
       const id=card.dataset.mailRecipient;
