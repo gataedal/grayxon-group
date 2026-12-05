@@ -2582,7 +2582,6 @@ function renderCreatorSpaceImmediate(){
 async function spaceTpl(){
   if(!session){$('#space').innerHTML=authTpl();return;}
   if(profile?.role==='creator'){
-    renderCreatorSpaceImmediate();
     await creatorDashboardTpl();
     return;
   }
@@ -8200,13 +8199,13 @@ const GX_POLL_BUCKET = 'poll-media';
 function gxAnnouncementCanPublish(){ return !!session && ['admin','manager'].includes(profile?.role); }
 function gxAnnouncementEsc(v){ return esc(String(v ?? '')); }
 
-function gxCreatorRecentAnnouncementsMarkup(){return `<section class="gx-recent-announcements" aria-label="Comunicados recientes"><div class="gx-recent-announcements-head"><h2><span aria-hidden="true">♧</span> Comunicados recientes</h2><button type="button" data-gx-announcements-all>Ver todos <b aria-hidden="true">›</b></button></div><div class="gx-recent-announcements-track" id="gxCreatorRecentAnnouncements"><div class="gx-recent-announcements-loading">Cargando comunicados…</div></div></section>`;}
+function gxCreatorRecentAnnouncementsMarkup(){return `<section class="gx-recent-announcements" aria-label="Comunicados recientes"><div class="gx-recent-announcements-head"><h2><span class="gx-announcement-megaphone" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 15.2 13 21l-3.5-1L7.7 14"/><path d="M21 9v6"/></svg></span> Comunicados recientes</h2><button type="button" data-gx-announcements-all>Ver todos <b aria-hidden="true">›</b></button></div><div class="gx-recent-announcements-track" id="gxCreatorRecentAnnouncements"><div class="gx-recent-announcements-loading">Cargando comunicados…</div></div></section>`;}
 function gxCreatorRecentAnnouncementsStyles(){if(document.getElementById('gx-creator-recent-announcements-styles'))return;const style=document.createElement('style');style.id='gx-creator-recent-announcements-styles';style.textContent=`
 .gx-recent-announcements{box-sizing:border-box;width:100%;min-width:0;margin:12px 0 16px;padding:14px;border:1px solid #3b3e45;border-radius:22px;background:linear-gradient(145deg,#14161a 0%,#0b0d10 72%);color:#f5f7fb;box-shadow:0 12px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.025)}
 .gx-recent-announcements-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
-.gx-recent-announcements-head h2{display:flex;align-items:center;gap:10px;min-width:0;margin:0;color:#f4f5f7;font-size:18px;font-weight:850;letter-spacing:-.025em;line-height:1.2}
+.gx-recent-announcements-head h2{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;min-width:0;margin:0;color:#f4f5f7;font-size:18px;font-weight:850;letter-spacing:-.025em;line-height:1.2;white-space:nowrap}
 .gx-recent-announcements-head h2 span{font-size:25px;line-height:1}
-.gx-announcement-megaphone{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;height:28px;margin:0 2px 0 0;color:#c5c9d0!important;vertical-align:middle}
+.gx-announcement-megaphone{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;margin:0 2px 0 0;border:1px solid rgba(91,220,232,.35);border-radius:12px;background:linear-gradient(145deg,rgba(58,197,211,.2),rgba(22,92,108,.12));color:#8cecf2!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 5px 16px rgba(30,175,190,.1);vertical-align:middle}.gx-announcement-megaphone svg{display:block;width:25px;height:25px;flex:0 0 25px}
 .gx-recent-announcements-head button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-height:38px;padding:0 12px;border:1px solid #41454d;border-radius:12px;background:linear-gradient(145deg,#1b1e23,#111318);color:#d6dbe2;font:inherit;font-size:12px;font-weight:750;white-space:nowrap;cursor:pointer}
 .gx-recent-announcements-head button b{font-size:21px;font-weight:400;line-height:.7}
 .gx-recent-announcements-track{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:repeat(2,minmax(112px,1fr));gap:10px;min-width:0}
@@ -8233,7 +8232,7 @@ function gxCreatorRecentAnnouncementsStyles(){if(document.getElementById('gx-cre
 .gx-recent-announcements{margin:14px 0 18px;padding:11px;border-radius:19px}
 .gx-recent-announcements-head{gap:7px;margin-bottom:10px}
 .gx-recent-announcements-head h2{gap:7px;font-size:15px}
-.gx-announcement-megaphone{flex-basis:23px;width:23px;height:23px}
+.gx-announcement-megaphone{flex-basis:30px;width:30px;height:30px;border-radius:10px}.gx-announcement-megaphone svg{width:22px;height:22px;flex-basis:22px}
 .gx-recent-announcements-head button{min-height:34px;padding:0 9px;font-size:10px;border-radius:10px}
 .gx-recent-announcements-track{grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);grid-template-rows:repeat(2,minmax(108px,1fr));gap:7px}
 .gx-recent-announcement-card{min-height:112px;padding:36px 8px 9px;border-radius:12px}
