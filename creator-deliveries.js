@@ -5,7 +5,7 @@
   const dateLabel = value => value ? new Intl.DateTimeFormat('es-CO',{day:'2-digit',month:'long',year:'numeric'}).format(new Date(value)) : '';
   const dateTimeLabel = value => value ? new Intl.DateTimeFormat('es-CO',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(value)) : '';
   let currentUserId = null, deliveries = [], actionPlans = [], planUpdates = [], filesByDelivery = new Map(), signedFiles = new Map(), previousOverflow = '';
-  let screen, listRoot, detailRoot, navButton;
+  let screen, listRoot, detailRoot, navButton, returnPage = null;
 
   function installStyles(){
     if(document.getElementById('gxCreatorDeliveriesStyles'))return;
@@ -105,7 +105,7 @@
       const close=e.target.closest('[data-close-delivery-preview]');
       if(close)document.getElementById('gxCreatorDeliveryPreview')?.remove();
     });
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!detailRoot.hidden)closeDetail();else if(!screen.hidden)closeScreen()}});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!detailRoot.hidden)closeDetail();else if(!screen.hidden){if(history.state?.overlay==='creator-deliveries')history.back();else closeScreen();}}});
   }
 
   async function getSessionAndRole(){
@@ -175,8 +175,18 @@
     listRoot.innerHTML=planCards+deliveryCards;
   }
 
-  function openScreen(deliveryId){
+  function openScreen(deliveryId, options={}){
     ensureScreen();
+    if(screen && !screen.hidden){if(deliveryId)loadDeliveries().then(()=>openDelivery(deliveryId));return;}
+    returnPage = options.fromHistory
+      ? (history.state?.page || returnPage || document.body.dataset.grayxonPage || 'space')
+      : (history.state?.page || document.body.dataset.grayxonPage || 'space');
+    if(!options.fromHistory){
+      const url = returnPage === 'home'
+        ? `${location.pathname}${location.search}`
+        : `${location.pathname}${location.search}#deliveries`;
+      history.pushState({...history.state, page:returnPage, gxPortalNav:true, overlay:'creator-deliveries'}, '', url);
+    }
     previousOverflow=document.body.style.overflow;
     const globalHeader=document.querySelector('header.top');
     const headerBottom=globalHeader?Math.max(0,globalHeader.getBoundingClientRect().bottom):70;
@@ -274,13 +284,22 @@
       if(!nextUid&&screen&&!screen.hidden)closeScreen();
     },0));
     const target=new URLSearchParams(window.location.search).get('delivery');
-    if(uid&&target)openScreen(target);
+    if(uid&&(target||window.location.hash==='#deliveries')){
+      openScreen(target,{fromHistory:window.location.hash==='#deliveries'});
+    }
   }
 
   document.addEventListener('click',e=>{
     const bottomButton=e.target.closest('#grayxonBottomNav [data-gx-bottom]');
     if(bottomButton&&screen&&!screen.hidden){
-      if(bottomButton.dataset.gxBottom==='deliveries'){e.preventDefault();e.stopImmediatePropagation();closeScreen();return;}
+      if(bottomButton.dataset.gxBottom==='deliveries'){
+        e.preventDefault();e.stopImmediatePropagation();
+        if(history.state?.overlay==='creator-deliveries')history.back();else closeScreen();
+        return;
+      }
+      const page=returnPage||history.state?.page||document.body.dataset.grayxonPage||'space';
+      const url=page==='home'?`${location.pathname}${location.search}`:`${location.pathname}${location.search}#${page}`;
+      history.replaceState({...history.state,page,gxPortalNav:true,overlay:null},'',url);
       closeScreen();
     }
     const button=e.target.closest('[data-gx-bottom="deliveries"]');
@@ -310,6 +329,13 @@
     })();
   },true);
 
+  window.addEventListener('popstate',()=>{
+    if(history.state?.overlay==='creator-deliveries'){
+      openScreen(null,{fromHistory:true});
+    }else if(screen&&!screen.hidden){
+      closeScreen();
+    }
+  });
   window.grayxonOpenCreatorDeliveries=(id)=>openScreen(id);
   window.addEventListener('DOMContentLoaded',init,{once:true});
   if(document.readyState!=='loading')init();
