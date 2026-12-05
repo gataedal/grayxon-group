@@ -1364,7 +1364,6 @@ body.gx-bottom-nav-authenticated #grayxonBottomNav button.active::after {display
    return;
   }
   const source=role==='admin'?document.querySelectorAll('#admin .gx-internal-access-source [data-admin],#admin .gx-internal-access-source [data-page],#admin .gx-internal-access-source [data-gx-referrals-access],#admin .gx-internal-access-source [data-gx-trabajo-access]'):document.querySelectorAll('#manager .gx-internal-access-source [data-manager-view],#manager .gx-internal-access-source [data-page],#manager .gx-internal-access-source [data-gx-referrals-access],#manager .gx-internal-access-source [data-gx-trabajo-access]');
-  if(!source.length)return;
   const entries=[{icon:'⌂',label:'Inicio',kind:'utility',key:'dashboard'}];
   source.forEach(node=>{
    const key=node.dataset.admin||node.dataset.managerView||node.dataset.page||node.dataset.gxMenuKey||'';
@@ -1390,10 +1389,12 @@ body.gx-bottom-nav-authenticated #grayxonBottomNav button.active::after {display
  // (o conserve únicamente accesos añadidos por otros módulos).
  const syncInternalItemsFromSource=()=>{
   if(!document.body.classList.contains('gx-internal-session'))return;
-  const adminSource=document.querySelector('#admin .gx-internal-access-source [data-admin]');
-  const managerSource=document.querySelector('#manager .gx-internal-access-source [data-manager-view]');
-  if(adminSource)window.grayxonSyncInternalMenu?.('admin');
-  else if(managerSource)window.grayxonSyncInternalMenu?.('manager');
+  const headerRole=(document.getElementById('gxInternalUserRole')?.textContent||'').trim().toLowerCase();
+  const role=window.grayxonDashboardPage==='admin'||headerRole==='administrador'?'admin':window.grayxonDashboardPage==='manager'||headerRole==='manager'||document.body.classList.contains('grayxon-manager-session')?'manager':'';
+  if(!role)return;
+  // Renderizar accesos base aunque el dashboard aún no haya insertado su fuente oculta.
+  // El observer actualizará después el menú con todos los accesos específicos del rol.
+  window.grayxonSyncInternalMenu?.(role);
  };
  const accessObserver=new MutationObserver(syncInternalItemsFromSource);
  ['admin','manager'].forEach(id=>{
