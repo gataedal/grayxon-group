@@ -200,6 +200,16 @@
     document.body.classList.remove('gx-creator-deliveries-active');
     document.body.style.overflow=previousOverflow;
   }
+  // Permite que la navegación principal cierre esta pantalla superpuesta
+  // antes de pintar la sección seleccionada, sin dejar #deliveries en el historial.
+  window.grayxonPrepareCreatorDeliveriesNavigation=()=>{
+    if(!screen||screen.hidden)return false;
+    closeScreen();
+    return true;
+  };
+  window.addEventListener('hashchange',()=>{
+    if(screen&&!screen.hidden&&window.location.hash!=='#deliveries')closeScreen();
+  });
   function closeDetail(){if(detailRoot){detailRoot.hidden=true;detailRoot.classList.remove('is-plan')}document.getElementById('gxCreatorDeliveryPreview')?.remove()}
   function openDelivery(id){
     detailRoot.classList.remove('is-plan');
