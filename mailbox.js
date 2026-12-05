@@ -322,6 +322,27 @@
       } catch(error){alert(error?.message||'No se pudo abrir el archivo.');}
     }
   }
+  // Handle mailbox push clicks in an already-open authenticated portal.
+  // This takes precedence over the generic notification navigation handler only for this destination.
+  window.addEventListener('message', async event => {
+    const data=event.data||{};
+    if(data.type!=='GRAYXON_NOTIFICATION_NAVIGATE_REQUEST')return;
+    let url;
+    try { url=new URL(data.url,location.origin); } catch (_) { return; }
+    if(url.searchParams.get('page')!=='mailbox'||url.searchParams.get('grayxonPush')!=='1')return;
+    if(!authorized())return;
+    event.stopImmediatePropagation();
+    try {
+      await open(url.searchParams.get('target'));
+      const clean=url.pathname+url.hash;
+      history.replaceState({},'',clean);
+      event.ports?.[0]?.postMessage({authenticated:true,handled:true});
+    } catch(error) {
+      console.error('Buzón: no se pudo abrir desde push',error);
+      event.ports?.[0]?.postMessage({authenticated:true,handled:false});
+    }
+  }, true);
+
   async function openIfAuthChanged() {
     if(!authorized()){ $('#gxMailboxOpen')?.remove(); if(state.open)close(); return; }
     if(!state.backendReady && Date.now()-state.backendCheckAt>5000){
