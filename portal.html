@@ -1384,6 +1384,21 @@ body.gx-bottom-nav-authenticated #grayxonBottomNav button.active::after {display
   entries.forEach(entry=>addItem(entry.icon,entry.label,entry.kind,entry.key));
   internalMenuSignature=signature;
  };
+ // El contenido del menú interno se construye de forma asíncrona desde app.js.
+ // Esperar a que aparezcan los accesos del rol evita que el drawer quede vacío
+ // (o conserve únicamente accesos añadidos por otros módulos).
+ const syncInternalItemsFromSource=()=>{
+  if(!document.body.classList.contains('gx-internal-session'))return;
+  const adminSource=document.querySelector('#admin .gx-internal-access-source [data-admin]');
+  const managerSource=document.querySelector('#manager .gx-internal-access-source [data-manager-view]');
+  if(adminSource)window.grayxonSyncInternalMenu?.('admin');
+  else if(managerSource)window.grayxonSyncInternalMenu?.('manager');
+ };
+ const accessObserver=new MutationObserver(syncInternalItemsFromSource);
+ ['admin','manager'].forEach(id=>{
+  const root=document.getElementById(id);
+  if(root)accessObserver.observe(root,{childList:true,subtree:true});
+ });
  const syncRole=()=>{
   const authenticated=document.body.classList.contains('gx-bottom-nav-authenticated');
   const role=window.grayxonDashboardPage;
