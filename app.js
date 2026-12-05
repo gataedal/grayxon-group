@@ -1380,6 +1380,14 @@ function updateCreatorBackButton(page=current) {
   }else button.style.top='0px';
 }
 function nav(p, push = true) {
+  const wasAuth = current === 'auth';
+  if (p === 'auth') {
+    if (current !== 'auth') window.grayxonAuthBackgroundPage = current;
+    if (!window.grayxonAuthBackgroundPage || window.grayxonAuthBackgroundPage === 'auth') window.grayxonAuthBackgroundPage = 'home';
+    if (!wasAuth) window.grayxonAuthScrollY = window.scrollY || 0;
+  } else {
+    window.grayxonAuthBackgroundPage = null;
+  }
   const thisNav = ++navGeneration;
   const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','my-team','force-password'];
   if (!pages.includes(p)) p = 'home';
@@ -1433,7 +1441,7 @@ function nav(p, push = true) {
   // registra una página adicional que no está en la lista de navegación principal.
   document.querySelectorAll('main.wrap > .page, main.wrap > .page-section').forEach(el => {
     const id = el.id;
-    const isActive = id === p;
+    const isActive = id === p || (p === 'auth' && id === window.grayxonAuthBackgroundPage);
     el.classList.toggle('hidden', !isActive);
     el.hidden = !isActive;
     // Aislar físicamente cada sección: algunas reglas de módulos pueden sobrescribir [hidden].
@@ -1476,7 +1484,7 @@ function nav(p, push = true) {
   } else {
     Promise.resolve(render()).then(()=>{refreshMyPendingPaymentsBadge();updateCreatorBackButton(p);}).catch(e => console.warn('Render:', e));
   }
-  window.scrollTo(0,0);
+  if (p !== 'auth') window.scrollTo(0, wasAuth ? (window.grayxonAuthScrollY || 0) : 0);
   if(typeof window.refreshGrayxonBottomActive==='function') setTimeout(window.refreshGrayxonBottomActive,0);
 }
 window.grayxonOpenProfileAvatarPicker=function(){
@@ -1898,50 +1906,69 @@ async function saveFirstPassword(){
 
 function authTpl() {
   return `<style>
-    html.grayxon-auth-active{height:100%!important;overflow:hidden!important;overscroll-behavior:none!important}
-    body.grayxon-auth-active{position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;overscroll-behavior:none!important}
-    body.grayxon-auth-active main.wrap{box-sizing:border-box;width:100%!important;max-width:none!important;height:100dvh!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#030405!important}
-    body.grayxon-auth-active header.top{display:none!important}
-    body.grayxon-auth-active #auth{box-sizing:border-box;height:100%!important;min-height:0!important;max-height:100%!important;display:grid;place-items:stretch center;overflow:hidden!important;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)!important;background:#030405!important;isolation:isolate}
-    body.grayxon-auth-active #auth .gx-login-shell{box-sizing:border-box;position:relative;isolation:isolate;overflow:hidden;width:min(100%,520px);height:100%!important;min-height:0!important;max-height:100%!important;display:flex;flex-direction:column;justify-content:center;margin:0 auto;padding:clamp(24px,4vh,44px) clamp(22px,4vw,48px);border:1px solid rgba(210,220,235,.2);border-radius:26px;background:radial-gradient(ellipse at 50% 0%,rgba(90,104,125,.14),transparent 45%),linear-gradient(145deg,#090b0f,#030405 70%);box-shadow:0 24px 80px rgba(0,0,0,.45)}
-    #auth .gx-login-shell:before{content:"";position:absolute;z-index:-1;inset:0;border-radius:inherit;background:linear-gradient(130deg,transparent 20%,rgba(230,237,255,.035) 48%,transparent 70%);pointer-events:none}
-    #auth .gx-login-brand{display:flex;justify-content:center;align-items:center;margin:0 auto 30px;width:min(100%,270px);height:88px}
+    html.grayxon-auth-active{overflow:hidden!important;overscroll-behavior:none!important}
+    body.grayxon-auth-active{overflow:hidden!important;overscroll-behavior:none!important}
+    body.grayxon-auth-active #auth{position:fixed!important;inset:0!important;z-index:100050!important;box-sizing:border-box;width:100vw!important;height:100dvh!important;min-height:0!important;max-height:none!important;display:flex!important;justify-content:flex-end!important;align-items:stretch!important;overflow:hidden!important;padding:0!important;background:rgba(2,4,8,.48)!important;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);animation:gxAuthBackdropIn .42s ease both;isolation:isolate}
+    body.grayxon-auth-active #auth .gx-login-shell{box-sizing:border-box;position:relative;isolation:isolate;overflow-y:auto;overflow-x:hidden;width:min(100%,520px);height:100%!important;min-height:0!important;max-height:100%!important;display:flex;flex-direction:column;justify-content:flex-start;margin:0;padding:clamp(34px,7vh,68px) clamp(28px,4vw,48px) 34px;border:1px solid rgba(210,220,235,.2);border-right:0;border-top:0;border-bottom:0;border-radius:24px 0 0 24px;background:radial-gradient(ellipse at 50% 0%,rgba(90,104,125,.18),transparent 45%),linear-gradient(145deg,#10141b,#050609 76%);box-shadow:-24px 0 80px rgba(0,0,0,.42);animation:gxAuthCurtainIn .58s cubic-bezier(.2,.78,.2,1) both}
+    @keyframes gxAuthBackdropIn{from{background:rgba(2,4,8,0)}to{background:rgba(2,4,8,.48)}}
+    @keyframes gxAuthCurtainIn{from{transform:translateX(102%)}to{transform:translateX(0)}}
+    #auth .gx-login-shell:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(130deg,transparent 20%,rgba(230,237,255,.035) 48%,transparent 70%);pointer-events:none}
+    #auth .gx-login-close{position:absolute;top:18px;right:20px;z-index:3;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid rgba(210,220,235,.2);border-radius:12px;background:rgba(255,255,255,.045);color:#e9edf3;font-size:25px;line-height:1;cursor:pointer}
+    #auth .gx-login-close:hover{background:rgba(255,255,255,.1);border-color:rgba(210,220,235,.38)}
+    #auth .gx-login-brand{display:flex;justify-content:center;align-items:center;margin:0 auto 18px;width:min(100%,340px);height:126px;flex:0 0 auto}
     #auth .gx-login-brand img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
     #auth .gx-login-title{text-align:center;margin:0!important;font-size:clamp(27px,5vw,34px);letter-spacing:-.04em;font-weight:800;color:#f7f8fb}
-    #auth .gx-login-subtitle{text-align:center!important;margin:9px 0 28px!important;color:#aab2c0!important;font-size:14px;line-height:1.6}
+    #auth .gx-login-subtitle{text-align:center!important;margin:7px 0 24px!important;color:#aab2c0!important;font-size:14px;line-height:1.6}
     #auth .gx-login-shell .field{margin:0 0 14px!important}
     #auth .gx-login-shell .field label{display:block;margin:0 0 8px!important;color:#c4cbd5!important;font-size:12px;font-weight:650;letter-spacing:.025em}
     #auth .gx-login-shell .field input,#auth #resetEmail{box-sizing:border-box;width:100%;min-height:56px;padding:0 16px!important;border:1px solid #343a46!important;border-radius:14px!important;background:linear-gradient(145deg,#11141a,#090b0f)!important;color:#f7f8fb!important;font-size:15px!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.025)!important;outline:none}
     #auth .gx-login-shell .field input:focus,#auth #resetEmail:focus{border-color:#8f9aaa!important;box-shadow:0 0 0 3px rgba(175,190,210,.09)!important}
-    #auth .gx-login-options{display:flex;align-items:center;justify-content:flex-end;margin:10px 0 0!important}
+    #auth .gx-login-options{display:flex;align-items:center;justify-content:flex-end;margin:0 0 8px!important}
     #auth #forgotPasswordBtn{margin:0!important;padding:5px 0!important;border:0!important;background:transparent!important;color:#c5ccd7!important;font-size:12px!important;text-decoration:underline;text-underline-offset:3px;box-shadow:none!important}
-    #auth #loginBtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:60px;margin-top:8px!important;padding:12px 20px!important;border:1.5px solid transparent!important;border-radius:16px!important;background:linear-gradient(#080b10,#080b10) padding-box,linear-gradient(105deg,#00eaff 0%,#9ca7ff 48%,#ff168f 100%) border-box!important;color:#fff!important;font-size:16px!important;font-weight:800!important;letter-spacing:.01em;box-shadow:0 0 22px rgba(0,220,255,.12),0 0 28px rgba(255,22,143,.09)!important;transition:transform .18s ease,box-shadow .18s ease}
+    #auth #loginBtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:60px;margin-top:2px!important;padding:12px 20px!important;border:1.5px solid transparent!important;border-radius:16px!important;background:linear-gradient(#080b10,#080b10) padding-box,linear-gradient(105deg,#00eaff 0%,#9ca7ff 48%,#ff168f 100%) border-box!important;color:#fff!important;font-size:16px!important;font-weight:800!important;letter-spacing:.01em;box-shadow:0 0 22px rgba(0,220,255,.12),0 0 28px rgba(255,22,143,.09)!important;transition:transform .18s ease,box-shadow .18s ease}
     #auth #loginBtn:after{content:"→";font-size:20px;font-weight:500}
     #auth #loginBtn:hover{transform:translateY(-1px);box-shadow:0 0 28px rgba(0,220,255,.2),0 0 34px rgba(255,22,143,.16)!important}
     #auth #loginBtn:disabled{opacity:.65;transform:none}
-    #auth .gx-login-contact{display:flex;justify-content:center;align-items:center;gap:5px;margin:24px 0 0!important;color:#aeb6c4!important;font-size:13px}
+    #auth .gx-login-contact{display:flex;justify-content:center;align-items:center;gap:5px;margin:22px 0 0!important;color:#aeb6c4!important;font-size:13px}
     #auth .gx-login-contact a{color:#f4f6fa!important;font-weight:700;text-decoration:underline;text-underline-offset:4px}
-    #auth .gx-login-contact a:focus-visible,#auth #forgotPasswordBtn:focus-visible,#auth #loginBtn:focus-visible{outline:2px solid #9deeff;outline-offset:4px}
-    #auth #resetBox{margin-top:18px!important;padding:16px;border:1px solid rgba(210,220,235,.13);border-radius:16px;background:rgba(255,255,255,.025)}
+    #auth .gx-login-contact a:focus-visible,#auth #forgotPasswordBtn:focus-visible,#auth #loginBtn:focus-visible,#auth .gx-login-close:focus-visible{outline:2px solid #9deeff;outline-offset:4px}
+    #auth #resetBox{margin-top:14px!important;padding:16px;border:1px solid rgba(210,220,235,.13);border-radius:16px;background:rgba(255,255,255,.025)}
     #auth #sendResetBtn{width:100%;min-height:44px;border-radius:12px!important}
-    #auth .gx-login-footer{margin-top:24px;text-align:center;color:#717987;font-size:10px;letter-spacing:.16em}
-    @media(max-width:520px){body.grayxon-auth-active #auth{height:100%!important;min-height:0!important;padding:0!important;align-items:stretch}body.grayxon-auth-active #auth .gx-login-shell{width:100%;height:100%!important;min-height:0!important;padding:clamp(22px,3.2vh,30px) 20px 24px;border-left:0;border-right:0;border-radius:0;box-shadow:none}#auth .gx-login-brand{height:64px;margin-bottom:18px}#auth .gx-login-subtitle{margin-bottom:20px!important}#auth .gx-login-shell .field input{min-height:52px}#auth #loginBtn{min-height:56px}}
-    @media(prefers-reduced-motion:reduce){#auth #loginBtn{transition:none}}
+    #auth .gx-login-footer{margin-top:22px;text-align:center;color:#717987;font-size:10px;letter-spacing:.16em}
+    @media(max-width:700px){
+      body.grayxon-auth-active #auth{background:rgba(2,4,8,.68)!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+      body.grayxon-auth-active #auth .gx-login-shell{width:100%;max-width:none;border-radius:0;border-left:0;padding:clamp(48px,8vh,72px) 22px 28px;box-shadow:none}
+      #auth .gx-login-brand{height:112px;width:min(100%,310px);margin-bottom:16px}
+      #auth .gx-login-subtitle{margin-bottom:20px!important}
+      #auth .gx-login-shell .field input{min-height:52px}
+      #auth #loginBtn{min-height:56px}
+    }
+    @media(prefers-reduced-motion:reduce){#auth,.gx-login-shell{animation:none!important}}
   </style>
-  <section class="gx-login-shell" aria-labelledby="gxLoginTitle">
+  <section class="gx-login-shell" aria-labelledby="gxLoginTitle" role="dialog" aria-modal="true">
+    <button type="button" class="gx-login-close" id="gxAuthCloseBtn" aria-label="Cerrar inicio de sesión" title="Cerrar">×</button>
     <div class="gx-login-brand"><img src="assets/grayxon-logo.png" alt="Grayxon Group"></div>
     <h1 id="gxLoginTitle" class="gx-login-title">Inicia sesión</h1>
     <p class="gx-login-subtitle">Accede a tu espacio en Grayxon</p>
     <div class="field"><label for="loginUser">Usuario o correo electrónico</label><input id="loginUser" autocomplete="username" placeholder="Tu usuario o correo" aria-label="Usuario o correo electrónico"></div>
     <div class="field"><label for="loginPass">Contraseña</label><input id="loginPass" type="password" autocomplete="current-password" placeholder="Tu contraseña" aria-label="Contraseña"></div>
     <div id="loginErr" class="error" role="alert" aria-live="polite"></div>
-    <button type="button" class="primary" id="loginBtn">Iniciar sesión</button>
     <div class="gx-login-options"><button type="button" class="secondary small" id="forgotPasswordBtn">¿Olvidaste tu contraseña?</button></div>
+    <button type="button" class="primary" id="loginBtn">Iniciar sesión</button>
     <div id="resetBox" class="hidden"><div class="muted small" style="margin-bottom:10px">Escribe tu correo para recibir un enlace de recuperación.</div><input id="resetEmail" type="email" autocomplete="email" placeholder="correo@ejemplo.com" aria-label="Correo para recuperar contraseña"><button class="secondary small" id="sendResetBtn" style="margin-top:10px">Enviar enlace</button><div id="resetErr" class="error" style="margin-top:8px" role="alert"></div></div>
     <p class="gx-login-contact">¿No tienes cuenta? <a href="https://wa.me/573126283007?text=Hola%20Grayxon%2C%20quiero%20informaci%C3%B3n%20para%20acceder%20al%20portal." target="_blank" rel="noopener noreferrer">Contáctanos</a></p>
     <div class="gx-login-footer">GRAYXON GROUP - LIVE</div>
   </section>`;
 }
+window.grayxonCloseAuthPanel=function(){
+  if(current!=='auth')return;
+  const background=window.grayxonAuthBackgroundPage||'home';
+  const state=window.history.state;
+  if(state?.page==='auth'&&state?.from&&window.history.length>1){window.history.back();return;}
+  const url=background==='home'?window.location.pathname+window.location.search:`${window.location.pathname}${window.location.search}#${background}`;
+  window.history.replaceState({page:background,gxPortalNav:true,from:null},'',url);
+  nav(background,false);
+};
 
 async function getProfile() {
   if (!session) return null;
@@ -7246,6 +7273,12 @@ function bind() {
   $('#mobileAdminOpen')?.addEventListener('click', () => { if(session) nav(profile?.role==='admin'?'admin':profile?.role==='manager'?'manager':'space'); else nav('auth'); });
   $$('#mobileNav [data-page]').forEach(b => b.addEventListener('click', () => $('#mobileNav')?.classList.remove('open')));
   $('#loginBtn')?.addEventListener('click', login);
+  $('#gxAuthCloseBtn')?.addEventListener('click',()=>window.grayxonCloseAuthPanel?.());
+  if(!window.__gxAuthDismissBound){
+    window.__gxAuthDismissBound=true;
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current==='auth')window.grayxonCloseAuthPanel?.();});
+    document.addEventListener('click',e=>{if(e.target?.id==='auth'&&current==='auth')window.grayxonCloseAuthPanel?.();});
+  }
   $('#forgotPasswordBtn')?.addEventListener('click',()=>$('#resetBox')?.classList.toggle('hidden'));
   $('#sendResetBtn')?.addEventListener('click',sendPasswordReset);
   $('#adminLogout')?.addEventListener('click', logout);
@@ -8230,6 +8263,7 @@ window.addEventListener('popstate', () => {
   if (current === 'payments') ensurePaymentsPage();
   if (current === 'events' && typeof ensureEventsPage === 'function') ensureEventsPage();
 
+  if(current==='auth'&&!window.grayxonAuthBackgroundPage)window.grayxonAuthBackgroundPage='home';
   document.body.dataset.grayxonPage = current;
   document.body.classList.toggle('grayxon-live-training-active', current === 'live-training');
   document.body.classList.toggle('grayxon-auth-active', current === 'auth');
@@ -8237,7 +8271,7 @@ window.addEventListener('popstate', () => {
 
   // Mantener el mismo aislamiento que nav(): incluye Mi equipo y páginas dinámicas.
   document.querySelectorAll('main.wrap > .page, main.wrap > .page-section').forEach(el => {
-    const active = el.id === current;
+    const active = el.id === current || (current === 'auth' && el.id === window.grayxonAuthBackgroundPage);
     el.classList.toggle('hidden', !active);
     el.hidden = !active;
     if (active) {
@@ -8254,7 +8288,7 @@ window.addEventListener('popstate', () => {
   Promise.resolve(render()).then(()=>updateCreatorBackButton(current)).catch(e=>console.warn('Back navigation render:',e));
   updateCreatorSpaceFloat();
   updateCreatorTopNav();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, current==='auth'?(window.grayxonAuthScrollY||0):0);
 });
 
 async function handleGrayxonDeepLinkUrl(urlValue) {
