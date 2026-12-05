@@ -48,6 +48,7 @@ revoke all on public.gx_mailbox_recipients from public, anon, authenticated;
 revoke all on public.gx_mailbox_files from public, anon, authenticated;
 grant select, insert on public.gx_mailbox_messages to authenticated;
 grant update(status, sent_at) on public.gx_mailbox_messages to authenticated;
+grant delete on public.gx_mailbox_messages to authenticated;
 grant select, insert on public.gx_mailbox_recipients to authenticated;
 grant update(read_at) on public.gx_mailbox_recipients to authenticated;
 grant select, insert on public.gx_mailbox_files to authenticated;
@@ -72,7 +73,11 @@ with check (
 create policy gx_mailbox_messages_update_sender_status
 on public.gx_mailbox_messages for update to authenticated
 using (sender_id = (select auth.uid()) and (public.is_admin() or public.is_manager()))
-with check (sender_id = (select auth.uid()) and status in ('draft','sent'));
+with check (sender_id = (select auth.uid()) and status = 'sent' and sent_at is not null);
+
+create policy gx_mailbox_messages_delete_own_draft
+on public.gx_mailbox_messages for delete to authenticated
+using (sender_id = (select auth.uid()) and status = 'draft');
 
 create policy gx_mailbox_recipients_select_related
 on public.gx_mailbox_recipients for select to authenticated
@@ -163,3 +168,18 @@ with check (
 
 -- No se crean políticas UPDATE/DELETE para creadores ni se modifican
 -- profiles, managers, teams, notifications, gx_tasks o gx_creator_deliveries.
+
+
+-- Limpieza limitada: el remitente solo puede borrar objetos de su propio
+-- borrador, usando la Storage API (nunca DELETE directo sobre storage.objects).
+create policy gx_mailbox_storage_delete_own_draft
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'gx-mailbox-files'
+  and exists (
+    select 1 from public.gx_mailbox_messages m
+    where m.id = ((storage.foldername(name))[1])::uuid
+      and m.sender_id = (select auth.uid())
+      and m.status = 'draft'
+  )
+);
