@@ -1939,7 +1939,7 @@ function authTpl() {
     <div class="gx-login-options"><button type="button" class="secondary small" id="forgotPasswordBtn">¿Olvidaste tu contraseña?</button></div>
     <div id="resetBox" class="hidden"><div class="muted small" style="margin-bottom:10px">Escribe tu correo para recibir un enlace de recuperación.</div><input id="resetEmail" type="email" autocomplete="email" placeholder="correo@ejemplo.com" aria-label="Correo para recuperar contraseña"><button class="secondary small" id="sendResetBtn" style="margin-top:10px">Enviar enlace</button><div id="resetErr" class="error" style="margin-top:8px" role="alert"></div></div>
     <p class="gx-login-contact">¿No tienes cuenta? <a href="https://wa.me/573126283007?text=Hola%20Grayxon%2C%20quiero%20informaci%C3%B3n%20para%20acceder%20al%20portal." target="_blank" rel="noopener noreferrer">Contáctanos</a></p>
-    <div class="gx-login-footer">GRAYXON GROUP · LIVE</div>
+    <div class="gx-login-footer">GRAYXON GROUP - LIVE</div>
   </section>`;
 }
 
