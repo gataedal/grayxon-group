@@ -1297,8 +1297,12 @@ function updateCreatorBackButton(page=current) {
       calendar:'GRAYXON · CALENDARIO',
       benefits:'GRAYXON · BENEFICIOS'
     };
-    const headerContent=anchor.firstElementChild?.tagName==='DIV'?anchor.firstElementChild:anchor;
-    let kicker=headerContent.querySelector('.live-training-kicker,.gx-creator-section-kicker,.eyebrow,.gxev-eyebrow,.library-eyebrow');
+    // Trabajar sobre el encabezado completo permite detectar el propio .eyebrow
+    // cuando este es el primer hijo (por ejemplo, en GRAYXON · PAGOS).
+    const headerContent=anchor;
+    const kickerSelector='.live-training-kicker,.gx-creator-section-kicker,.eyebrow,.gxev-eyebrow,.library-eyebrow';
+    const kickers=[...(headerContent.matches?.(kickerSelector)?[headerContent]:[]),...headerContent.querySelectorAll(kickerSelector)];
+    let kicker=kickers[0]||null;
     const title=headerContent.querySelector('h1,h2');
     const description=headerContent.querySelector('p');
     if(!kicker){
@@ -1306,6 +1310,9 @@ function updateCreatorBackButton(page=current) {
       if(title?.parentElement)title.parentElement.insertBefore(kicker,title);
       else headerContent.insertBefore(kicker,headerContent.firstChild);
     }
+    // El encabezado debe tener una sola línea de marca: conservar la primera
+    // (la superior) y retirar los kickers repetidos dentro del mismo encabezado.
+    kickers.slice(1).forEach(duplicate=>duplicate.remove());
     kicker.classList.add('gx-creator-section-kicker');
     kicker.textContent=sectionLabels[sectionKey]||'GRAYXON · '+String(sectionKey||'PORTAL').replace(/-/g,' ').toUpperCase();
     if(title)title.classList.add('gx-creator-section-title');
