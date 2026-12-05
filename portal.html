@@ -2727,3 +2727,63 @@ body.gx-internal-session header.top #gxInternalMenuTrigger svg{
 
 <script src="grayxon-vault.js?v=13"></script>
 <script src="mailbox.js?v=11"></script>
+
+
+<style id="gx-creator-header-spacing-final-v1">
+/* Corrección exclusiva del encabezado de creadores: botones compactos y juntos. */
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger,
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn{
+  position:absolute!important;
+  top:50%!important;
+  box-sizing:border-box!important;
+  display:grid!important;
+  place-items:center!important;
+  width:40px!important;
+  min-width:40px!important;
+  max-width:40px!important;
+  height:40px!important;
+  min-height:40px!important;
+  max-height:40px!important;
+  flex:0 0 40px!important;
+  margin:0!important;
+  padding:0!important;
+  border:1px solid #20c5d0!important;
+  border-radius:12px!important;
+  background:#0d1014!important;
+  color:#edf5f7!important;
+  box-shadow:none!important;
+  transform:translateY(-50%)!important;
+  transition:none!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger{
+  right:12px!important;
+  left:auto!important;
+  z-index:4!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn{
+  right:64px!important;
+  left:auto!important;
+  z-index:3!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn .notification-bell,
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn .notification-bell svg,
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger svg{
+  display:grid!important;
+  place-items:center!important;
+  width:22px!important;
+  height:22px!important;
+  transform:none!important;
+  filter:none!important;
+  color:#edf5f7!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn .notification-badge{
+  top:-5px!important;
+  right:-5px!important;
+  background:#20c5d0!important;
+  color:#071114!important;
+}
+@media(max-width:650px){
+  body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger{right:10px!important}
+  body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn{right:62px!important}
+}
+</style>
