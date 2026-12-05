@@ -16,12 +16,13 @@
 
   function injectStyles() {
     if (!document.querySelector('link[data-gx-mailbox-css]')) {
-      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=3'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
+      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=4'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
     }
   }
   function ensureButton() {
     if (!state.backendReady || !authorized()) { $('#gxMailboxOpen')?.remove(); return; }
-    if ($('#gxMailboxOpen')) return;
+    const existing=$('#gxMailboxOpen');
+    if (existing) { if (existing.parentElement!==document.body) document.body.appendChild(existing); return; }
     const b=document.createElement('button');
     b.type='button'; b.id='gxMailboxOpen'; b.className='gx-mailbox-open';
     b.setAttribute('aria-label','Mi bandeja'); b.title='Mi bandeja';
