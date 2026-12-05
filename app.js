@@ -882,7 +882,7 @@ function ensurePaymentsPage(){
   let el=$('#payments');
   if(el)return el;
   el=document.createElement('section');
-  el.id='payments'; el.className='hidden page-section';
+  el.id='payments'; el.className='page hidden page-section';
   const pageContainer=$('#home')?.parentElement||document.body;
   pageContainer.appendChild(el);
   return el;
@@ -1046,7 +1046,7 @@ function ensureLiveTrainingPage() {
 
   el = document.createElement('section');
   el.id = 'live-training';
-  el.className = 'hidden page-section';
+  el.className = 'page hidden page-section';
 
   // Keep Entrenamientos inside the same page container as the existing portal sections.
   // This prevents the section from being pushed below the main viewport/footer.
@@ -1425,7 +1425,7 @@ function nav(p, push = true) {
   // Hide every portal page robustly.
   // Todas las secciones directas del portal se aíslan, incluso si un módulo
   // registra una página adicional que no está en la lista de navegación principal.
-  document.querySelectorAll('main.wrap > .page').forEach(el => {
+  document.querySelectorAll('main.wrap > .page, main.wrap > .page-section').forEach(el => {
     const id = el.id;
     const isActive = id === p;
     el.classList.toggle('hidden', !isActive);
@@ -4384,13 +4384,19 @@ async function enterCreatorLiveTraining(training){
   updateCreatorSpaceFloat();
   updateCreatorTopNav();
   document.body.classList.add('grayxon-live-training-active');
-  const pages=['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'];
+  const pages=['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','my-team','force-password'];
   pages.forEach(id=>{
     const node=$('#'+id); if(!node)return;
     const active=id==='live-training';
     node.classList.toggle('hidden',!active);
     node.hidden=!active;
-    if(active) node.removeAttribute('aria-hidden'); else node.setAttribute('aria-hidden','true');
+    if(active){
+      node.removeAttribute('aria-hidden');
+      node.style.removeProperty('display');
+    }else{
+      node.setAttribute('aria-hidden','true');
+      node.style.setProperty('display','none','important');
+    }
   });
   const spaceEl=$('#space');
   if(spaceEl){spaceEl.hidden=true;spaceEl.classList.add('hidden');spaceEl.style.setProperty('display','none','important');}
