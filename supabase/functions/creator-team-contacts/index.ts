@@ -10,7 +10,7 @@ function json(data: unknown, status = 200) {
 }
 function normalizePhone(value: string | null | undefined, country?: string | null) {
   const raw = String(value || "").trim();
-  const digits = raw.replace(/\\D/g, "");
+  const digits = raw.replace(/\D/g, "");
   if (!digits) return null;
   if (raw.startsWith("+")) return "+" + digits;
   if (country === "CO" && digits.length === 10) return "+57" + digits;
