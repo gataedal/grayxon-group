@@ -243,8 +243,9 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
  const cached=readAnnouncementCache(uid);
  if(cached?.items?.length)renderAnnouncements(host,cached.items);
  const cacheFresh=!!cached&&Date.now()-cached.savedAt<ANNOUNCEMENT_CACHE_TTL;
- const cachedImageNeedsRenewal=!!cached?.items?.some(item=>item.imagePath&&Number(item.imageExpiresAt||0)<=Date.now()+15000);
- if(cacheFresh&&!cachedImageNeedsRenewal)return;
+ const cachedImagesReady=!!cached?.items?.every(item=>Object.prototype.hasOwnProperty.call(item,'imagePath')&&(!item.imagePath||(item.imageUrl&&Number(item.imageExpiresAt||0)>Date.now()+15000)));
+ // Un caché antiguo sin metadatos de imagen no puede impedir que consultemos los adjuntos actuales.
+ if(cacheFresh&&cachedImagesReady)return;
  if(announcementRequest)return announcementRequest;
  announcementRequest=(async()=>{
   try{
@@ -260,9 +261,9 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
    const pendingImages=items.filter(item=>item.imagePath&&!(item.imageUrl&&item.imageExpiresAt>Date.now()+15000));
    await Promise.all(pendingImages.map(async item=>{
     try{
-     const {data:urlData,error:urlError}=await sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(item.imagePath,300,{download:false});
+     const {data:urlData,error:urlError}=await sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(item.imagePath,3600,{download:false});
      if(urlError||!urlData?.signedUrl)return;
-     item.imageUrl=urlData.signedUrl;item.imageExpiresAt=Date.now()+280000;
+     item.imageUrl=urlData.signedUrl;item.imageExpiresAt=Date.now()+3480000;
      const card=host.querySelector('[data-gx-announcement-open="'+CSS.escape(String(item.id))+'"]');
      if(card&&!card.querySelector('img')){const img=document.createElement('img');img.src=item.imageUrl;img.alt='';img.loading='eager';img.fetchPriority='high';img.decoding='async';card.prepend(img);}
     }catch(imageError){console.warn('Imagen de comunicado:',imageError?.message||imageError);}
