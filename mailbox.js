@@ -171,9 +171,11 @@
       for(let i=0;i<files.length;i++){
         const f=files[i],safe=f.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100),path=messageId+'/'+crypto.randomUUID()+'-'+safe;
         feedback.textContent='Subiendo '+(i+1)+' de '+files.length+'…';
+        // Registrar la ruta antes de la petición: cubre timeouts donde el servidor
+        // alcanza a guardar el objeto pero el navegador no recibe la confirmación.
+        uploadedPaths.push(path);
         const {error}=await sb.storage.from(BUCKET).upload(path,f,{upsert:false,contentType:f.type||'application/octet-stream'});
         if(error)throw error;
-        uploadedPaths.push(path);
         metadata.push({message_id:messageId,uploaded_by:userId(),storage_path:path,file_name:f.name,mime_type:f.type||'application/octet-stream',size_bytes:f.size});
       }
       const fileInsert=await sb.from('gx_mailbox_files').insert(metadata);if(fileInsert.error)throw fileInsert.error;
@@ -185,15 +187,20 @@
       await render();
     } catch(error) {
       console.error('Buzón envío:',error);
+      let cleanupFailed=false;
       if(messageId){
         if(uploadedPaths.length){
           const cleanup=await sb.storage.from(BUCKET).remove(uploadedPaths);
-          if(cleanup.error)console.error('Buzón: no se pudieron limpiar archivos temporales',cleanup.error);
+          if(cleanup.error){cleanupFailed=true;console.error('Buzón: no se pudieron limpiar archivos temporales',cleanup.error);}
         }
-        const discard=await sb.from('gx_mailbox_messages').delete().eq('id',messageId).eq('sender_id',userId()).eq('status','draft');
-        if(discard.error)console.error('Buzón: no se pudo descartar el borrador',discard.error);
+        // Si Storage no confirma la limpieza, conservar el borrador como ancla
+        // privada para permitir una limpieza posterior; no dejar objetos huérfanos.
+        if(!cleanupFailed){
+          const discard=await sb.from('gx_mailbox_messages').delete().eq('id',messageId).eq('sender_id',userId()).eq('status','draft');
+          if(discard.error)console.error('Buzón: no se pudo descartar el borrador',discard.error);
+        }
       }
-      feedback.textContent='No se pudo completar el envío: '+(error?.message||'Error inesperado')+'. Se intentó limpiar el borrador y sus archivos temporales.';
+      feedback.textContent='No se pudo completar el envío: '+(error?.message||'Error inesperado')+'. '+(cleanupFailed?'El borrador se conservó de forma privada porque Storage no confirmó la limpieza.':'Se intentó limpiar el borrador y sus archivos temporales.');
     } finally { if(button.isConnected){button.disabled=false;button.textContent='Enviar archivos';} }
   }
   async function handleChange(e) {
