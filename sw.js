@@ -1,4 +1,4 @@
-/* Grayxon Academy · Web Push Service Worker v51 · internal request deep links + dedupe */
+/* Grayxon Academy · Web Push Service Worker v52 · internal request deep links + dedupe */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
@@ -8,6 +8,13 @@ function resolveTarget(data) {
   const raw = data?.link_target || data?.linkTarget || nested?.link_target || nested?.linkTarget || data?.url || nested?.url || data?.notification?.data?.url || page || '';
   const value = String(raw || '');
   const uuidMatch = value.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+
+  // Buzón notifications open the recipient's inbox and exact message.
+  if (page === 'mailbox') {
+    const messageId = String(data?.link_target || data?.linkTarget || nested?.link_target || nested?.linkTarget || value || '');
+    const targetQuery = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(messageId) ? `&target=${encodeURIComponent(messageId)}` : '';
+    return `./portal.html?grayxonPush=1&page=mailbox${targetQuery}#mailbox`;
+  }
 
   // Grayxon Trabajo notifications open the isolated internal workspace.
   if (page === 'grayxon-trabajo') {
