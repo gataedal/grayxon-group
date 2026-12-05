@@ -4596,6 +4596,20 @@ async function creatorTrainingsTpl(){
         .creator-training-history-card{align-items:flex-start;padding:13px}
         .creator-training-history-duration{max-width:100px;font-size:11px}
       }
+      /* Final mobile overrides: preserve the compact two-column card grid. */
+      @media(max-width:680px){
+        .creator-training-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+        .creator-training-card{min-height:0;padding:13px;gap:8px;border-radius:15px}
+        .creator-training-card h3,.creator-training-card-scheduled h3{font-size:15px;line-height:1.25}
+        .creator-training-instructor{font-size:11px;line-height:1.35}
+        .creator-training-description{font-size:12px;line-height:1.45}
+        .creator-training-join{min-height:38px;padding:8px 6px;font-size:11px;line-height:1.25;white-space:normal}
+        .creator-training-tab{min-width:0;gap:4px;padding:7px 3px;font-size:clamp(10px,2.8vw,11px)}
+        .creator-training-tab>span:first-child{min-width:0;white-space:nowrap}
+        .creator-training-tab-count{flex:0 0 18px;min-width:18px;width:18px;height:18px;padding:0;font-size:10px}
+        .creator-training-empty-card{min-height:104px!important;padding:12px!important}
+        .creator-training-empty-card p{font-size:11px;line-height:1.4}
+      }
     `;
     document.head.appendChild(style);
   }
