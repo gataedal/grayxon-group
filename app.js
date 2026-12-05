@@ -1463,6 +1463,17 @@ function nav(p, push = true) {
   window.scrollTo(0,0);
   if(typeof window.refreshGrayxonBottomActive==='function') setTimeout(window.refreshGrayxonBottomActive,0);
 }
+window.grayxonOpenProfileAvatarPicker=function(){
+  if(!session){nav('auth');return;}
+  nav('profile');
+  let attempts=0;
+  const openPicker=()=>{
+    const input=document.querySelector('#profile #profileAvatar');
+    if(input){input.click();return;}
+    if(attempts++<120)requestAnimationFrame(openPicker);
+  };
+  requestAnimationFrame(openPicker);
+};
 
 window.grayxonNavigateToDashboard = function(){
   if(!session){ nav('auth'); return; }
