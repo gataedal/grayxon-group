@@ -2274,6 +2274,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
     </div>`;
     bind();
     if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
+    gxMissionsRefreshUnreadBadge().catch(()=>{});
   }
 
   const safe=async(promise,fallback,ms=2200)=>{
