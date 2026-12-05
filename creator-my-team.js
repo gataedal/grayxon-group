@@ -14,10 +14,10 @@
     const avatar=kind==='agency'?'./assets/grayxon-logo.png':person?.avatar_url||'';
     const phone=person?.phone||(kind==='agency'?AGENCY_PHONE:'');
     const href=phoneHref(phone);
-    return \`<article class="gx-my-team-card gx-my-team-\${kind}">
-      <div class="gx-my-team-avatar">\${avatar?\`<img src="\${esc(avatar)}" alt="" loading="lazy" onerror="this.remove()">\`:\`<span>\${esc(initials(name))}</span>\`}</div>
-      <div class="gx-my-team-copy"><span class="gx-my-team-role">\${esc(role)}</span><h2>\${esc(name)}</h2></div>
-      \${href?\`<a class="gx-my-team-whatsapp" href="\${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="Contactar a \${esc(name)} por WhatsApp"><span aria-hidden="true">◉</span><span>WhatsApp</span></a>\`:'<span class="gx-my-team-no-contact">Contacto no disponible</span>'}
+    return \`<article class="gx-my-team-card gx-my-team-${kind}">
+      <div class="gx-my-team-avatar">${avatar?\`<img src="${esc(avatar)}" alt="" loading="lazy" onerror="this.remove()">\`:\`<span>${esc(initials(name))}</span>\`}</div>
+      <div class="gx-my-team-copy"><span class="gx-my-team-role">${esc(role)}</span><h2>${esc(name)}</h2></div>
+      ${href?\`<a class="gx-my-team-whatsapp" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="Contactar a ${esc(name)} por WhatsApp"><span aria-hidden="true">◉</span><span>WhatsApp</span></a>\`:'<span class="gx-my-team-no-contact">Contacto no disponible</span>'}
     </article>\`;
   }
   function styles(){
@@ -52,7 +52,7 @@
       const client=window.GRAYXON_SUPABASE_CLIENT;const config=window.GRAYXON_CONFIG||{};
       const {data,error}=await client.auth.getSession();const token=data?.session?.access_token;
       if(error||!token)throw new Error('Tu sesión no está disponible. Vuelve a iniciar sesión.');
-      const response=await fetch(\`\${config.SUPABASE_URL}/functions/v1/\${FUNCTION_NAME}\`,{method:'GET',headers:{'apikey':config.SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+token}});
+      const response=await fetch(\`${config.SUPABASE_URL}/functions/v1/${FUNCTION_NAME}\`,{method:'GET',headers:{'apikey':config.SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+token}});
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error||'No fue posible cargar los contactos del equipo.');
       return result;
