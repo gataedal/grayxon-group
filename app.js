@@ -957,7 +957,7 @@ async function gxPaymentsPage(targetElement=null){
  const el=targetElement||ensurePaymentsPage();
  if(!session?.user?.id){el.innerHTML='<div class="card"><h2>Pagos</h2><p>Inicia sesión para consultar esta sección.</p></div>';return;}
  const isAdmin=profile?.role==='admin';
- el.innerHTML=`<div class="gx-payments-wrap"><div class="gx-payments-head"><div class="eyebrow">GRAYXON GROUP · PAGOS</div><h1>${isAdmin?'Gestión de pagos':'Mis pagos'}</h1><p class="muted">${isAdmin?'Registra pagos con conceptos múltiples, TRM, métricas y comprobantes.':'Consulta tus liquidaciones y comprobantes privados.'}</p></div><div id="gxPaymentsContent"><div class="card">Cargando pagos…</div></div></div>`;
+ el.innerHTML=`<div class="gx-payments-wrap"><div class="gx-payments-head"><div class="eyebrow" style="color:#25dce1">${isAdmin?'GRAYXON GROUP · PAGOS':'GRAYXON · PAGOS'}</div>${isAdmin?'<h1>Gestión de pagos</h1><p class="muted">Registra pagos con conceptos múltiples, TRM, métricas y comprobantes.</p>':''}</div><div id="gxPaymentsContent"><div class="card">Cargando pagos…</div></div></div>`;
  const [{data:payments,error:pe},{data:users,error:ue}]=await Promise.all([
   sb.from('gx_payments').select('*').order('created_at',{ascending:false}).limit(300),
   isAdmin?sb.from('profiles').select('id,full_name,username,role,active').eq('active',true).order('username'):sb.from('profiles').select('id,username,full_name,role').eq('id',session.user.id)
@@ -7992,6 +7992,35 @@ window.addEventListener('popstate', () => {
   if (page === 'live-training') ensureLiveTrainingPage();
   current = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events'].includes(page) ? page : 'home';
   document.body.dataset.grayxonPage = current;
+  document.body.classList.toggle('grayxon-live-training-active', current === 'live-training');
+  document.body.classList.toggle('grayxon-auth-active', current === 'auth');
+  document.documentElement.classList.toggle('grayxon-auth-active', current === 'auth');
+  const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'];
+  pages.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const active = id === current;
+    el.classList.toggle('hidden', !active);
+    el.hidden = !active;
+    if (active) el.removeAttribute('aria-hidden');
+    else el.setAttribute('aria-hidden','true');
+  });
+  const spaceEl = document.getElementById('space');
+  if (spaceEl) {
+    if (current === 'live-training') {
+      spaceEl.hidden = true;
+      spaceEl.setAttribute('aria-hidden','true');
+      spaceEl.classList.add('hidden');
+      spaceEl.style.setProperty('display','none','important');
+    } else if (current === 'space') {
+      spaceEl.hidden = false;
+      spaceEl.removeAttribute('aria-hidden');
+      spaceEl.classList.remove('hidden');
+      spaceEl.style.removeProperty('display');
+    }
+  }
+  if (current !== 'live-training' && (gxLiveKitRoom || gxLiveKitCleanup)) cleanupGrayxonLiveCall();
+  updateCreatorBackButton(current);
   Promise.resolve(render()).then(()=>updateCreatorBackButton(current)).catch(e=>console.warn('Back navigation render:',e));
   updateCreatorSpaceFloat();
   updateCreatorTopNav();
