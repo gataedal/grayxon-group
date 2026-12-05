@@ -191,10 +191,20 @@ async function showGrayxonPushPrompt(){
 
   const wrap=document.createElement('div');
   wrap.id='grayxonPushPrompt';
-  wrap.innerHTML=`<div style="position:fixed;inset:auto 14px 14px 14px;z-index:10000;display:flex;justify-content:center;pointer-events:none">
-    <div class="card" style="width:min(520px,100%);padding:18px 18px 16px;border:1px solid rgba(254,44,85,.24);box-shadow:0 18px 55px rgba(0,0,0,.48);pointer-events:auto;background:rgba(15,17,21,.98)">
-      <div style="display:flex;gap:13px;align-items:flex-start"><div style="font-size:28px;line-height:1">🔔</div><div style="flex:1"><div class="eyebrow">GRAYXON · AVISOS</div><h3 style="margin:5px 0 5px">Activa las notificaciones</h3><p class="muted small" style="margin:0;line-height:1.55">Recibe en tu celular avisos de entrenamientos, tareas y novedades de Grayxon, incluso cuando no estés dentro del portal.</p></div></div>
-      <div class="inline" style="margin-top:14px;justify-content:flex-end"><button type="button" class="secondary small" id="closeGrayxonPushPrompt">Ahora no</button><button type="button" class="primary small" id="activateGrayxonPushPrompt">🔔 Activar</button></div>
+  wrap.innerHTML=`<div style="position:fixed;top:190px;right:12px;z-index:10000;display:flex;justify-content:flex-end;width:calc(100vw - 24px);pointer-events:none">
+    <div class="card" style="box-sizing:border-box;width:min(350px,100%);padding:10px 12px;border:1px solid rgba(78,213,226,.42);border-radius:16px;background:rgba(13,16,21,.96);box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 18px rgba(48,196,210,.09);backdrop-filter:blur(14px);pointer-events:auto">
+      <div style="display:flex;gap:10px;align-items:center;min-width:0">
+        <div aria-hidden="true" style="display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(78,213,226,.32);border-radius:11px;background:rgba(35,157,174,.14);color:#8debf1;font-size:21px;line-height:1">♧</div>
+        <div style="flex:1;min-width:0">
+          <div class="eyebrow" style="font-size:9px;letter-spacing:.16em">GRAYXON · AVISOS</div>
+          <h3 style="margin:3px 0 2px;font-size:14px;line-height:1.2">Activa las notificaciones</h3>
+          <p class="muted small" style="margin:0;font-size:11px;line-height:1.35">Recibe avisos de entrenamientos, tareas y novedades de Grayxon.</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:flex-end;gap:7px;margin-top:8px">
+        <button type="button" class="primary small" id="activateGrayxonPushPrompt" style="min-height:30px;padding:5px 14px;border-radius:10px;font-size:12px">Activar</button>
+        <button type="button" class="secondary small" id="closeGrayxonPushPrompt" aria-label="Cerrar aviso" title="Cerrar" style="display:inline-flex;align-items:center;justify-content:center;width:30px;min-width:30px;height:30px;padding:0;border-radius:10px;font-size:19px;line-height:1">×</button>
+      </div>
     </div>
   </div>`;
   document.body.appendChild(wrap);
