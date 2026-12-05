@@ -144,7 +144,7 @@
   }
   function fileMarkup(f) {
     const icon=String(f.mime_type||'').startsWith('video/')?'▶':String(f.mime_type||'').startsWith('image/')?'▧':f.mime_type==='application/pdf'?'PDF':'▤';
-    return '<button type="button" class="gx-mailbox-file" data-mail-file="'+esc(f.id)+'" data-mail-path="'+esc(f.storage_path)+'" data-mail-name="'+esc(f.file_name)+'" data-mail-mime="'+esc(f.mime_type)+'"><span class="gx-mailbox-file-icon">'+icon+'</span><span class="gx-mailbox-file-copy"><strong>'+esc(f.file_name)+'</strong><small>'+esc(fmtSize(f.size_bytes))+'</small></span><span class="gx-mailbox-download">↧</span></button>';
+    return '<div class="gx-mailbox-file"><span class="gx-mailbox-file-icon">'+icon+'</span><span class="gx-mailbox-file-copy"><strong>'+esc(f.file_name)+'</strong><small>'+esc(fmtSize(f.size_bytes))+'</small></span><button type="button" class="gx-mailbox-view-file" data-mail-file="'+esc(f.id)+'" data-mail-path="'+esc(f.storage_path)+'" data-mail-name="'+esc(f.file_name)+'" data-mail-mime="'+esc(f.mime_type)+'">Ver</button></div>';
   }
   function recipientPickerMarkup() {
     const q=String(state.recipientQuery||'').trim().toLocaleLowerCase('es');
@@ -310,7 +310,7 @@
         if(mime.startsWith('image/')||mime.startsWith('video/')||mime==='application/pdf'){
           const viewer=document.createElement('div');viewer.className='gx-mailbox-viewer';
           const content=mime.startsWith('image/')?'<img src="'+esc(url)+'" alt="'+esc(name)+'">':mime.startsWith('video/')?'<video controls playsinline src="'+esc(url)+'"></video>':'<iframe title="'+esc(name)+'" src="'+esc(url)+'"></iframe>';
-          viewer.innerHTML='<div class="gx-mailbox-viewer-panel"><button type="button" class="gx-mailbox-viewer-close">Cerrar</button>'+content+'<a href="'+esc(downloadUrl)+'" target="_blank" rel="noopener">Descargar</a></div>';
+          viewer.innerHTML='<div class="gx-mailbox-viewer-panel"><div class="gx-mailbox-viewer-toolbar"><button type="button" class="gx-mailbox-viewer-close">Cerrar</button><a class="gx-mailbox-viewer-download" href="'+esc(downloadUrl)+'" target="_blank" rel="noopener" download="'+esc(name)+'">Descargar</a></div>'+content+'</div>';
           viewer.addEventListener('click',ev=>{if(ev.target===viewer||ev.target.closest('.gx-mailbox-viewer-close'))viewer.remove();});
           document.body.appendChild(viewer);
         } else {const a=document.createElement('a');a.href=downloadUrl;a.target='_blank';a.rel='noopener';a.click();}
