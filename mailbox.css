@@ -60,3 +60,19 @@ header.top #gxMailboxOpen{position:absolute!important;right:100px!important;top:
 body.gx-mailbox-open-state{overflow:hidden}
 @media(max-width:640px){.gx-mailbox-modal{padding:0;align-items:stretch}.gx-mailbox-dialog{width:100%;max-height:100dvh;height:100dvh;border:0;border-radius:0}.gx-mailbox-head{padding:16px 18px}.gx-mailbox-content{padding:15px}.gx-mailbox-card{padding:13px}.gx-mailbox-files{grid-template-columns:1fr}.gx-mailbox-form-actions{align-items:stretch;flex-direction:column}.gx-mailbox-send{width:100%}}
 @media(prefers-reduced-motion:reduce){.gx-mailbox-spinner{animation:none}}
+
+/* El encabezado móvil de creadores reserva el espacio entre campana y menú. */
+body.grayxon-creator-session.gx-bottom-nav-authenticated header.top #gxMailboxOpen{
+  right:104px!important;
+  width:30px!important;
+  min-width:30px!important;
+  height:34px!important;
+}
+@media(min-width:651px){
+  body.grayxon-creator-session.gx-bottom-nav-authenticated header.top #gxMailboxOpen{
+    right:104px!important;
+    width:30px!important;
+    min-width:30px!important;
+    height:36px!important;
+  }
+}
