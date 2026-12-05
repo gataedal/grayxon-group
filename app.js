@@ -2342,7 +2342,9 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
     ${gxCreatorRecentAnnouncementsMarkup()}
   </div>`;
   bind();
-  // Próximas actividades se monta exclusivamente desde creator-home-agenda.js.
+  // Montar explícitamente el widget después de pintar el dashboard del creador.
+  // Así no depende de que el observador detecte el momento exacto del render.
+  if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities failed:',error));
   if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
   refreshLiveTrainingCard();
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },300);
