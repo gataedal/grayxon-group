@@ -58,7 +58,8 @@
   }
   async function open(targetMessageId=null) {
     if(!authorized())return;
-    if(targetMessageId) { state.targetMessageId=String(targetMessageId); state.activeTab=role()==='creator'?'inbox':'inbox'; }
+    if(targetMessageId) { state.targetMessageId=String(targetMessageId); state.activeTab='inbox'; }
+    else { state.targetMessageId=null; }
     injectStyles(); ensureModal(); state.open=true;
     const modal=$('#gxMailboxModal'); modal.hidden=false; document.body.classList.add('gx-mailbox-open-state');
     await render();
