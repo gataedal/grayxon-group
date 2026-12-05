@@ -21,7 +21,7 @@ let grayxonInitPromise = null;
 // el login antes de recuperar la sesión. Solo guarda ruta e ID, nunca tokens.
 const GRAYXON_PENDING_PUSH_INTENT_KEY = 'grayxon_pending_push_intent_v1';
 function saveGrayxonPushIntent(page, target='') {
-  const allowed = ['home','benefits','space','manager','training','live-training','missions','profile','admin','announcements','payments','events'];
+  const allowed = ['home','benefits','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','my-team'];
   if (!allowed.includes(String(page || ''))) return;
   try {
     localStorage.setItem(GRAYXON_PENDING_PUSH_INTENT_KEY, JSON.stringify({
@@ -1372,7 +1372,7 @@ function updateCreatorBackButton(page=current) {
 }
 function nav(p, push = true) {
   const thisNav = ++navGeneration;
-  const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'];
+  const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','my-team','force-password'];
   if (!pages.includes(p)) p = 'home';
   if (p === 'events' && typeof ensureEventsPage === 'function') ensureEventsPage();
   if (p === 'force-password' && !session) p = 'auth';
@@ -1598,6 +1598,7 @@ async function render(){
   if(current==='live-training')await liveTrainingTpl();
   if(current==='missions')await missionsTpl();
   if(current==='profile'){ $('#profile').innerHTML=await profileTpl(); }
+  if(current==='my-team' && typeof window.grayxonRenderMyTeam==='function') await window.grayxonRenderMyTeam();
   ensureInternalDashboardStyles(); bind(); updateHeaderAccessUI(); if(current==='profile') ensureCreatorNotificationMenuAction(); updateProfileBadge(); updateNotificationsUI(); updateCreatorSpaceFloat(); updateCreatorTopNav(); updateCreatorBackButton(current);
   if(session && ['space','manager','admin'].includes(current)) gxRefreshAnnouncementUnreadCount();
   $$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===current || (b.dataset.page==='space' && current==='manager')));
