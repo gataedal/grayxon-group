@@ -873,10 +873,10 @@ body.gx-internal-session header.top #mobileProfile img{
   copy.className='gx-internal-drawer-profile-copy';
   const title=document.createElement('strong');
   title.className='gx-internal-drawer-profile-title';
-  title.textContent=document.getElementById('gxInternalUserName')?.textContent?.trim()||'Mi perfil';
+  title.textContent='Mi perfil';
   const subtitle=document.createElement('small');
   subtitle.className='gx-internal-drawer-profile-subtitle';
-  subtitle.textContent=document.getElementById('gxInternalUserRole')?.textContent?.trim()||'Ver y configurar mi cuenta';
+  subtitle.textContent='Ver y configurar mi cuenta';
   copy.append(title,subtitle);
   const edit=document.createElement('button');
   edit.type='button';
