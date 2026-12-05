@@ -1249,23 +1249,25 @@ function isCreatorSession(){
 
 function updateCreatorBackButton(page=current) {
   const existing=document.getElementById('gxCreatorBackButton');
+  const deliveriesScreen=document.getElementById('gxCreatorDeliveriesScreen');
+  const isDeliveriesOpen=!!(deliveriesScreen&&!deliveriesScreen.hidden);
   const role=profile?.role;
   const isDashboard=page==='home'||page==='space'&&role==='creator'||
     page==='admin'&&role==='admin'&&adminView==='dashboard'||
     page==='manager'&&role==='manager'&&managerView==='dashboard';
-  if(isDashboard){
+  if(isDashboard&&!isDeliveriesOpen){
     if(existing){existing.parentElement?.classList.remove('gx-portal-back-anchor');existing.remove();}
     return;
   }
 
-  const active=document.getElementById(page);
+  const active=isDeliveriesOpen?deliveriesScreen:document.getElementById(page);
   if(!active||active.hidden||active.classList.contains('hidden')){
     if(existing){existing.parentElement?.classList.remove('gx-portal-back-anchor');existing.remove();}
     return;
   }
 
-  const heading=active.querySelector('h1,h2');
-  const anchor=heading?.parentElement||
+  const heading=isDeliveriesOpen?null:active.querySelector('h1,h2');
+  const anchor=(isDeliveriesOpen?active.querySelector('.gx-delivery-head'):null)||heading?.parentElement||
     active.querySelector('header,.page-header,.library-page-heading,.gx-delivery-head')||
     active.firstElementChild||active;
   if(!anchor)return;
@@ -1289,6 +1291,12 @@ function updateCreatorBackButton(page=current) {
     button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
     button.addEventListener('click',()=>{
       const state=window.history.state;
+      const deliveries=document.getElementById('gxCreatorDeliveriesScreen');
+      if(deliveries&&!deliveries.hidden){
+        if(state?.overlay==='creator-deliveries'&&window.history.length>1)window.history.back();
+        else window.grayxonPrepareCreatorDeliveriesNavigation?.();
+        return;
+      }
       if(state?.gxPortalNav===true&&state.from&&window.history.length>1){
         window.history.back();
         return;
