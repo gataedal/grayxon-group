@@ -1465,13 +1465,13 @@ function nav(p, push = true) {
 }
 window.grayxonOpenProfileAvatarPicker=function(){
   if(!session){nav('auth');return;}
-  nav('profile');
   let attempts=0;
   const openPicker=()=>{
     const input=document.querySelector('#profile #profileAvatar');
     if(input){input.click();return;}
     if(attempts++<120)requestAnimationFrame(openPicker);
   };
+  if(current!=='profile')nav('profile');
   requestAnimationFrame(openPicker);
 };
 
@@ -1768,7 +1768,7 @@ function profileTpl(){
   }
   if(!session||!profile)return authTpl();
   return '<div class="gx-profile-page-shell"><header class="gx-profile-page-header live-training-hero"><div><div class="live-training-kicker">GRAYXON · PERFIL</div></div></header><div class="profile-page gx-profile-settings">'+
-    '<section class="gx-profile-settings-heading"><h2>Tu información</h2><p>Administra los datos asociados a tu cuenta.</p></section>'+
+
     '<input id="profileAvatar" class="hidden" type="file" accept="image/*">'+
     '<div><button type="button" class="gx-profile-setting-row" data-profile-section="personal" aria-expanded="false"><span class="gx-profile-setting-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg></span><span class="gx-profile-setting-copy"><strong>Datos personales</strong><small>Correo, teléfono, fecha de nacimiento y ubicación</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionPersonal"></div></div>'+
     '<div><button type="button" class="gx-profile-setting-row" data-profile-section="payments" aria-expanded="false"><span class="gx-profile-setting-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><span class="gx-profile-setting-copy"><strong>Información para pagos</strong><small>Cuenta bancaria y método de pago</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionPayments"></div></div>'+
@@ -7342,7 +7342,7 @@ function bind() {
       }
     });
     profileAvatarRoot.addEventListener('change',event=>{
-      if(event.target?.id==='profileAvatar') uploadProfileAvatar();
+      if(event.target?.id==='profileAvatar') previewProfileAvatarSelection(event.target.files?.[0]);
     });
     profileAvatarRoot.addEventListener('error',event=>{
       if(event.target?.matches?.('.gx-profile-avatar-preview img')){
@@ -7429,12 +7429,63 @@ async function compressProfileAvatar(file){
   return new File([blob],'grayxon-profile.jpg',{type:'image/jpeg',lastModified:Date.now()});
 }
 
+function closeProfileAvatarPreview(){
+  const modal=document.getElementById('gxProfileAvatarPreviewModal');
+  const image=modal?.querySelector('img');
+  if(image?.src?.startsWith('blob:'))URL.revokeObjectURL(image.src);
+  modal?.remove();
+}
+function previewProfileAvatarSelection(file){
+  if(!file)return;
+  if(!file.type?.startsWith('image/')){
+    const input=$('#profileAvatar');if(input)input.value='';
+    toast('Selecciona un archivo de imagen válido.');
+    return;
+  }
+  closeProfileAvatarPreview();
+  const url=URL.createObjectURL(file);
+  const modal=document.createElement('div');
+  modal.id='gxProfileAvatarPreviewModal';
+  modal.setAttribute('role','dialog');
+  modal.setAttribute('aria-modal','true');
+  modal.setAttribute('aria-labelledby','gxProfileAvatarPreviewTitle');
+  modal.style.cssText='position:fixed;inset:0;z-index:100500;display:grid;place-items:center;padding:20px;background:rgba(3,6,10,.82);backdrop-filter:blur(8px);box-sizing:border-box;';
+  modal.innerHTML='<section style="width:min(100%,420px);padding:22px;border:1px solid rgba(255,255,255,.12);border-radius:20px;background:#111820;color:#f5f7fa;box-shadow:0 24px 80px #000a;box-sizing:border-box;text-align:center"><h2 id="gxProfileAvatarPreviewTitle" style="margin:0 0 7px;font-size:19px">Vista previa de tu foto</h2><p style="margin:0 0 18px;color:#9da8b5;font-size:13px">Así se verá tu foto de perfil en Grayxon.</p><div style="width:180px;height:180px;margin:0 auto 16px;overflow:hidden;border:2px solid rgba(37,244,238,.55);border-radius:50%;background:#1a222d"><img alt="Vista previa de la nueva foto de perfil" style="display:block;width:100%;height:100%;object-fit:cover"></div><p id="gxProfileAvatarPreviewStatus" role="status" style="min-height:18px;margin:0 0 14px;color:#9da8b5;font-size:12px"></p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" data-avatar-preview-cancel style="min-height:42px;padding:0 18px;border:1px solid #394451;border-radius:11px;background:#1b232d;color:#e7edf4;font-weight:700;cursor:pointer">Cancelar</button><button type="button" data-avatar-preview-confirm style="min-height:42px;padding:0 20px;border:1px solid #25f4ee;border-radius:11px;background:#123035;color:#eaffff;font-weight:800;cursor:pointer">Guardar foto</button></div></section>';
+  modal.querySelector('img').src=url;
+  modal.querySelector('[data-avatar-preview-cancel]').addEventListener('click',()=>{
+    const input=$('#profileAvatar');if(input)input.value='';
+    closeProfileAvatarPreview();
+  });
+  modal.querySelector('[data-avatar-preview-confirm]').addEventListener('click',confirmProfileAvatarUpload);
+  modal.addEventListener('click',event=>{
+    if(event.target===modal){
+      const input=$('#profileAvatar');if(input)input.value='';
+      closeProfileAvatarPreview();
+    }
+  });
+  document.body.appendChild(modal);
+}
+async function confirmProfileAvatarUpload(){
+  const modal=document.getElementById('gxProfileAvatarPreviewModal');
+  const button=modal?.querySelector('[data-avatar-preview-confirm]');
+  if(!modal||!button)return;
+  button.disabled=true;
+  button.textContent='Guardando…';
+  button.style.opacity='.65';
+  await uploadProfileAvatar();
+  if(document.getElementById('gxProfileAvatarPreviewModal')){
+    button.disabled=false;
+    button.textContent='Guardar foto';
+    button.style.opacity='1';
+  }
+}
+
 async function uploadProfileAvatar(){
   const input=$('#profileAvatar');
   const originalFile=input?.files?.[0];
   if(!originalFile||!session) return;
-  const showStatus=(message)=>{const el=$('#profileAvatarStatus');if(el)el.textContent=message;};
-  if(originalFile.size>20*1024*1024){showStatus('La foto original debe pesar menos de 20 MB.');if(input)input.value='';return;}
+  const showStatus=(message)=>{const el=$('#gxProfileAvatarPreviewStatus')||$('#profileAvatarStatus');if(el)el.textContent=message;};
+  if(originalFile.size>20*1024*1024){showStatus('La foto original debe pesar menos de 20 MB.');return;}
   showStatus('Preparando foto…');
   let path=null;
   try{
@@ -7458,12 +7509,12 @@ async function uploadProfileAvatar(){
       image.alt='Foto de perfil';
     }
     if(input) input.value='';
+    closeProfileAvatarPreview();
     await render();
     const savedStatus=$('#profileAvatarStatus');
     if(savedStatus)savedStatus.textContent='Foto actualizada ✓';
   }catch(error){
     showStatus(error?.message||'No se pudo actualizar la foto. Inténtalo de nuevo.');
-    if(input) input.value='';
   }
 }
 
