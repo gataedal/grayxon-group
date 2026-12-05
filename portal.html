@@ -1184,6 +1184,24 @@ body.gx-internal-session .gx-internal-menu-trigger{
  width:auto!important;min-width:88px!important;height:40px!important;min-height:40px!important;flex:0 0 auto!important;padding:0 17px!important;
 }
 </style>
+<style id="gx-creator-header-gold-accents-v1">
+/* Únicamente recolorea los acentos ya existentes en la franja superior del creador. */
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #mobileProfile{
+  border-color:#d7b45a!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxInternalUserRole{
+  color:#d7b45a!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn .notification-bell{
+  filter:sepia(1) saturate(1.8) hue-rotate(2deg) brightness(1.08)!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn .notification-badge{
+  background:#d7b45a!important;color:#17130a!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger{
+  border-color:#d7b45a!important;color:#d7b45a!important;
+}
+</style>
 </body>
 
 <style id="grayxon-final-modal-mobile-fix">
@@ -2681,4 +2699,4 @@ body.gx-internal-session header.top #gxInternalMenuTrigger svg{
 </style>
 
 <script src="grayxon-vault.js?v=13"></script>
-<script src="mailbox.js?v=12"></script>
+<script src="mailbox.js?v=11"></script>
