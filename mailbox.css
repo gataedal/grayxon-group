@@ -110,3 +110,8 @@ body.grayxon-creator-session.gx-bottom-nav-authenticated header.top #gxMailboxOp
  .gx-mailbox-content{padding:13px!important}
 }
 @media(prefers-reduced-motion:reduce){.gx-mailbox-open{transition:none!important}}
+
+
+/* Fuerza el acceso flotante incluso si quedan reglas antiguas del header. */
+#gxMailboxOpen.gx-mailbox-open{position:fixed!important;right:26px!important;bottom:26px!important;top:auto!important;left:auto!important;transform:none!important;z-index:100040!important;width:auto!important;min-width:unset!important;height:54px!important}
+@media(max-width:640px){#gxMailboxOpen.gx-mailbox-open{right:16px!important;bottom:18px!important;height:50px!important}}
