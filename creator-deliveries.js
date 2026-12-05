@@ -182,9 +182,7 @@
       ? (history.state?.page || returnPage || document.body.dataset.grayxonPage || 'space')
       : (history.state?.page || document.body.dataset.grayxonPage || 'space');
     if(!options.fromHistory){
-      const url = returnPage === 'home'
-        ? `${location.pathname}${location.search}`
-        : `${location.pathname}${location.search}#deliveries`;
+      const url = `${location.pathname}${location.search}#deliveries`;
       history.pushState({...history.state, page:returnPage, gxPortalNav:true, overlay:'creator-deliveries'}, '', url);
     }
     previousOverflow=document.body.style.overflow;
