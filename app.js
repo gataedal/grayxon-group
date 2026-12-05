@@ -171,7 +171,7 @@ async function showGrayxonPushPrompt(){
   // If this installation already has a valid subscription, silently repair the
   // database row (for example after clearing account data) and do not bother the creator.
   try{
-    const registration=await navigator.serviceWorker.register('./sw.js?v=52',{scope:'./',updateViaCache:'none'});
+    const registration=await navigator.serviceWorker.register('./sw.js?v=53',{scope:'./',updateViaCache:'none'});
     const existing=await registration?.pushManager?.getSubscription();
     if(existing && Notification.permission==='granted'){
       const repaired = await registerGrayxonPush({requestPermission:false});
@@ -255,7 +255,7 @@ async function registerGrayxonPush({requestPermission=false}={}) {
   pushRegistrationPromise = (async () => {
     try {
       ensureGrayxonPwaLinks();
-      const registration = await navigator.serviceWorker.register('./sw.js?v=51', { scope: './', updateViaCache: 'none' });
+      const registration = await navigator.serviceWorker.register('./sw.js?v=53', { scope: './', updateViaCache: 'none' });
       await navigator.serviceWorker.ready;
 
       let permission = Notification.permission;
@@ -1423,9 +1423,10 @@ function nav(p, push = true) {
   document.body.classList.toggle('grayxon-live-training-active', p === 'live-training');
 
   // Hide every portal page robustly.
-  pages.forEach(id => {
-    const el = $('#'+id);
-    if (!el) return;
+  // Todas las secciones directas del portal se aíslan, incluso si un módulo
+  // registra una página adicional que no está en la lista de navegación principal.
+  document.querySelectorAll('main.wrap > .page').forEach(el => {
+    const id = el.id;
     const isActive = id === p;
     el.classList.toggle('hidden', !isActive);
     el.hidden = !isActive;
@@ -7021,7 +7022,7 @@ function showGrayxonPushDiagnostics(){
     if(rows)rows.innerHTML='<div class="item">Comprobando dispositivo…</div>';
     const supported=!!(window.isSecureContext&&('serviceWorker'in navigator)&&('PushManager'in window)&&('Notification'in window));
     let registration=null,localSub=null,dbRows=null,dbError=null;
-    try{if('serviceWorker'in navigator){registration=await navigator.serviceWorker.register('./sw.js?v=51',{scope:'./',updateViaCache:'none'});await navigator.serviceWorker.ready;registration=await navigator.serviceWorker.getRegistration('./');localSub=await registration?.pushManager?.getSubscription();}}catch(e){window.__grayxonLastPushError=e?.message||String(e);}
+    try{if('serviceWorker'in navigator){registration=await navigator.serviceWorker.register('./sw.js?v=53',{scope:'./',updateViaCache:'none'});await navigator.serviceWorker.ready;registration=await navigator.serviceWorker.getRegistration('./');localSub=await registration?.pushManager?.getSubscription();}}catch(e){window.__grayxonLastPushError=e?.message||String(e);}
     try{const r=await sb.from('push_subscriptions').select('endpoint,is_active,last_seen_at,user_agent').eq('user_id',session.user.id).order('last_seen_at',{ascending:false});dbRows=r.data||null;dbError=r.error||null;}catch(e){dbError=e;}
     const permission=('Notification'in window)?Notification.permission:'No disponible';
     const match=localSub&&dbRows?dbRows.find(r=>r.endpoint===localSub.endpoint):null;
@@ -7100,7 +7101,7 @@ function ensureCreatorNotificationMenuAction(){
     (async()=>{
       try{
         if(Notification.permission==='granted'){
-          const registration=await navigator.serviceWorker.register('./sw.js?v=51',{scope:'./',updateViaCache:'none'});
+          const registration=await navigator.serviceWorker.register('./sw.js?v=53',{scope:'./',updateViaCache:'none'});
           const existing=await registration.pushManager.getSubscription();
           if(existing && Notification.permission==='granted'){setState('active');return;}
         }
@@ -8686,7 +8687,10 @@ async function gxLoadAnnouncementTeams(){
 async function announcementsTpl(){
   const el=$('#announcements'); if(!el)return;
   if(!session){el.innerHTML=`<div class="gx-ann-wrap"><p>Inicia sesión para consultar los avisos de tu agencia.</p><button class="btn primary" data-page="auth">Iniciar sesión</button></div>`;return;}
-  el.innerHTML=`<div class="gx-ann-page-heading" aria-hidden="true"></div><div class="gx-ann-wrap gx-ann-clean-feed"><div id="gxAnnComposerMount"></div><div id="gxAnnFeed" class="gx-ann-feed"><div class="gx-ann-empty">Cargando el último comunicado…</div></div></div>`;
+  el.innerHTML=`<div class="gx-ann-page-heading"><div class="gx-creator-section-kicker">GRAYXON · COMUNICADOS</div></div><div class="gx-ann-wrap gx-ann-clean-feed"><div id="gxAnnComposerMount"></div><div id="gxAnnFeed" class="gx-ann-feed"><div class="gx-ann-empty">Cargando el último comunicado…</div></div></div>`;
+  // Pintar el encabezado y el botón de regreso antes de cualquier consulta remota.
+  // El feed puede tardar; la cabecera permanece fija e independiente.
+  updateCreatorBackButton('announcements');
   gxCleanAnnouncementFeedStyles();
   const teams=await gxLoadAnnouncementTeams();
   if(gxAnnouncementCanPublish()){
