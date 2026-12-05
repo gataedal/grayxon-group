@@ -91,7 +91,7 @@
     }
     const {data:teams,error:teamError}=await teamQuery.order('name');
     if(!teamError)state.teams=teams||[];
-    state.selected=[];state.selectedTeams=[];state.recipientQuery='';state.pickerOpen=false;
+    state.selected=[];state.selectedTeams=[];state.selectAllCreators=false;state.recipientQuery='';state.pickerOpen=false;
   }
   async function loadInbox() {
     const {data,error}=await sb.from('gx_mailbox_recipients')
