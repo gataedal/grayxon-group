@@ -1249,26 +1249,36 @@ function isCreatorSession(){
 
 function updateCreatorBackButton(page=current) {
   const existing=document.getElementById('gxCreatorBackButton');
-  const isCreator=isCreatorSession()||profile?.role==='creator';
-  const allowed=['training','live-training','missions','profile','announcements','payments','events'];
-  if(!isCreator||!allowed.includes(page)){existing?.remove();return;}
+  const role=profile?.role;
+  const isDashboard=page==='home'||page==='space'&&role==='creator'||
+    page==='admin'&&role==='admin'&&adminView==='dashboard'||
+    page==='manager'&&role==='manager'&&managerView==='dashboard';
+  if(isDashboard){
+    if(existing){existing.parentElement?.classList.remove('gx-portal-back-anchor');existing.remove();}
+    return;
+  }
 
   const active=document.getElementById(page);
-  if(!active){existing?.remove();return;}
+  if(!active||active.hidden||active.classList.contains('hidden')){
+    if(existing){existing.parentElement?.classList.remove('gx-portal-back-anchor');existing.remove();}
+    return;
+  }
 
-  // Algunas secciones usan h1 y otras construyen su encabezado de forma dinámica.
-  // Buscamos el primer título disponible y usamos su contenedor como ancla.
   const heading=active.querySelector('h1,h2');
-  const anchor=heading?.parentElement||active.firstElementChild||active;
-  if(!anchor){existing?.remove();return;}
-  anchor.classList.add('gx-creator-back-anchor');
+  const anchor=heading?.parentElement||
+    active.querySelector('header,.page-header,.library-page-heading,.gx-delivery-head')||
+    active.firstElementChild||active;
+  if(!anchor)return;
+  if(existing?.parentElement&&existing.parentElement!==anchor)
+    existing.parentElement.classList.remove('gx-portal-back-anchor');
+  anchor.classList.add('gx-portal-back-anchor');
 
   let button=existing;
   if(!button){
-    if(!document.getElementById('gx-creator-back-style')){
+    if(!document.getElementById('gx-portal-back-style')){
       const style=document.createElement('style');
-      style.id='gx-creator-back-style';
-      style.textContent='.gx-creator-back-anchor{position:relative!important;padding-right:54px!important}#gxCreatorBackButton{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:1px solid #20c5d0;border-radius:12px;background:#0d1014;color:#20c5d0;box-shadow:0 2px 8px rgba(0,0,0,.22);opacity:1;cursor:pointer;z-index:5;transition:background .15s,border-color .15s,transform .15s}#gxCreatorBackButton:hover{background:#142126;border-color:#49dce4}#gxCreatorBackButton:active{transform:translateY(-50%) scale(.94);background:#192b30}#gxCreatorBackButton svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}';
+      style.id='gx-portal-back-style';
+      style.textContent='.gx-portal-back-anchor{position:relative!important;padding-right:54px!important}#gxCreatorBackButton{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:1px solid #20c5d0;border-radius:12px;background:#0d1014;color:#20c5d0;box-shadow:0 2px 8px rgba(0,0,0,.22);opacity:1;cursor:pointer;z-index:5;transition:background .15s,border-color .15s,transform .15s}#gxCreatorBackButton:hover{background:#142126;border-color:#49dce4}#gxCreatorBackButton:active{transform:translateY(-50%) scale(.94);background:#192b30}#gxCreatorBackButton svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}';
       document.head.appendChild(style);
     }
     button=document.createElement('button');
@@ -1277,17 +1287,32 @@ function updateCreatorBackButton(page=current) {
     button.setAttribute('aria-label','Volver a la página anterior');
     button.title='Volver';
     button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
-    button.addEventListener('click',()=>window.history.back());
+    button.addEventListener('click',()=>{
+      const state=window.history.state;
+      if(state?.gxPortalNav===true&&state.from&&window.history.length>1){
+        window.history.back();
+        return;
+      }
+      if((role==='admin'&&page==='admin'&&adminView!=='dashboard')||
+         (role==='manager'&&page==='manager'&&managerView!=='dashboard')){
+        window.grayxonNavigateToDashboard?.();
+        return;
+      }
+      if(session){
+        const destination=role==='admin'?'admin':role==='manager'?'manager':'space';
+        if(destination==='admin')adminView='dashboard';
+        if(destination==='manager')managerView='dashboard';
+        if(page!==destination||current!==destination){nav(destination);return;}
+      }
+      nav('home');
+    });
   }
   if(button.parentElement!==anchor)anchor.appendChild(button);
-
   if(heading){
     const headingRect=heading.getBoundingClientRect();
     const anchorRect=anchor.getBoundingClientRect();
     button.style.top=(headingRect.top-anchorRect.top+headingRect.height/2)+'px';
-  }else{
-    button.style.top='19px';
-  }
+  }else button.style.top='19px';
 }
 function nav(p, push = true) {
   const thisNav = ++navGeneration;
@@ -6978,7 +7003,7 @@ function updateHeaderAccessUI(){
   if(userMeta)userMeta.hidden=!(isInternalSession||(session&&profile?.role==='creator'));
   const backBar=document.getElementById('gxInternalBackBar'),backButton=document.getElementById('gxInternalBackButton'),backTitle=document.getElementById('gxInternalBackTitle');
   const isDashboard=profile?.role==='admin'?(current==='admin'&&adminView==='dashboard'):profile?.role==='manager'?(current==='manager'&&managerView==='dashboard'):true;
-  if(backBar)backBar.hidden=!isInternalSession||isDashboard;
+  if(backBar)backBar.hidden=true;
   if(backTitle)backTitle.textContent=current==='admin'?(adminView==='users'?'Usuarios':adminView==='teams'?'Equipos y managers':adminView==='manager_tasks'?'Tareas de managers':adminView==='live_trainings'?'Entrenamientos en vivo':adminView==='formation'?'Formación':adminView==='payments'?'Pagos':adminView==='benefits'?'Beneficios y requisitos':adminView==='app_identity'?'Identidad de la app':'Contenido del sitio'):current==='manager'?(managerView==='creators'?'Mis creadores':managerView==='tasks'?'Tareas asignadas':managerView==='training'?'Entrenamientos en vivo':'Centro de comunicados'):current==='announcements'?'Centro de comunicados':current==='payments'?'Pagos':current==='events'?'Eventos':current==='profile'?'Perfil':current==='training'?'Formación':current==='missions'?'Misiones':current==='live-training'?'Entrenamiento en vivo':'';
   if(backButton&&!backButton.dataset.bound){backButton.dataset.bound='1';backButton.addEventListener('click',()=>{if(typeof window.grayxonInternalBackAction==='function')window.grayxonInternalBackAction();else if(typeof window.grayxonNavigateToDashboard==='function')window.grayxonNavigateToDashboard();});}
   window.grayxonRefreshInternalChrome=updateHeaderAccessUI;
