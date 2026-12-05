@@ -52,7 +52,7 @@
     modal.addEventListener('click',handleClick);
     modal.addEventListener('change',handleChange);
     modal.addEventListener('input',handleInput);
-    modal.addEventListener('click',e=>{const remove=e.target.closest('[data-mail-remove-person]');if(remove){state.selected=state.selected.filter(x=>x!==remove.dataset.mailRemovePerson);renderRecipientPicker();}});
+    modal.addEventListener('focusin',e=>{if(e.target?.id==='gxMailboxRecipientSearch'){state.pickerOpen=true;renderRecipientPicker();}});
     modal.addEventListener('submit',handleSubmit);
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.open)close();});
   }
@@ -86,7 +86,8 @@
     let teamQuery=sb.from('teams').select('id,name');
     if(role()==='manager'){
       const assigned=[...new Set(state.creators.map(c=>c.team_id).filter(Boolean))];
-      if(assigned.length)teamQuery=teamQuery.in('id',assigned);
+      if(!assigned.length){state.teams=[];state.selected=[];state.selectedTeams=[];state.recipientQuery='';return;}
+      teamQuery=teamQuery.in('id',assigned);
     }
     const {data:teams,error:teamError}=await teamQuery.order('name');
     if(!teamError)state.teams=teams||[];
