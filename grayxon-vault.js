@@ -121,7 +121,8 @@
     root = document.getElementById("gxVaultPage");
     if (!root) throw new Error("No se encontró la sección Grayxon Vault del portal.");
     if (!root.querySelector("#gxVaultPanel")) {
-      root.innerHTML = '<section id="gxVaultPanel" aria-label="Accesos - Área privada"><div class="gx-vault-body" id="gxVaultBody"></div></section>';
+      root.innerHTML = '<section id="gxVaultPanel" aria-label="Accesos - Área privada"><header class="gx-vault-head"><div class="gx-vault-brand"><span class="gx-vault-mark" aria-hidden="true">▣</span><div><strong>GRAYXON VAULT</strong><small>ÁREA PRIVADA · ACCESOS PROTEGIDOS</small></div></div><button class="gx-vault-close" id="gxVaultClose" type="button" aria-label="Volver al panel">×</button></header><div class="gx-vault-body" id="gxVaultBody"></div></section>';
+      root.querySelector("#gxVaultClose").addEventListener("click", () => closeVault());
     }
     return root;
   }
