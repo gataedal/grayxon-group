@@ -5,7 +5,7 @@
 
   const BUCKET = 'gx-mailbox-files';
   const MAX_FILE_BYTES = 100 * 1024 * 1024;
-  const state = { backendReady:false, backendCheckAt:0, open:false, loading:false, creators:[], teams:[], files:[], scope:'selected', selected:[], selectedTeams:[], selectAllCreators:false, recipientQuery:'', pickerOpen:false, messages:[] };
+  const state = { backendReady:false, backendCheckAt:0, open:false, loading:false, creators:[], teams:[], files:[], scope:'selected', selected:[], selectedTeams:[], selectAllCreators:false, recipientQuery:'', pickerOpen:false, messages:[], activeTab:'send' };
   const $ = (s, root=document) => root.querySelector(s);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtDate = value => { try { return new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)); } catch (_) { return ''; } };
@@ -16,7 +16,7 @@
 
   function injectStyles() {
     if (!document.querySelector('link[data-gx-mailbox-css]')) {
-      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=6'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
+      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=7'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
     }
   }
   function ensureButton() {
@@ -95,10 +95,20 @@
   }
   async function loadInbox() {
     const {data,error}=await sb.from('gx_mailbox_recipients')
-      .select('id,read_at,delivered_at,message:gx_mailbox_messages!inner(id,title,created_at,status,files:gx_mailbox_files(id,file_name,mime_type,size_bytes,storage_path))')
+      .select('id,read_at,delivered_at,message:gx_mailbox_messages!inner(id,title,created_at,status,sender_id,files:gx_mailbox_files(id,file_name,mime_type,size_bytes,storage_path))')
       .eq('recipient_user_id',userId()).eq('message.status','sent').order('delivered_at',{ascending:false});
     if(error)throw error;
     state.messages=data||[];
+    const senderIds=[...new Set(state.messages.map(r=>r.message?.sender_id).filter(Boolean))];
+    if(senderIds.length){
+      const [profiles,details]=await Promise.all([
+        sb.from('profiles').select('id,username,full_name').in('id',senderIds),
+        sb.from('profile_details').select('user_id,avatar_url').in('user_id',senderIds)
+      ]);
+      const byId=Object.fromEntries((profiles.data||[]).map(p=>[p.id,p]));
+      const avatarById=Object.fromEntries((details.data||[]).map(p=>[p.user_id,p.avatar_url]));
+      state.messages=state.messages.map(row=>({...row,message:{...row.message,sender:{...(byId[row.message?.sender_id]||{}),avatar_url:avatarById[row.message?.sender_id]||null}}}));
+    }
   }
   async function loadSent() {
     const {data,error}=await sb.from('gx_mailbox_messages')
@@ -130,11 +140,17 @@
       root.innerHTML='<div class="gx-mailbox-error">No se pudo cargar Buzón. '+esc(e?.message||'Inténtalo nuevamente.')+'</div>';
     }
   }
+  function colorClass(id) {
+    const palette=['blue','violet','teal','rose','amber','indigo','green'];
+    let hash=0;for(const ch of String(id||''))hash=(hash*31+ch.charCodeAt(0))|0;
+    return 'gx-mailbox-tone-'+palette[Math.abs(hash)%palette.length];
+  }
   function renderInbox() {
     if(!state.messages.length)return emptyView('Todavía no tienes archivos en tu bandeja.');
     return '<div class="gx-mailbox-list">'+state.messages.map(row=>{
-      const m=row.message||{}, files=m.files||[];
-      return '<article class="gx-mailbox-card '+(!row.read_at?'is-unread':'')+'" data-mail-recipient="'+esc(row.id)+'"><div class="gx-mailbox-card-top"><strong>'+esc(m.title||'Sin título')+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+files.map(fileMarkup).join('')+'</div><div class="gx-mailbox-card-foot">'+(!row.read_at?'<span class="gx-mailbox-unread-label">Nuevo</span>':'<span class="gx-mailbox-read-label">Recibido</span>')+'</div></article>';
+      const m=row.message||{},files=m.files||[],sender=m.sender||{},username=sender.username?'@'+sender.username:'Usuario';
+      const avatar=sender.avatar_url?'<img src="'+esc(sender.avatar_url)+'" alt="" loading="lazy">':'<span>'+esc((sender.full_name||sender.username||'U').slice(0,1).toUpperCase())+'</span>';
+      return '<article class="gx-mailbox-card '+colorClass(m.id)+' '+(!row.read_at?'is-unread':'')+'" data-mail-recipient="'+esc(row.id)+'"><div class="gx-mailbox-sender"><span class="gx-mailbox-sender-avatar">'+avatar+'</span><span class="gx-mailbox-sender-copy"><small>Enviado por</small><strong>'+esc(sender.full_name||username)+'</strong><small>'+esc(username)+'</small></span></div><div class="gx-mailbox-card-top"><strong>'+esc(m.title||'Sin título')+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+files.map(fileMarkup).join('')+'</div><div class="gx-mailbox-card-foot">'+(!row.read_at?'<span class="gx-mailbox-unread-label">Nuevo</span>':'<span class="gx-mailbox-read-label">Recibido</span>')+'</div></article>';
     }).join('')+'</div>';
   }
   function fileMarkup(f) {
@@ -167,8 +183,9 @@
   }
   function renderSender() {
     const compose='<form class="gx-mailbox-compose" id="gxMailboxSendForm"><div class="gx-mailbox-field"><span>Destinatarios</span><div class="gx-mailbox-recipient-control" id="gxMailboxRecipientControl"><div class="gx-mailbox-recipient-chips" id="gxMailboxRecipientChips"></div><input id="gxMailboxRecipientSearch" type="search" autocomplete="off" placeholder="Busca equipos o personas…"><div id="gxMailboxRecipientOptions" class="gx-mailbox-recipient-options" hidden></div></div><small class="gx-mailbox-recipient-hint">Selecciona uno o varios equipos, personas o ambos. Los equipos incluyen a todos sus creadores activos.</small></div><label class="gx-mailbox-field"><span>Título</span><input id="gxMailboxTitleInput" maxlength="120" required placeholder="Escribe el título del envío"></label><label class="gx-mailbox-field"><span>Archivos</span><input id="gxMailboxFiles" type="file" multiple required></label><div id="gxMailboxFilePreview" class="gx-mailbox-file-preview"></div><div class="gx-mailbox-form-actions"><small>Hasta 100 MB por archivo.</small><button type="submit" class="gx-mailbox-send">Enviar archivos</button></div><p id="gxMailboxFeedback" class="gx-mailbox-feedback" aria-live="polite"></p></form>';
-    const history=state.messages.length?'<div class="gx-mailbox-history">'+state.messages.map(m=>'<article class="gx-mailbox-card"><div class="gx-mailbox-card-top"><strong>'+esc(m.title)+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+(m.files||[]).map(fileMarkup).join('')+'</div><div class="gx-mailbox-recipients">'+(m.recipients||[]).map(r=>'<span>'+esc(r.user.full_name||r.user.username||'Usuario')+' · '+(r.read_at?'Visto':'Pendiente')+'</span>').join('')+'</div></article>').join('')+'</div>':emptyView('Aún no has enviado archivos.');
-    return compose+'<div class="gx-mailbox-history-heading">Envíos recientes</div>'+history;
+    const history=state.messages.length?'<div class="gx-mailbox-history">'+state.messages.map(m=>'<article class="gx-mailbox-card '+colorClass(m.id)+'"><div class="gx-mailbox-card-top"><strong>'+esc(m.title)+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+(m.files||[]).map(fileMarkup).join('')+'</div><div class="gx-mailbox-recipients">'+(m.recipients||[]).map(r=>'<span><strong>'+esc(r.user.username?'@'+r.user.username:'@usuario')+'</strong> · '+esc(r.user.full_name||'')+' · '+(r.read_at?'Visto':'Pendiente')+'</span>').join('')+'</div></article>').join('')+'</div>':emptyView('Aún no has enviado archivos.');
+    const tabs='<nav class="gx-mailbox-tabs" aria-label="Buzón"><button type="button" data-mail-tab="send" class="'+(state.activeTab==='send'?'is-active':'')+'">Enviar</button><button type="button" data-mail-tab="history" class="'+(state.activeTab==='history'?'is-active':'')+'">Historial <span>'+state.messages.length+'</span></button></nav>';
+    return tabs+(state.activeTab==='send'?compose:history);
   }
   function selectedRecipients() {
     const ids=new Set(state.selected);
@@ -251,6 +268,7 @@
     }
   }
   async function handleClick(e) {
+    const tab=e.target.closest('[data-mail-tab]');if(tab){state.activeTab=tab.dataset.mailTab;$('#gxMailboxContent').innerHTML=renderSender();return;}
     const removePerson=e.target.closest('[data-mail-remove-person]');
     if(removePerson){state.selected=state.selected.filter(id=>id!==removePerson.dataset.mailRemovePerson);renderRecipientPicker();return;}
     if(e.target.closest('[data-mail-remove-all]')){state.selectAllCreators=false;renderRecipientPicker();return;}
