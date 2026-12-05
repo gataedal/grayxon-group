@@ -1280,12 +1280,13 @@ function updateCreatorBackButton(page=current) {
     });
   }
 
-  let header=active.querySelector(':scope > .gx-creator-section-header');
+  const contentRoot=active.querySelector(':scope > .profile-page,:scope > .gx-payments-wrap,:scope > .formation-page,:scope > .live-training-page,:scope > .missions-page,:scope > .gx-ann-wrap,:scope > .gxev-wrap')||active;
+  let header=contentRoot.querySelector(':scope > .gx-creator-section-header');
   if(!header){
     header=document.createElement('div');
     header.className='gx-creator-section-header';
     header.innerHTML='<span class="gx-creator-section-label"></span><button type="button" id="gxCreatorBackButton" aria-label="Volver a la página anterior" title="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button>';
-    active.insertBefore(header,active.firstChild);
+    contentRoot.insertBefore(header,contentRoot.firstChild);
   }
   const label=header.querySelector('.gx-creator-section-label');
   if(label)label.textContent=labels[page]||'GRAYXON';
