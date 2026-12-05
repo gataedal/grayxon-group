@@ -5202,7 +5202,7 @@ async function adminManagerTasks(){
 async function adminTeamModal(teamId){
   const [{data:team,error:te},{data:creators,error:ce},{data:managerRow,error:me}]=await Promise.all([
     sb.from('teams').select('id,name,manager_id').eq('id',teamId).single(),
-    sb.from('profiles').select('id,username,full_name,active,team_id,manager_id').eq('team_id',teamId).eq('role','creator').order('full_name'),
+    sb.from('profiles').select('id,username,full_name,active,team_id,manager_id').eq('team_id',teamId).eq('role','creator').eq('active',true).order('full_name'),
     sb.from('teams').select('manager_id,managers:manager_id(id,name,username,active,user_id,phone,email)').eq('id',teamId).maybeSingle()
   ]);
   if(te||ce) return toast((te||ce)?.message||'No se pudo cargar el equipo.');
