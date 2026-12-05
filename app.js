@@ -4390,7 +4390,13 @@ async function enterCreatorLiveTraining(training){
     const active=id==='live-training';
     node.classList.toggle('hidden',!active);
     node.hidden=!active;
-    if(active) node.removeAttribute('aria-hidden'); else node.setAttribute('aria-hidden','true');
+    if(active){
+      node.removeAttribute('aria-hidden');
+      node.style.removeProperty('display');
+    }else{
+      node.setAttribute('aria-hidden','true');
+      node.style.setProperty('display','none','important');
+    }
   });
   const spaceEl=$('#space');
   if(spaceEl){spaceEl.hidden=true;spaceEl.classList.add('hidden');spaceEl.style.setProperty('display','none','important');}
