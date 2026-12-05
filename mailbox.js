@@ -163,7 +163,7 @@
     const invalid=files.find(f=>f.size>MAX_FILE_BYTES);
     if(invalid){feedback.textContent=invalid.name+' supera el límite de 100 MB.';return;}
     button.disabled=true;button.textContent='Enviando…';feedback.textContent='Preparando archivos…';
-    let messageId=null; const uploadedPaths=[];
+    let messageId=null, sentCommitted=false; const uploadedPaths=[];
     try {
       const {data:message,error:messageError}=await sb.from('gx_mailbox_messages').insert({sender_id:userId(),title,status:'draft'}).select('id').single();
       if(messageError)throw messageError; messageId=message.id;
@@ -181,12 +181,20 @@
       const fileInsert=await sb.from('gx_mailbox_files').insert(metadata);if(fileInsert.error)throw fileInsert.error;
       const recipientInsert=await sb.from('gx_mailbox_recipients').insert(recipients.map(id=>({message_id:messageId,sender_id:userId(),recipient_user_id:id})));
       if(recipientInsert.error)throw recipientInsert.error;
-      const sent=await sb.from('gx_mailbox_messages').update({status:'sent',sent_at:new Date().toISOString()}).eq('id',messageId).eq('sender_id',userId());
+      const sent=await sb.from('gx_mailbox_messages').update({status:'sent',sent_at:new Date().toISOString()}).eq('id',messageId).eq('sender_id',userId()).select('id').maybeSingle();
       if(sent.error)throw sent.error;
+      if(!sent.data?.id)throw new Error('No se confirmó el cambio del mensaje a enviado.');
+      sentCommitted=true;
       feedback.textContent='Archivos enviados correctamente.';
       await render();
     } catch(error) {
       console.error('Buzón envío:',error);
+      if(sentCommitted){
+        // El envío ya quedó confirmado en la base de datos: nunca borrar archivos
+        // ni mostrar un fallo de envío por un error posterior al recargar la vista.
+        alert('Los archivos sí fueron enviados. No se pudo actualizar la vista; vuelve a abrir Mi bandeja para consultar el historial.');
+        return;
+      }
       let cleanupFailed=false;
       if(messageId){
         if(uploadedPaths.length){
