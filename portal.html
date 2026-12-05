@@ -635,6 +635,9 @@ body.gx-bottom-nav-authenticated:not(.gx-internal-session) .gx-header-drawer-tri
   };
   addMenuAction('▣','Formación',()=>{if(typeof window.nav==='function')window.nav('training');});
   addMenuAction('◉','Entrenamientos en vivo',()=>{if(typeof window.nav==='function')window.nav('live-training');});
+  if(document.body.classList.contains('grayxon-creator-session')){
+   addMenuAction('▤','Mis pagos',()=>{if(typeof window.nav==='function')window.nav('payments');});
+  }
   const separator=document.createElement('div');
   separator.className='gx-header-drawer-separator';
   items.appendChild(separator);
@@ -908,7 +911,7 @@ setTimeout(()=>{updateBadge();syncActive()},250);
 <div id="toast" class="toast hidden"></div>
 <script src="config.js"></script>
 <link rel="stylesheet" href="livekit-mobile-layout.css?v=22">
-<script src="app.js?v=355"></script>
+<script src="app.js?v=356"></script>
 <script src="admin-contracts.js?v=5"></script>
 <script src="formation-navigation.js?v=1"></script>
 <script src="formation-experience-v2.js?v=1"></script>
@@ -2276,7 +2279,7 @@ body.gx-has-creator-deliveries #grayxonBottomNav button>span:nth-child(2){font-s
 #grayxonBottomNav [data-gx-bottom="deliveries"]{color:#d6e2e8}
 #grayxonBottomNav [data-gx-bottom="deliveries"][hidden]{display:none!important}
 </style>
-<script src="creator-deliveries.js?v=8"></script>
+<script src="creator-deliveries.js?v=9"></script>
 <script src="creator-onboarding.js?v=6"></script>
 
 <style id="gx-internal-dashboard-shell-v2">

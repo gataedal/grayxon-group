@@ -1059,7 +1059,7 @@ function ensureLiveTrainingPage() {
     style.textContent = `
       .live-training-page{max-width:1180px;margin:0 auto!important;padding:10px 20px 55px!important}
       .live-training-hero{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;margin-bottom:24px}
-      .live-training-kicker{font-size:11px;letter-spacing:.18em;color:#9aa0ab;font-weight:800}
+      .live-training-kicker{font-size:11px;letter-spacing:.18em;color:#25dce1;font-weight:800}
       .live-training-hero h1{margin:8px 0 10px;font-size:clamp(32px,4vw,48px);letter-spacing:-.03em}
       .live-training-hero p{max-width:720px;margin:0;color:#a7adb7;font-size:16px;line-height:1.6}
       .live-training-badge{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:999px;border:1px solid rgba(254,44,85,.45);background:rgba(254,44,85,.08);color:#ff7d9a;font-size:11px;font-weight:900;letter-spacing:.08em}
@@ -1676,7 +1676,6 @@ function profileTpl(){
     '<section class="gx-profile-avatar-card" aria-label="Foto de perfil"><div class="gx-profile-avatar-preview">'+(profileDetails?.avatar_url?'<img src="'+esc(profileDetails.avatar_url)+'" alt="Foto de perfil">':'<span>'+esc(profileInitial())+'</span>')+'</div><div class="gx-profile-avatar-copy"><strong>Foto de perfil</strong><small>Agrega o actualiza la imagen que identifica tu cuenta en Grayxon.</small><div id="profileAvatarStatus" aria-live="polite"></div></div><div class="gx-profile-avatar-actions"><button type="button" class="gx-profile-avatar-edit" data-profile-avatar-edit>✎ <span>'+(profileDetails?.avatar_url?'Cambiar foto':'Agregar foto')+'</span></button>'+(profileDetails?.avatar_url?'<button type="button" class="gx-profile-avatar-delete" data-profile-avatar-delete>Eliminar</button>':'')+'</div><input id="profileAvatar" class="hidden" type="file" accept="image/*"></section>'+
     '<div><button type="button" class="gx-profile-setting-row" data-profile-section="personal" aria-expanded="false"><span class="gx-profile-setting-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg></span><span class="gx-profile-setting-copy"><strong>Datos personales</strong><small>Correo, teléfono, fecha de nacimiento y ubicación</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionPersonal"></div></div>'+
     '<div><button type="button" class="gx-profile-setting-row" data-profile-section="payments" aria-expanded="false"><span class="gx-profile-setting-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><span class="gx-profile-setting-copy"><strong>Información para pagos</strong><small>Cuenta bancaria y método de pago</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionPayments"></div></div>'+
-    '<div><button type="button" class="gx-profile-setting-row gx-profile-history-row" data-profile-section="history" aria-expanded="false"><span class="gx-profile-setting-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><span class="gx-profile-setting-copy"><strong>Mis pagos</strong><small>Historial, liquidaciones y comprobantes</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionHistory"></div></div>'+
     '<div><button type="button" class="gx-profile-setting-row" data-profile-section="security" aria-expanded="false"><span class="gx-profile-setting-icon security"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 5-3.2 8.2-7 10-3.8-1.8-7-5-7-10V6Z"/><rect x="9" y="10" width="6" height="5" rx="1"/><path d="M10 10V8a2 2 0 0 1 4 0v2"/></svg></span><span class="gx-profile-setting-copy"><strong>Seguridad</strong><small>Acceso y contraseña</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionSecurity"></div></div>'+
     '<div class="gx-profile-actions-row" id="gxProfileActions">'+(profile.role==='creator'?'<button type="button" id="grayxonMenuPush" class="gx-profile-action-btn gx-profile-notifications-btn">🔔 Activar notificaciones</button>':'')+'</div></div>';
 }
@@ -1689,18 +1688,14 @@ function openProfileSection(section){
   const target=document.getElementById('gxProfileSection'+section[0].toUpperCase()+section.slice(1));
   if(!target)return;
   const wasOpen=!!target.innerHTML.trim();
-  ['personal','payments','history','security'].forEach(key=>{const node=document.getElementById('gxProfileSection'+key[0].toUpperCase()+key.slice(1));if(node)node.innerHTML='';document.querySelector('[data-profile-section="'+key+'"]')?.setAttribute('aria-expanded','false');});
+  ['personal','payments','security'].forEach(key=>{const node=document.getElementById('gxProfileSection'+key[0].toUpperCase()+key.slice(1));if(node)node.innerHTML='';document.querySelector('[data-profile-section="'+key+'"]')?.setAttribute('aria-expanded','false');});
   if(wasOpen)return;
   document.querySelector('[data-profile-section="'+section+'"]')?.setAttribute('aria-expanded','true');
   const d=profileDetails||{},pm=paymentMethod||{};
   const countries=profileCountries.map(([c,n])=>'<option value="'+esc(c)+'" '+(d.country===c?'selected':'')+'>'+esc(n)+'</option>').join('');
   const bankCountry=normalizeCountryCode(pm.bank_country||d.country||'CO');
   const banks=(bankSeed[bankCountry]||[]).map(b=>'<option value="'+esc(b)+'" '+(pm.bank_name===b?'selected':'')+'>'+esc(b)+'</option>').join('');
-  if(section==='history'){
-    ensureGrayxonPaymentStyles();
-    gxPaymentsPage(target);
-    return;
-  }else if(section==='personal'){
+  if(section==='personal'){
     target.innerHTML='<div class="gx-profile-editor"><h3>Datos personales</h3>'+
       field('pEmail','Correo electrónico',d.email||'')+field('pPhone','Número de teléfono',d.phone||'')+
       '<label class="field"><span>Fecha de nacimiento</span><input id="pBirthDate" type="date" value="'+esc(d.birth_date||'')+'" max="'+new Date().toISOString().slice(0,10)+'" autocomplete="bday"></label>'+
@@ -4439,7 +4434,7 @@ async function creatorTrainingsTpl(){
   }
 
   el.innerHTML=`<div class="live-training-page creator-training-library">
-    <div class="live-training-hero"><div><div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div><h1>Tus entrenamientos 🎥</h1><p>Consulta las próximas sesiones y únete cuando el anfitrión las inicie. También puedes revisar tu historial de asistencia.</p></div></div>
+    <div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div>
     ${liveTrainings.length?`<section class="creator-training-section"><div class="creator-training-section-head"><div><h2>Entrenamientos en vivo</h2><p>Sesiones disponibles para unirte ahora</p></div><span class="creator-training-status creator-training-status-live">${liveTrainings.length} EN VIVO</span></div><div class="creator-training-grid">${liveCards}</div></section>`:''}
     <section class="creator-training-section"><div class="creator-training-section-head"><div><h2>Próximos entrenamientos</h2><p>Las sesiones aparecerán aquí antes de comenzar</p></div><span class="creator-training-status creator-training-status-scheduled">${scheduledTrainings.length} PROGRAMADOS</span></div>
       ${scheduledTrainings.length?`<div class="creator-training-grid">${scheduledCards}</div>`:'<div class="creator-training-empty">Por ahora no hay próximos entrenamientos programados para ti. Cuando Grayxon programe uno, aparecerá aquí.</div>'}
