@@ -101,7 +101,7 @@
       .select('id,message_id,read_at,delivered_at,message:gx_mailbox_messages!inner(id,title,created_at,status,sender_id,sender_username,sender_avatar_url,files:gx_mailbox_files(id,file_name,mime_type,size_bytes,storage_path))')
       .eq('recipient_user_id',userId()).eq('message.status','sent');
     if(state.targetMessageId)query=query.eq('message_id',state.targetMessageId);
-    const {data,error}=await query.order('delivered_at',{ascending:false});
+    const {data,error}=await query.order('delivered_at',{ascending:true});
     if(error)throw error;
     state.messages=data||[];
   }
@@ -109,7 +109,7 @@
     const {data,error}=await sb.from('gx_mailbox_messages')
       .select('id,title,created_at,status').eq('sender_id',userId()).eq('status','sent').order('created_at',{ascending:false}).limit(100);
     if(error)throw error;
-    const messages=data||[];
+    const messages=(data||[]).reverse();
     if(!messages.length){state.messages=[];return;}
     const ids=messages.map(m=>m.id);
     const [recipients,files]=await Promise.all([
@@ -128,9 +128,9 @@
     if(!authorized()){root.innerHTML=emptyView('Inicia sesión para consultar tu bandeja.');return;}
     loadingView();
     try {
-      if(role()==='creator'){await loadInbox();root.innerHTML=renderInbox();}
-      else if(state.activeTab==='inbox'){await loadInbox();root.innerHTML=renderSender();}
-      else {await Promise.all([loadCreators(),loadSent()]);root.innerHTML=renderSender();}
+      if(role()==='creator'){await loadInbox();root.innerHTML=renderInbox();root.scrollTop=root.scrollHeight;}
+      else if(state.activeTab==='inbox'){await loadInbox();root.innerHTML=renderSender();root.scrollTop=root.scrollHeight;}
+      else {await Promise.all([loadCreators(),loadSent()]);root.innerHTML=renderSender();if(state.activeTab==='history')root.scrollTop=root.scrollHeight;}
     } catch(e) {
       console.error('Buzón:',e);
       root.innerHTML='<div class="gx-mailbox-error">No se pudo cargar Buzón. '+esc(e?.message||'Inténtalo nuevamente.')+'</div>';
