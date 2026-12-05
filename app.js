@@ -4619,15 +4619,7 @@ async function creatorTrainingsTpl(){
       finally{button.disabled=false;}
     });
   });
-  $('#creatorAttendedToggle')?.addEventListener('click',()=>{
-    const panel=$('#creatorAttendedPanel');
-    const btn=$('#creatorAttendedToggle');
-    if(!panel||!btn)return;
-    const open=panel.classList.contains('hidden');
-    panel.classList.toggle('hidden',!open);
-    btn.setAttribute('aria-expanded',open?'true':'false');
-    btn.classList.toggle('open',open);
-  });
+
 }
 
 async function liveTrainingTpl(trainingOverride=null) {
