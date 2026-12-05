@@ -574,7 +574,7 @@ body.gx-bottom-nav-authenticated:not(.gx-internal-session) .gx-header-drawer-tri
 </head>
 <body style="margin:0;min-height:100vh;background:#08090b;">
 <header class="top"><div class="gx-header-brand-stack"><div class="brand" id="homeBrand" role="img" aria-label="Grayxon Group"><img class="logo" src="assets/grayxon-logo.png" alt=""><b>GRAYXON</b><span class="brand-live">LIVE</span></div><button type="button" class="gx-internal-menu-trigger" id="gxInternalMenuTrigger" aria-label="Abrir menú principal" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div><div class="header-actions"><div class="gx-internal-user-meta" id="gxInternalUserMeta"><strong id="gxInternalUserName"></strong><span id="gxInternalUserRole"></span></div><button id="notificationsBtn" class="notifications-btn" aria-label="Notificaciones"><span class="notification-bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span id="notificationsBadge" class="notification-badge hidden">0</span></button><button type="button" id="gxHeaderDrawerTrigger" class="gx-header-drawer-trigger" aria-label="Abrir menú de navegación" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="adminOpen" class="admin-btn">⚙ Admin</button><div class="profile-menu-wrap"><button id="mobileProfile" class="mobile-profile" aria-label="Abrir perfil">G</button><div id="profileMenu" class="profile-menu hidden" aria-hidden="true"></div></div><div id="notificationsPanel" class="notification-panel hidden"></div></div></header>
-<main class="wrap"><div id="gxInternalBackBar" class="gx-internal-back-bar" hidden><button type="button" id="gxInternalBackButton" aria-label="Volver"><span aria-hidden="true">←</span></button><span id="gxInternalBackTitle"></span></div><section id="home" class="page"></section><section id="benefits" class="page hidden"></section><section id="auth" class="page hidden"></section><section id="space" class="page hidden"></section><section id="manager" class="page hidden"></section><section id="training" class="page hidden"></section><section id="missions" class="page hidden"></section><section id="profile" class="page hidden"></section><section id="admin" class="page hidden"></section><section id="announcements" class="page hidden"></section><section id="force-password" class="page hidden"></section></main>
+<main class="wrap"><div id="gxInternalBackBar" class="gx-internal-back-bar" hidden><button type="button" id="gxInternalBackButton" aria-label="Volver"><span aria-hidden="true">←</span></button><span id="gxInternalBackTitle"></span></div><section id="home" class="page"></section><section id="benefits" class="page hidden"></section><section id="auth" class="page hidden"></section><section id="space" class="page hidden"></section><section id="manager" class="page hidden"></section><section id="training" class="page hidden"></section><section id="missions" class="page hidden"></section><section id="profile" class="page hidden"></section><section id="admin" class="page hidden"></section><section id="announcements" class="page hidden"></section><section id="force-password" class="page hidden"></section><section id="my-team" class="page hidden"></section></main>
 <div class="gx-internal-menu-overlay" id="gxInternalMenuOverlay" aria-hidden="true">
  <aside class="gx-internal-menu-panel" role="dialog" aria-modal="true" aria-label="Menú principal">
   <div class="gx-internal-menu-head">
@@ -687,6 +687,7 @@ body.gx-bottom-nav-authenticated:not(.gx-internal-session) .gx-header-drawer-tri
   addMenuAction('▣','Formación',()=>{if(typeof window.nav==='function')window.nav('training');});
   addMenuAction('◉','Entrenamientos en vivo',()=>{if(typeof window.nav==='function')window.nav('live-training');});
   if(document.body.classList.contains('grayxon-creator-session')){
+   addMenuAction('♧','Mi equipo',()=>{if(typeof window.nav==='function')window.nav('my-team');});
    addMenuAction('▤','Mis pagos',()=>{if(typeof window.nav==='function')window.nav('payments');});
   }
   const separator=document.createElement('div');
@@ -962,7 +963,7 @@ setTimeout(()=>{updateBadge();syncActive()},250);
 <div id="toast" class="toast hidden"></div>
 <script src="config.js"></script>
 <link rel="stylesheet" href="livekit-mobile-layout.css?v=22">
-<script src="app.js?v=372"></script>
+<script src="app.js?v=373"></script>
 <script src="admin-contracts.js?v=5"></script>
 <script src="formation-navigation.js?v=1"></script>
 <script src="formation-experience-v2.js?v=1"></script>
@@ -2335,6 +2336,7 @@ body.gx-has-creator-deliveries #grayxonBottomNav button>span:nth-child(2){font-s
 </style>
 <script src="creator-deliveries.js?v=10"></script>
 <script src="creator-onboarding.js?v=6"></script>
+<script src="creator-my-team.js?v=1"></script>
 
 <style id="gx-internal-dashboard-shell-v2">
 header.top{height:auto!important;min-height:100px!important;padding:13px 20px!important;display:flex!important;align-items:center!important;justify-content:space-between!important;gap:16px!important;box-sizing:border-box!important}
