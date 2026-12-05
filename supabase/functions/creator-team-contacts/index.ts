@@ -31,7 +31,7 @@ Deno.serve(async (req: Request) => {
   const user = authData?.user;
   if (authError || !user) return json({ error: "Sesión no válida." }, 401);
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: creator, error: creatorError } = await db.from("profiles").select("id, role, active, manager_id").eq("id", user.id).maybeSingle();
+  const { data: creator, error: creatorError } = await db.from("profiles").select("id, role, active, manager_id, team_id").eq("id", user.id).maybeSingle();
   if (creatorError || !creator || creator.role !== "creator" || creator.active !== true) return json({ error: "Esta información está disponible únicamente para creadores activos." }, 403);
   let manager = null;
   if (creator.manager_id) {
@@ -46,7 +46,12 @@ Deno.serve(async (req: Request) => {
         ]);
         managerProfile = profile; managerDetails = details;
       }
-      manager = { name: managerProfile?.full_name || managerRow.name || managerProfile?.username || "Manager asignado", role: "Manager asignado", phone: normalizePhone(managerRow.phone || managerDetails?.phone, managerDetails?.country), avatar_url: managerDetails?.avatar_url || null };
+      let teamName: string | null = null;
+      if (creator.team_id) {
+        const { data: team } = await db.from("teams").select("name").eq("id", creator.team_id).maybeSingle();
+        teamName = team?.name || null;
+      }
+      manager = { name: managerProfile?.full_name || managerRow.name || managerProfile?.username || "Manager asignado", team_name: teamName, role: "Manager asignado", phone: normalizePhone(managerRow.phone || managerDetails?.phone, managerDetails?.country), avatar_url: managerDetails?.avatar_url || null };
     }
   }
   const { data: adminProfile } = await db.from("profiles").select("id, full_name, username").eq("role", "admin").eq("active", true).order("created_at", { ascending: true }).limit(1).maybeSingle();
