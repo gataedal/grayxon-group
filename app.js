@@ -194,7 +194,7 @@ async function showGrayxonPushPrompt(){
   wrap.innerHTML=`<div style="position:fixed;top:190px;right:12px;z-index:10000;display:flex;justify-content:flex-end;width:calc(100vw - 24px);pointer-events:none">
     <div class="card" style="box-sizing:border-box;width:min(350px,100%);padding:10px 12px;border:1px solid rgba(78,213,226,.42);border-radius:16px;background:rgba(13,16,21,.96);box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 18px rgba(48,196,210,.09);backdrop-filter:blur(14px);pointer-events:auto">
       <div style="display:flex;gap:10px;align-items:center;min-width:0">
-        <div aria-hidden="true" style="display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(78,213,226,.32);border-radius:11px;background:rgba(35,157,174,.14);color:#8debf1;font-size:21px;line-height:1">♧</div>
+        <div aria-hidden="true" style="display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(78,213,226,.32);border-radius:11px;background:rgba(35,157,174,.14);color:#8debf1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></div>
         <div style="flex:1;min-width:0">
           <div class="eyebrow" style="font-size:9px;letter-spacing:.16em">GRAYXON · AVISOS</div>
           <h3 style="margin:3px 0 2px;font-size:14px;line-height:1.2">Activa las notificaciones</h3>
