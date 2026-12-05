@@ -14,16 +14,16 @@
     const avatar=kind==='agency'?'./assets/grayxon-logo.png':person?.avatar_url||'';
     const phone=person?.phone||(kind==='agency'?AGENCY_PHONE:'');
     const href=phoneHref(phone);
-    return \`<article class="gx-my-team-card gx-my-team-${kind}">
-      <div class="gx-my-team-avatar">${avatar?\`<img src="${esc(avatar)}" alt="" loading="lazy" onerror="this.remove()">\`:\`<span>${esc(initials(name))}</span>\`}</div>
+    return `<article class="gx-my-team-card gx-my-team-${kind}">
+      <div class="gx-my-team-avatar">${avatar?`<img src="${esc(avatar)}" alt="" loading="lazy" onerror="this.remove()">`:`<span>${esc(initials(name))}</span>`}</div>
       <div class="gx-my-team-copy"><span class="gx-my-team-role">${esc(role)}</span><h2>${esc(name)}</h2></div>
-      ${href?\`<a class="gx-my-team-whatsapp" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="Contactar a ${esc(name)} por WhatsApp"><span aria-hidden="true">◉</span><span>WhatsApp</span></a>\`:'<span class="gx-my-team-no-contact">Contacto no disponible</span>'}
-    </article>\`;
+      ${href?`<a class="gx-my-team-whatsapp" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="Contactar a ${esc(name)} por WhatsApp"><span aria-hidden="true">◉</span><span>WhatsApp</span></a>`:'<span class="gx-my-team-no-contact">Contacto no disponible</span>'}
+    </article>`;
   }
   function styles(){
     if(document.getElementById('gx-my-team-styles'))return;
     const style=document.createElement('style');style.id='gx-my-team-styles';
-    style.textContent=\`
+    style.textContent=`
       #my-team{width:100%;max-width:none;box-sizing:border-box}
       .gx-my-team-page{width:100%;max-width:none;margin:0;padding:4px 0 28px;box-sizing:border-box}
       .gx-my-team-heading{display:flex;align-items:center;gap:12px;margin:0 0 20px;padding:0 2px}
@@ -43,7 +43,7 @@
       .gx-my-team-state{grid-column:1/-1;padding:22px;border:1px solid #292d35;border-radius:15px;background:#101216;color:#aeb4bf;text-align:center;font-size:13px}
       @media(max-width:760px){.gx-my-team-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.gx-my-team-card{min-height:226px;padding:18px 12px 15px}.gx-my-team-avatar{width:78px;height:78px;flex-basis:78px}}
       @media(max-width:480px){.gx-my-team-page{padding:0 0 22px}.gx-my-team-heading{margin-bottom:15px}.gx-my-team-grid{grid-template-columns:1fr;gap:10px}.gx-my-team-card{display:grid;grid-template-columns:66px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;min-height:116px;padding:14px;gap:7px 13px;text-align:left}.gx-my-team-avatar{grid-row:1/3;width:64px;height:64px;flex-basis:64px}.gx-my-team-copy{align-self:end}.gx-my-team-copy h2{font-size:15px}.gx-my-team-role{font-size:9px}.gx-my-team-whatsapp,.gx-my-team-no-contact{grid-column:2;justify-self:start;align-self:start;min-height:34px;margin-top:0;padding:0 12px;font-size:11px}.gx-my-team-agency .gx-my-team-avatar{border-radius:17px}}
-    \`;
+    `;
     document.head.appendChild(style);
   }
   async function loadContacts(){
@@ -52,7 +52,7 @@
       const client=window.GRAYXON_SUPABASE_CLIENT;const config=window.GRAYXON_CONFIG||{};
       const {data,error}=await client.auth.getSession();const token=data?.session?.access_token;
       if(error||!token)throw new Error('Tu sesión no está disponible. Vuelve a iniciar sesión.');
-      const response=await fetch(\`${config.SUPABASE_URL}/functions/v1/${FUNCTION_NAME}\`,{method:'GET',headers:{'apikey':config.SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+token}});
+      const response=await fetch(`${config.SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,{method:'GET',headers:{'apikey':config.SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+token}});
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error||'No fue posible cargar los contactos del equipo.');
       return result;
