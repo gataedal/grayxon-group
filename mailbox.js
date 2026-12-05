@@ -84,7 +84,7 @@
   }
   async function loadSent() {
     const {data,error}=await sb.from('gx_mailbox_messages')
-      .select('id,title,created_at,status').eq('sender_id',userId()).order('created_at',{ascending:false}).limit(100);
+      .select('id,title,created_at,status').eq('sender_id',userId()).eq('status','sent').order('created_at',{ascending:false}).limit(100);
     if(error)throw error;
     const messages=data||[];
     if(!messages.length){state.messages=[];return;}
