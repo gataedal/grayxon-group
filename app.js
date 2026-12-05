@@ -2273,6 +2273,8 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
       ${gxCreatorRecentAnnouncementsMarkup()}
     </div>`;
     bind();
+    // Montar Próximas actividades en el primer render rápido; no depender de que termine el resto de consultas del dashboard.
+    if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities fast mount failed:',error));
     if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
     gxMissionsRefreshUnreadBadge().catch(()=>{});
   }
