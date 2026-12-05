@@ -2339,7 +2339,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
 
   $('#space').innerHTML=`<div class="creator-dashboard">
     <div class="gx-dashboard-featured-stack"><div id="gxCreatorEventHighlights" class="gx-creator-event-highlights" hidden></div><div id="gxCreatorTrainingHighlight" hidden></div></div>
-    ${gxCreatorRecentAnnouncementsMarkup()}${profileIncomplete}
+    ${gxCreatorRecentAnnouncementsMarkup()}
   </div>`;
   bind();
   // Próximas actividades se monta exclusivamente desde creator-home-agenda.js.
