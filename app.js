@@ -7606,7 +7606,11 @@ async function init() {
   }
   const matchTargetId=pushParams.get('target')||''; if (session && pushParams.get('grayxonPush') === '1' && pushParams.get('page') === 'event-thread' && GRAYXON_UUID_RE.test(pushTarget)) { gxPendingEventTarget=pushTarget;gxPendingEventTab='thread'; }
   if (session && pushParams.get('grayxonPush') === '1' && pushParams.get('page') === 'event-match' && GRAYXON_UUID_RE.test(matchTargetId)) { const {data: battleTarget}=await sb.from('gx_event_matches').select('event_id').eq('id',matchTargetId).maybeSingle(); if(battleTarget?.event_id){gxPendingEventTarget=battleTarget.event_id;gxPendingEventMatchTarget=matchTargetId;gxEventsActiveTab='missions';if(window.location.hash!=='#events')window.history.replaceState({page:'events'},'',`${window.location.pathname}${window.location.search}#events`);} }
-  const requestedPage = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'].includes(hashPage) ? hashPage : null;
+  const requestedPage = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'].includes(hashPage)
+    ? hashPage
+    : hashPage === 'deliveries'
+      ? (['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events'].includes(history.state?.page) ? history.state.page : roleHome)
+      : null;
   if (!session && (!requestedPage || requestedPage === 'home')) {
     // Sin sesión y sin destino explícito, la portada pública oficial es index.html.
     window.location.replace('./index.html?v=20261019');
