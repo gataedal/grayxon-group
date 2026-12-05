@@ -1563,7 +1563,7 @@ function gxInternalAgendaMarkup(items,emptyText){
   const firstDay=dayKey(valid[0].date),dayItems=valid.filter(x=>dayKey(x.date)===firstDay),d=dayItems[0].date;
   const weekday=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',weekday:'long'}).format(d);
   const day=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit'}).format(d);
-  const month=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',month:'short'}).format(d).replace(/\\.$/,'').toUpperCase();
+  const month=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',month:'short'}).format(d).replace(/\.$/,'').toUpperCase();
   const icons={training:'🎥',event:'🎉',battle:'⚔️',task:'▣',birthday:'🎂'};
   const colors={training:'#25d8d1',event:'#25f4ee',battle:'#fe2c55',task:'#c7a35b',birthday:'#b6a0ff'};
   const rows=dayItems.map(x=>{
