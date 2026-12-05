@@ -18,17 +18,18 @@ function ensureStyles(){
 }
 function openCalendar(){try{if(typeof window.grayxonOpenCalendar==='function'){window.grayxonOpenCalendar();return;}}catch(error){console.error('No se pudo abrir el calendario desde Próximas actividades:',error);}const button=document.querySelector('#grayxonBottomNav [data-gx-bottom="calendar"]');if(button){button.click();return;}if(typeof nav==='function')nav('calendar');}
 function ensureAgendaSection(){
- if(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session'))return null;
+ if(document.body.classList.contains('gx-internal-session')||!(profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session')))return null;
+ document.body.classList.add('grayxon-creator-session');
  const space=document.getElementById('space');if(!space)return null;
  let section=space.querySelector('#gxCreatorUpcomingActivities');
  const stack=space.querySelector('.gx-dashboard-featured-stack');
- if(!section&&stack){
-  const host=stack.querySelector('#gxCreatorEventHighlights')||document.createElement('div');host.id='gxCreatorEventHighlights';host.className='gx-home-agenda-list';host.hidden=false;
-  const legacy=stack.querySelector('#gxCreatorTrainingHighlight')||document.createElement('div');legacy.id='gxCreatorTrainingHighlight';legacy.hidden=true;
+ if(!section){
+  const host=stack?.querySelector('#gxCreatorEventHighlights')||document.createElement('div');host.id='gxCreatorEventHighlights';host.className='gx-home-agenda-list';host.hidden=false;
+  const legacy=stack?.querySelector('#gxCreatorTrainingHighlight')||document.createElement('div');legacy.id='gxCreatorTrainingHighlight';legacy.hidden=true;
   section=document.createElement('section');section.id='gxCreatorUpcomingActivities';section.className='gx-home-agenda';section.setAttribute('aria-label','Próximas actividades');
   section.innerHTML='';
   const layout=document.createElement('div');layout.className='gx-home-agenda-layout';layout.innerHTML='<div class="gx-home-agenda-head"><div class="gx-home-agenda-title"><span class="gx-home-agenda-title-icon" aria-hidden="true"><svg viewBox="0 0 28 28" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="6.5" width="19" height="17" rx="4"/><path d="M9 4.5v4M19 4.5v4M5 11h18"/><path d="m14 13.5.9 2 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3.9-2Z" fill="currentColor" stroke="none"/></svg></span><h2>Próximas actividades</h2></div><button type="button" class="gx-home-agenda-link" data-gx-open-calendar>Ver calendario <b aria-hidden="true">›</b></button></div><div class="gx-home-agenda-date-card" id="gxCreatorAgendaDate" aria-live="polite"><p class="gx-home-agenda-weekday">Próximo día</p><p class="gx-home-agenda-date-value">-- ---</p><div class="gx-home-agenda-date-divider"></div><div class="gx-home-agenda-count"><strong>0</strong><span>Actividades</span></div></div><div class="gx-home-agenda-agenda-panel"><div class="gx-home-agenda-upcoming-label">PRÓXIMAS</div></div>';
-  host.className='gx-home-agenda-list';host.setAttribute('aria-label','Lista desplazable de próximas actividades');layout.querySelector('.gx-home-agenda-agenda-panel').append(host);section.append(layout,legacy);stack.replaceWith(section);
+  host.className='gx-home-agenda-list';host.setAttribute('aria-label','Lista desplazable de próximas actividades');layout.querySelector('.gx-home-agenda-agenda-panel').append(host);section.append(layout,legacy);if(stack)stack.replaceWith(section);else space.prepend(section);
  }
  if(section){const progress=space.querySelector('.gx-progress-section');if(progress)progress.remove();const calendarButton=section.querySelector('[data-gx-open-calendar]');if(calendarButton&&!calendarButton.dataset.gxBound){calendarButton.dataset.gxBound='1';calendarButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openCalendar();});}}
  return section;
@@ -144,7 +145,7 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
 }
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
 window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
-function refreshAgenda(forceRefresh=false){if(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session'))return;if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
+function refreshAgenda(forceRefresh=false){if(document.body.classList.contains('gx-internal-session')||!(profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session')))return;document.body.classList.add('grayxon-creator-session');if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
 let agendaRealtimeUserId=null,agendaRealtimeRetryTimer=null,agendaFallbackTimer=null;
 function bindAgendaRealtime(){
  const uid=session?.user?.id;

@@ -2596,6 +2596,13 @@ async function spaceTpl(){
     return;
   }
   if(profile?.role==='manager')return managerTpl();
+  // Never show the retired creator shell while the authenticated profile is unresolved.
+  // Admins keep the existing internal space; a missing role gets a neutral loading state.
+  if(!profile?.role){
+    const el=$('#space');
+    if(el)el.innerHTML='<div class="creator-dashboard-loading" role="status">Cargando tu espacio…</div>';
+    return;
+  }
   return renderSpaceShell();
 }
 
