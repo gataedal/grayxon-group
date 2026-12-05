@@ -115,3 +115,17 @@ body.grayxon-creator-session.gx-bottom-nav-authenticated header.top #gxMailboxOp
 /* Fuerza el acceso flotante incluso si quedan reglas antiguas del header. */
 #gxMailboxOpen.gx-mailbox-open{position:fixed!important;right:26px!important;bottom:26px!important;top:auto!important;left:auto!important;transform:none!important;z-index:100040!important;width:auto!important;min-width:unset!important;height:54px!important}
 @media(max-width:640px){#gxMailboxOpen.gx-mailbox-open{right:16px!important;bottom:18px!important;height:50px!important}}
+
+
+/* Selector de destinatarios: búsqueda, resultados y personas elegidas. */
+.gx-mailbox-selected-people{display:flex;flex-wrap:wrap;gap:7px}
+.gx-mailbox-person-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid #31545e;border-radius:9px;background:#132832;color:#dffbfc;font-size:11px}
+.gx-mailbox-person-chip button{border:0;background:transparent;color:#9ee9e9;font-size:16px;line-height:1;cursor:pointer}
+.gx-mailbox-people-list{display:grid;gap:5px;max-height:190px;overflow:auto;padding:5px;border:1px solid #263943;border-radius:12px;background:#0a1117}
+.gx-mailbox-person-option{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px;cursor:pointer}
+.gx-mailbox-person-option:hover{background:#172832}
+.gx-mailbox-person-option input{width:16px!important;height:16px!important;min-height:16px!important;padding:0!important;border:0!important;background:transparent!important;flex:0 0 16px;accent-color:#25cbd1}
+.gx-mailbox-person-option span{display:grid;gap:3px;min-width:0}
+.gx-mailbox-person-option strong{font-size:12px;color:#e8f4f7}
+.gx-mailbox-person-option small{font-size:10px;color:#91a5b1}
+.gx-mailbox-picker-empty{padding:12px;color:#91a5b1;font-size:11px;text-align:center}
