@@ -1,12 +1,12 @@
 # Plan de pruebas manuales — Buzón independiente
 
-> Este plan se ejecuta después de aprobar y aplicar la migración SQL y desplegar la rama en el portal. La migración todavía no está aplicada en Supabase.
+> La migración SQL ya está aplicada en Supabase. Este plan cubre ahora la validación del portal y de los permisos con sesiones reales; no volver a ejecutar el SQL.
 
 ## Preparación
-- [ ] Confirmar respaldo de base de datos y Storage antes de aplicar la migración.
-- [ ] Aplicar `docs/buzon-schema-draft.sql` únicamente tras revisión y autorización.
-- [ ] Confirmar que existen las tres tablas `gx_mailbox_messages`, `gx_mailbox_recipients`, `gx_mailbox_files`.
-- [ ] Confirmar que el bucket `gx-mailbox-files` existe y es privado.
+- [x] Migración aplicada y verificada: existen las tres tablas `gx_mailbox_messages`, `gx_mailbox_recipients`, `gx_mailbox_files`.
+- [x] Bucket `gx-mailbox-files` confirmado como privado.
+- [x] RLS activo en las tres tablas; sin permisos de tabla para `anon`.
+- [ ] Confirmar respaldo de base de datos y Storage archivado junto al procedimiento operativo.
 - [ ] Preparar cuentas activas de administrador, manager A, manager B y al menos dos creadores asignados a managers distintos.
 - [ ] Confirmar que el portal carga `mailbox.js` y `mailbox.css` sin errores de consola.
 
