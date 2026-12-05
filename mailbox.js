@@ -16,7 +16,7 @@
 
   function injectStyles() {
     if (!document.querySelector('link[data-gx-mailbox-css]')) {
-      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=1'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
+      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=2'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
     }
   }
   function ensureButton() {
