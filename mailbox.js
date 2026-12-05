@@ -325,7 +325,7 @@
   }
   // Handle mailbox push clicks in an already-open authenticated portal.
   // This takes precedence over the generic notification navigation handler only for this destination.
-  window.addEventListener('message', async event => {
+  navigator.serviceWorker?.addEventListener('message', async event => {
     const data=event.data||{};
     if(data.type!=='GRAYXON_NOTIFICATION_NAVIGATE_REQUEST')return;
     let url;
