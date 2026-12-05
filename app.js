@@ -7511,8 +7511,7 @@ async function uploadProfileAvatar(){
     if(input) input.value='';
     closeProfileAvatarPreview();
     await render();
-    const savedStatus=$('#profileAvatarStatus');
-    if(savedStatus)savedStatus.textContent='Foto actualizada ✓';
+    toast('Foto de perfil actualizada ✓');
   }catch(error){
     showStatus(error?.message||'No se pudo actualizar la foto. Inténtalo de nuevo.');
   }
