@@ -5,7 +5,7 @@
 
   const BUCKET = 'gx-mailbox-files';
   const MAX_FILE_BYTES = 100 * 1024 * 1024;
-  const state = { backendReady:false, open:false, loading:false, creators:[], teams:[], files:[], scope:'selected', selected:[], messages:[] };
+  const state = { backendReady:false, backendCheckAt:0, open:false, loading:false, creators:[], teams:[], files:[], scope:'selected', selected:[], messages:[] };
   const $ = (s, root=document) => root.querySelector(s);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtDate = value => { try { return new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)); } catch (_) { return ''; } };
@@ -210,18 +210,22 @@
       } catch(error){alert(error?.message||'No se pudo abrir el archivo.');}
     }
   }
-  function openIfAuthChanged() {
+  async function openIfAuthChanged() {
     if(!authorized()){ $('#gxMailboxOpen')?.remove(); if(state.open)close(); return; }
+    if(!state.backendReady && Date.now()-state.backendCheckAt>5000){
+      state.backendCheckAt=Date.now();
+      try { const check=await sb.from('gx_mailbox_messages').select('id').limit(1); if(check.error) throw check.error; state.backendReady=true; }
+      catch(e) { return; }
+    }
     ensureButton();
   }
   async function boot() {
     injectStyles();
-    try { const check=await sb.from('gx_mailbox_messages').select('id').limit(1); if(check.error) throw check.error; state.backendReady=true; } catch(e) { console.info('Buzón permanece oculto hasta instalar su esquema independiente.',e?.message||e); return; }
-    ensureButton();
-    const observer=new MutationObserver(openIfAuthChanged);
+    const observer=new MutationObserver(()=>{openIfAuthChanged();});
     observer.observe(document.body,{attributes:true,attributeFilter:['class']});
-    let tries=0; const timer=setInterval(()=>{openIfAuthChanged();if(++tries>40)clearInterval(timer);},250);
+    let tries=0; const timer=setInterval(()=>{openIfAuthChanged();if(++tries>120)clearInterval(timer);},250);
     window.addEventListener('grayxon:mailbox-refresh',refreshBadge);
+    openIfAuthChanged();
   }
 
   window.GXMailbox={initialized:true,open,close,refreshBadge,render};
