@@ -162,16 +162,18 @@ function refreshGrayxonPwaPreferenceUI(){
 
 async function showGrayxonPushPrompt(){
   if(!session?.user?.id || !['admin','manager','creator'].includes(profile?.role)) return;
+  // Vista previa temporal y exclusiva para la cuenta de prueba4. No altera permisos ni suscripciones.
+  const gxPrueba4PushPreview = String(profile?.username||'').replace(/^@/,'').trim().toLowerCase()==='prueba4';
   if(!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
-  if(Notification.permission === 'denied') return;
+  if(Notification.permission === 'denied' && !gxPrueba4PushPreview) return;
   const dismissedKey = `grayxon_push_prompt_dismissed_${session.user.id}`;
-  try { if (sessionStorage.getItem(dismissedKey) === '1') return; } catch (_) {}
+  try { if (!gxPrueba4PushPreview && sessionStorage.getItem(dismissedKey) === '1') return; } catch (_) {}
   if(document.getElementById('grayxonPushPrompt')) return;
 
   // If this installation already has a valid subscription, silently repair the
   // database row (for example after clearing account data) and do not bother the creator.
   try{
-    if('serviceWorker' in navigator && 'PushManager' in window){
+    if(!gxPrueba4PushPreview && 'serviceWorker' in navigator && 'PushManager' in window){
       const registration=await navigator.serviceWorker.register('./sw.js?v=51',{scope:'./',updateViaCache:'none'});
       const existing=await registration?.pushManager?.getSubscription();
       if(existing){
@@ -183,7 +185,9 @@ async function showGrayxonPushPrompt(){
     }
   }catch(e){ console.warn('Estado de suscripción Grayxon:',e); }
 
-  if('Notification' in window && Notification.permission==='granted'){
+  if(gxPrueba4PushPreview){
+    // Force only the visual preview for prueba4; never request permission or change the subscription.
+  } else if('Notification' in window && Notification.permission==='granted'){
     // Permission exists but there is no subscription yet: show the repair/activation prompt.
   } else if(!('PushManager' in window)) {
     return;
@@ -213,6 +217,7 @@ async function showGrayxonPushPrompt(){
     wrap.remove();
   });
   $('#activateGrayxonPushPrompt')?.addEventListener('click',async()=>{
+    if(gxPrueba4PushPreview){ wrap.remove(); toast('Vista previa cerrada. No se modificaron tus notificaciones.'); return; }
     const btn=$('#activateGrayxonPushPrompt'); if(btn) btn.disabled=true;
     const subscription=await registerGrayxonPush({requestPermission:true});
     wrap.remove();
