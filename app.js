@@ -4502,7 +4502,7 @@ async function creatorTrainingsTpl(){
   const scheduledCards=scheduledTrainings.map(training=>`<article class="creator-training-card creator-training-card-scheduled">
     <h3>${esc(training.title)}</h3>
     <p class="creator-training-instructor">Instructor · ${esc(training.instructor_name||'Grayxon')}</p>
-    ${training.description?`<p class="creator-training-description">${esc(training.description)}</p>`:''}
+    ${training.description?`<p class="creator-training-description creator-training-description-preview">${esc(training.description)}</p><button type="button" class="creator-training-more" data-training-description-toggle aria-expanded="false">Ver más</button>`:''}
     <div class="creator-training-card-meta"><span>${training.scheduled_at?formatDateTime(training.scheduled_at):'Fecha por confirmar'}</span></div>
     <button type="button" class="creator-training-join creator-training-join-disabled" disabled aria-disabled="true" title="Estará disponible cuando el anfitrión inicie el entrenamiento">Disponible cuando inicie</button>
   </article>`).join('');
@@ -4539,6 +4539,8 @@ async function creatorTrainingsTpl(){
       .creator-training-more{align-self:flex-start;margin-top:-5px;padding:4px 0;border:0;background:transparent;color:#c4b5fd;font-size:12px;font-weight:800;cursor:pointer}
       .creator-training-more:hover{color:#e5dcff;text-decoration:underline}
       .creator-training-card{min-width:0;box-sizing:border-box;padding:20px;border:1px solid #302b3d;border-radius:19px;background:linear-gradient(145deg,#17151f,#0e1016 78%);box-shadow:0 12px 34px #0003;display:flex;flex-direction:column;gap:11px}
+      .creator-training-card{padding:24px;gap:13px}
+      .creator-training-card-scheduled h3{font-size:22px;line-height:1.28}
       .creator-training-card-live{border-color:rgba(139,92,246,.55);background:radial-gradient(ellipse at 100% 0,rgba(139,92,246,.13),transparent 45%),linear-gradient(145deg,#1d1829,#101118 75%)}
       .creator-training-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
       .creator-training-card-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border:1px solid rgba(196,181,253,.22);border-radius:13px;background:rgba(139,92,246,.09);color:#c4b5fd;font-size:22px;font-weight:800}
