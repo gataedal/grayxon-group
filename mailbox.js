@@ -176,7 +176,7 @@
       const fileInsert=await sb.from('gx_mailbox_files').insert(metadata);if(fileInsert.error)throw fileInsert.error;
       const recipientInsert=await sb.from('gx_mailbox_recipients').insert(recipients.map(id=>({message_id:messageId,sender_id:userId(),recipient_user_id:id})));
       if(recipientInsert.error)throw recipientInsert.error;
-      const sent=await sb.from('gx_mailbox_messages').update({status:'sent'}).eq('id',messageId).eq('sender_id',userId());
+      const sent=await sb.from('gx_mailbox_messages').update({status:'sent',sent_at:new Date().toISOString()}).eq('id',messageId).eq('sender_id',userId());
       if(sent.error)throw sent.error;
       feedback.textContent='Archivos enviados correctamente.';
       await render();
