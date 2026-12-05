@@ -82,7 +82,7 @@
     screen.hidden=true;
     screen.innerHTML=`<div class="gx-delivery-shell">
       <header class="gx-delivery-head">
-        <div class="gx-delivery-head-copy"><div class="gx-delivery-brandline">GRAYXON · CONTENIDO</div><h1>Mis entregas</h1><p>Material aprobado y publicado para ti</p></div>
+        <div class="gx-delivery-head-copy"><div class="gx-delivery-brandline">GRAYXON · ENTREGAS</div></div>
       </header>
       <div id="gxCreatorDeliveriesList" class="gx-delivery-list"><div class="gx-delivery-loading">Cargando tus entregas…</div></div>
     </div>
