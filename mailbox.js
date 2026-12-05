@@ -370,7 +370,7 @@
       const tryOpen=()=>{if(authorized()&&state.backendReady){open(target);return true;}return false;};
       if(!tryOpen()){
         const authObserver=new MutationObserver(()=>{if(tryOpen())authObserver.disconnect();});
-        authObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+        authObserver.observe(document.body,{attributes:true,attributeFilter:['class','data-grayxon-page']});
         let attempts=0;const wait=setInterval(()=>{if(tryOpen()||++attempts>=80){clearInterval(wait);authObserver.disconnect();}},250);
       }
       params.delete('grayxonPush');params.delete('page');params.delete('target');
