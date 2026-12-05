@@ -193,16 +193,20 @@
     const file=e.target.closest('[data-mail-file]');
     if(file){
       try {
-        const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(file.dataset.mailPath,300,{download:false});
-        if(error||!data?.signedUrl)throw error||new Error('No se pudo generar el enlace.');
-        const mime=file.dataset.mailMime||'',url=data.signedUrl,name=file.dataset.mailName||'archivo';
+        const [viewLink,downloadLink]=await Promise.all([
+          sb.storage.from(BUCKET).createSignedUrl(file.dataset.mailPath,300,{download:false}),
+          sb.storage.from(BUCKET).createSignedUrl(file.dataset.mailPath,300,{download:true})
+        ]);
+        if(viewLink.error||!viewLink.data?.signedUrl)throw viewLink.error||new Error('No se pudo generar el enlace.');
+        if(downloadLink.error||!downloadLink.data?.signedUrl)throw downloadLink.error||new Error('No se pudo generar el enlace de descarga.');
+        const mime=file.dataset.mailMime||'',url=viewLink.data.signedUrl,downloadUrl=downloadLink.data.signedUrl,name=file.dataset.mailName||'archivo';
         if(mime.startsWith('image/')||mime.startsWith('video/')||mime==='application/pdf'){
           const viewer=document.createElement('div');viewer.className='gx-mailbox-viewer';
           const content=mime.startsWith('image/')?'<img src="'+esc(url)+'" alt="'+esc(name)+'">':mime.startsWith('video/')?'<video controls playsinline src="'+esc(url)+'"></video>':'<iframe title="'+esc(name)+'" src="'+esc(url)+'"></iframe>';
-          viewer.innerHTML='<div class="gx-mailbox-viewer-panel"><button type="button" class="gx-mailbox-viewer-close">Cerrar</button>'+content+'<a href="'+esc(url)+'" target="_blank" rel="noopener" download="'+esc(name)+'">Descargar</a></div>';
+          viewer.innerHTML='<div class="gx-mailbox-viewer-panel"><button type="button" class="gx-mailbox-viewer-close">Cerrar</button>'+content+'<a href="'+esc(downloadUrl)+'" target="_blank" rel="noopener">Descargar</a></div>';
           viewer.addEventListener('click',ev=>{if(ev.target===viewer||ev.target.closest('.gx-mailbox-viewer-close'))viewer.remove();});
           document.body.appendChild(viewer);
-        } else {const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.download=name;a.click();}
+        } else {const a=document.createElement('a');a.href=downloadUrl;a.target='_blank';a.rel='noopener';a.click();}
       } catch(error){alert(error?.message||'No se pudo abrir el archivo.');}
     }
   }
