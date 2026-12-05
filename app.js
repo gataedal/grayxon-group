@@ -1272,6 +1272,7 @@ function updateCreatorBackButton(page=current) {
   const anchor=(isDeliveriesOpen?active.querySelector('.gx-delivery-head'):null)||
     (isLiveTraining?active.querySelector('.live-training-hero'):null)||
     (page==='training'?active.querySelector('.gx-formation-header'):null)||
+    (page==='profile'?active.querySelector('.gx-profile-page-header'):null)||
     (page==='payments'?active.querySelector('.gx-payments-head'):null)||
     heading?.parentElement||
     active.querySelector('header,.page-header,.library-page-heading,.gx-delivery-head')||
@@ -1286,7 +1287,7 @@ function updateCreatorBackButton(page=current) {
     if(!document.getElementById('gx-portal-back-style')){
       const style=document.createElement('style');
       style.id='gx-portal-back-style';
-      style.textContent='.gx-portal-back-anchor{position:relative!important;padding-right:54px!important}#gxCreatorBackButton{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:1px solid #20c5d0;border-radius:12px;background:#0d1014;color:#20c5d0;box-shadow:0 2px 8px rgba(0,0,0,.22);opacity:1;cursor:pointer;z-index:5;transition:background .15s,border-color .15s,transform .15s}#gxCreatorBackButton:hover{background:#142126;border-color:#49dce4}#gxCreatorBackButton:active{transform:translateY(-50%) scale(.94);background:#192b30}#gxCreatorBackButton svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}';
+      style.textContent='.gx-portal-back-anchor{position:relative!important;padding-right:54px!important;margin-bottom:24px!important}#gxCreatorBackButton{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:1px solid #20c5d0;border-radius:12px;background:#0d1014;color:#20c5d0;box-shadow:0 2px 8px rgba(0,0,0,.22);opacity:1;cursor:pointer;z-index:5;transition:background .15s,border-color .15s,transform .15s}#gxCreatorBackButton:hover{background:#142126;border-color:#49dce4}#gxCreatorBackButton:active{transform:translateY(-50%) scale(.94);background:#192b30}#gxCreatorBackButton svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}';
       document.head.appendChild(style);
     }
     button=document.createElement('button');
@@ -1710,15 +1711,20 @@ function ensureProfileSettingsStyles(){
 }
 function profileTpl(){
   ensureGrayxonPreferencesStyles();ensureProfileSettingsStyles();
+  if(!document.getElementById('gx-profile-page-shell-style')){
+    const style=document.createElement('style');style.id='gx-profile-page-shell-style';
+    style.textContent='.gx-profile-page-shell{max-width:1180px;margin:0 auto!important;padding:10px 20px 55px!important}.gx-profile-page-header{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;margin:0 0 24px}.gx-profile-page-header h1{margin:8px 0 0;font-size:clamp(32px,4vw,48px);letter-spacing:-.03em;color:#fff}.gx-profile-page-shell .profile-page{max-width:900px;margin:0 auto}.gx-formation-v3 .gx-formation-header{display:flex!important;justify-content:space-between;gap:24px;align-items:flex-start;margin:0 0 24px!important}.gx-formation-v3 .gx-formation-header h1{margin:8px 0 0!important;font-size:clamp(32px,4vw,48px)!important;letter-spacing:-.03em!important;color:#fff!important}.gx-formation-v3 .gx-formation-header .library-eyebrow{display:none}';
+    document.head.appendChild(style);
+  }
   if(!session||!profile)return authTpl();
-  return '<div class="profile-page gx-profile-settings">'+
+  return '<div class="gx-profile-page-shell"><header class="gx-profile-page-header live-training-hero"><div><div class="live-training-kicker">GRAYXON · MI PERFIL</div><h1>Mi perfil</h1></div></header><div class="profile-page gx-profile-settings">'+
     (profile.role==='creator' ? '<section class="card creator-profile-manager-card" id="creatorProfileManagerCard"><h2><span style="color:#25F4EE">♙</span> Tu manager</h2><div class="creator-profile-manager-row"><div class="creator-profile-manager-avatar creator-profile-manager-fallback">♙</div><div class="creator-profile-manager-info"><strong>Consultando tu equipo…</strong><small>Un momento</small></div></div></section>' : '')+
     '<section class="gx-profile-settings-heading"><h2>Tu información</h2><p>Administra los datos asociados a tu cuenta.</p></section>'+
     '<section class="gx-profile-avatar-card" aria-label="Foto de perfil"><div class="gx-profile-avatar-preview">'+(profileDetails?.avatar_url?'<img src="'+esc(profileDetails.avatar_url)+'" alt="Foto de perfil">':'<span>'+esc(profileInitial())+'</span>')+'</div><div class="gx-profile-avatar-copy"><strong>Foto de perfil</strong><small>Agrega o actualiza la imagen que identifica tu cuenta en Grayxon.</small><div id="profileAvatarStatus" aria-live="polite"></div></div><div class="gx-profile-avatar-actions"><button type="button" class="gx-profile-avatar-edit" data-profile-avatar-edit>✎ <span>'+(profileDetails?.avatar_url?'Cambiar foto':'Agregar foto')+'</span></button>'+(profileDetails?.avatar_url?'<button type="button" class="gx-profile-avatar-delete" data-profile-avatar-delete>Eliminar</button>':'')+'</div><input id="profileAvatar" class="hidden" type="file" accept="image/*"></section>'+
     '<div><button type="button" class="gx-profile-setting-row" data-profile-section="personal" aria-expanded="false"><span class="gx-profile-setting-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/></svg></span><span class="gx-profile-setting-copy"><strong>Datos personales</strong><small>Correo, teléfono, fecha de nacimiento y ubicación</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionPersonal"></div></div>'+
     '<div><button type="button" class="gx-profile-setting-row" data-profile-section="payments" aria-expanded="false"><span class="gx-profile-setting-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg></span><span class="gx-profile-setting-copy"><strong>Información para pagos</strong><small>Cuenta bancaria y método de pago</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionPayments"></div></div>'+
     '<div><button type="button" class="gx-profile-setting-row" data-profile-section="security" aria-expanded="false"><span class="gx-profile-setting-icon security"><svg viewBox="0 0 24 24"><path d="M12 3 19 6v5c0 5-3.2 8.2-7 10-3.8-1.8-7-5-7-10V6Z"/><rect x="9" y="10" width="6" height="5" rx="1"/><path d="M10 10V8a2 2 0 0 1 4 0v2"/></svg></span><span class="gx-profile-setting-copy"><strong>Seguridad</strong><small>Acceso y contraseña</small></span><span class="gx-profile-setting-chevron">›</span></button><div id="gxProfileSectionSecurity"></div></div>'+
-    '<div class="gx-profile-actions-row" id="gxProfileActions">'+(profile.role==='creator'?'<button type="button" id="grayxonMenuPush" class="gx-profile-action-btn gx-profile-notifications-btn">🔔 Activar notificaciones</button>':'')+'</div></div>';
+    '<div class="gx-profile-actions-row" id="gxProfileActions">'+(profile.role==='creator'?'<button type="button" id="grayxonMenuPush" class="gx-profile-action-btn gx-profile-notifications-btn">🔔 Activar notificaciones</button>':'')+'</div></div></div>';
 }
 function closeProfileSection(section){
   const target=document.getElementById('gxProfileSection'+section[0].toUpperCase()+section.slice(1));
@@ -4705,7 +4711,7 @@ async function trainingTpl(options = {}) {
   }
   ensureFormationMobileV34Styles();
   ensureFormationRedesignStyles();
-  $('#training').innerHTML = '<div class="formation-page library-page gx-formation-v3"><header class="gx-formation-header"><div><span class="library-eyebrow">GRAYXON ACADEMY · TU ESPACIO DE APRENDIZAJE</span><h1>Formación</h1></div></header><div class="card">Cargando formación…</div></div>';
+  $('#training').innerHTML = '<div class="formation-page library-page gx-formation-v3"><header class="gx-formation-header live-training-hero"><div><span class="live-training-kicker">GRAYXON · FORMACIÓN</span><h1>Formación</h1></div></header><div class="card">Cargando formación…</div></div>';
   updateCreatorBackButton('training');
   profile = await getProfile();
   if (!profile || !profile.active) {
@@ -4757,7 +4763,7 @@ async function trainingTpl(options = {}) {
   const sectionHtml = (title, items, emptyText, sectionKey) => (sectionKey === 'pending' && !items.length) ? '' : `<section class="formation-section library-section" data-formation-section="${sectionKey}"><div class="library-section-heading">${sectionKey === 'completed' ? `<button type="button" class="library-completed-toggle" data-library-completed-toggle aria-expanded="true"><h2>${title}</h2><b>⌄</b></button>` : `<h2>${title}</h2>`}<span>${items.length} ${items.length===1?'módulo':'módulos'}</span></div><div class="formation-group-list library-module-grid" data-library-completed-content>${items.map(moduleCard).join('')}</div></section>`;
 
   $('#training').innerHTML = `<div class="formation-page library-page gx-formation-v3">
-    <header class="gx-formation-header"><div><span class="library-eyebrow">GRAYXON ACADEMY · TU ESPACIO DE APRENDIZAJE</span><h1>Formación</h1><p class="library-subtitle">Aprende, evoluciona y lleva tu contenido al siguiente nivel.</p></div>
+    <header class="gx-formation-header live-training-hero"><div><span class="live-training-kicker">GRAYXON · FORMACIÓN</span><h1>Formación</h1></div>
       ${profile?.role==='creator' ? '' : '<button class="secondary gx-formation-back" data-space-action="space">← Mi espacio</button>'}</header>
     <section class="gx-formation-hero"><div class="gx-formation-hero-art" aria-hidden="true"><span class="gx-formation-orbit"></span><span class="gx-formation-orbit gx-orbit-two"></span><span class="gx-formation-monogram">G</span><span class="gx-formation-live-dot"></span></div>
       <div class="gx-formation-hero-copy"><span class="gx-formation-kicker">FORMACIÓN GRAYXON</span><h2>Tu crecimiento comienza aquí.</h2><p>Desarrolla tus habilidades con una ruta de aprendizaje diseñada para impulsar tu evolución.</p><div class="gx-formation-hero-meta"><span><b>${totalLessons}</b> contenidos</span><i></i><span><b>${totalDone}</b> completados</span></div></div>
