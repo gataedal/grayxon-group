@@ -1248,6 +1248,7 @@ function isCreatorSession(){
 }
 
 function updateCreatorBackButton(page=current) {
+  window.grayxonRefreshPortalBackButton=()=>updateCreatorBackButton(current);
   const existing=document.getElementById('gxCreatorBackButton');
   const deliveriesScreen=document.getElementById('gxCreatorDeliveriesScreen');
   const isDeliveriesOpen=!!(deliveriesScreen&&!deliveriesScreen.hidden);
@@ -1321,7 +1322,6 @@ function updateCreatorBackButton(page=current) {
     const anchorRect=anchor.getBoundingClientRect();
     button.style.top=(headingRect.top-anchorRect.top+headingRect.height/2)+'px';
   }else button.style.top='19px';
-  window.grayxonRefreshPortalBackButton=()=>updateCreatorBackButton(current);
 }
 function nav(p, push = true) {
   const thisNav = ++navGeneration;
