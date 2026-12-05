@@ -73,7 +73,7 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
  if(!cached||!cached.length)host.innerHTML='<div class="gx-home-agenda-empty" aria-live="polite">Cargando próximas actividades…</div>';
  agendaLoadedAt.set(uid,Date.now());
  const token=navGeneration,valid=()=>host.isConnected&&current==='space'&&session?.user?.id===uid&&token===navGeneration;
- const safe=async q=>{try{const r=await q;if(r.error){console.warn('Creator home agenda:',r.error.message);return [];}return r.data||[];}catch(e){console.warn('Creator home agenda:',e?.message||e);return [];}};
+ const safe=async q=>{let timer=null;try{const r=await Promise.race([q,new Promise(resolve=>{timer=setTimeout(()=>resolve({data:[],error:{message:'La consulta tardó demasiado y se omitió para no bloquear el panel.'}}),10000);})]);if(r.error){console.warn('Creator home agenda:',r.error.message);return [];}return r.data||[];}catch(e){console.warn('Creator home agenda:',e?.message||e);return [];}finally{if(timer)clearTimeout(timer);}};
  let agendaRequestCompleted=false;
  agendaRequest=(async()=>{
  try{
@@ -146,7 +146,7 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
 }
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
 window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
-function refreshAgenda(forceRefresh=false){if(!isCreatorDashboardContext())return;document.body.classList.add('grayxon-creator-session');if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
+function refreshAgenda(forceRefresh=false){if(!isCreatorDashboardContext())return;document.body.classList.add('grayxon-creator-session');if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&session?.user?.id&&isCreatorDashboardContext())loadUpcomingActivities(forceRefresh).catch(()=>{});}
 let agendaRealtimeUserId=null,agendaRealtimeRetryTimer=null,agendaFallbackTimer=null;
 function bindAgendaRealtime(){
  const uid=session?.user?.id;
