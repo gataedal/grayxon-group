@@ -2253,6 +2253,16 @@ function creatorDashboardAvatar(){
   return `<span>${esc(profileInitial())}</span>`;
 }
 
+function gxCreatorUpcomingActivitiesMarkup(){
+  return `<section id="gxCreatorUpcomingActivities" class="gx-home-agenda" aria-label="Próximas actividades">
+    <div class="gx-home-agenda-layout">
+      <div class="gx-home-agenda-head"><div class="gx-home-agenda-title"><span class="gx-home-agenda-title-icon" aria-hidden="true"><svg viewBox="0 0 28 28" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="6.5" width="19" height="17" rx="4"/><path d="M9 4.5v4M19 4.5v4M5 11h18"/><path d="m14 13.5.9 2 2.1.3-1.5 1.5.4 2.1-1.9-1-1.9 1 .4-2.1-1.5-1.5 2.1-.3.9-2Z" fill="currentColor" stroke="none"/></svg></span><h2>Próximas actividades</h2></div><button type="button" class="gx-home-agenda-link" data-gx-open-calendar>Ver calendario <b aria-hidden="true">›</b></button></div>
+      <div class="gx-home-agenda-date-card" id="gxCreatorAgendaDate" aria-live="polite"><p class="gx-home-agenda-weekday">Próximo día</p><p class="gx-home-agenda-date-value">-- ---</p><div class="gx-home-agenda-date-divider"></div><div class="gx-home-agenda-count"><strong>0</strong><span>Actividades</span></div></div>
+      <div class="gx-home-agenda-agenda-panel"><div class="gx-home-agenda-upcoming-label">PRÓXIMAS</div><div id="gxCreatorEventHighlights" class="gx-home-agenda-list" aria-label="Lista desplazable de próximas actividades"><div class="gx-home-agenda-empty">Cargando próximas actividades…</div></div></div>
+    </div><div id="gxCreatorTrainingHighlight" hidden></div>
+  </section>`;
+}
+
 async function creatorDashboardTpl(expectedNav = navGeneration){
   ensureCreatorDashboardStyles();
   if(!session){ $('#space').innerHTML=authTpl(); return; }
@@ -2269,7 +2279,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   if(spaceEl && (!spaceEl.querySelector('#gxCreatorTrainingHighlight') || !spaceEl.querySelector('#gxCreatorRecentAnnouncements'))){
     spaceEl.innerHTML=`<div class="creator-dashboard creator-dashboard-fast">
       
-      <div class="gx-dashboard-featured-stack"><div id="gxCreatorEventHighlights" class="gx-creator-event-highlights" hidden></div><div id="gxCreatorTrainingHighlight" hidden></div></div>
+      ${gxCreatorUpcomingActivitiesMarkup()}
       ${gxCreatorRecentAnnouncementsMarkup()}
     </div>`;
     bind();
@@ -2340,7 +2350,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   const paymentsCard=``;
 
   $('#space').innerHTML=`<div class="creator-dashboard">
-    <div class="gx-dashboard-featured-stack"><div id="gxCreatorEventHighlights" class="gx-creator-event-highlights" hidden></div><div id="gxCreatorTrainingHighlight" hidden></div></div>
+    ${gxCreatorUpcomingActivitiesMarkup()}
     ${gxCreatorRecentAnnouncementsMarkup()}
   </div>`;
   bind();
@@ -2567,8 +2577,9 @@ function renderCreatorSpaceImmediate(){
   ensureCreatorDashboardStyles();
   if(!session||profile?.role!=='creator') return;
   const el=$('#space'); if(!el)return;
-  el.innerHTML=`<div class="creator-dashboard creator-dashboard-fast"><div class="gx-dashboard-featured-stack"><div id="gxCreatorEventHighlights" class="gx-creator-event-highlights" hidden></div><div id="gxCreatorTrainingHighlight" hidden></div></div>${gxCreatorRecentAnnouncementsMarkup()}</div>`;
+  el.innerHTML=`<div class="creator-dashboard creator-dashboard-fast">${gxCreatorUpcomingActivitiesMarkup()}${gxCreatorRecentAnnouncementsMarkup()}</div>`;
   bind();
+  if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities immediate mount failed:',error));
   if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
   gxMissionsRefreshUnreadBadge().catch(()=>{});
 }
