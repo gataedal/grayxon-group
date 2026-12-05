@@ -47,7 +47,7 @@ revoke all on public.gx_mailbox_messages from public, anon, authenticated;
 revoke all on public.gx_mailbox_recipients from public, anon, authenticated;
 revoke all on public.gx_mailbox_files from public, anon, authenticated;
 grant select, insert on public.gx_mailbox_messages to authenticated;
-grant update(status) on public.gx_mailbox_messages to authenticated;
+grant update(status, sent_at) on public.gx_mailbox_messages to authenticated;
 grant select, insert on public.gx_mailbox_recipients to authenticated;
 grant update(read_at) on public.gx_mailbox_recipients to authenticated;
 grant select, insert on public.gx_mailbox_files to authenticated;
