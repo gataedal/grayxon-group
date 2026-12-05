@@ -60,7 +60,8 @@ using (
   sender_id = (select auth.uid())
   or (status = 'sent' and exists (
     select 1 from public.gx_mailbox_recipients r
-    where r.message_id = id and r.recipient_user_id = (select auth.uid())
+    where r.message_id = public.gx_mailbox_messages.id
+      and r.recipient_user_id = (select auth.uid())
   ))
 );
 
