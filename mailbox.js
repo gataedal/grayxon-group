@@ -16,7 +16,7 @@
 
   function injectStyles() {
     if (!document.querySelector('link[data-gx-mailbox-css]')) {
-      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=7'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
+      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=8'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
     }
   }
   function ensureButton() {
@@ -95,20 +95,10 @@
   }
   async function loadInbox() {
     const {data,error}=await sb.from('gx_mailbox_recipients')
-      .select('id,read_at,delivered_at,message:gx_mailbox_messages!inner(id,title,created_at,status,sender_id,files:gx_mailbox_files(id,file_name,mime_type,size_bytes,storage_path))')
+      .select('id,read_at,delivered_at,message:gx_mailbox_messages!inner(id,title,created_at,status,sender_id,sender_username,sender_avatar_url,files:gx_mailbox_files(id,file_name,mime_type,size_bytes,storage_path))')
       .eq('recipient_user_id',userId()).eq('message.status','sent').order('delivered_at',{ascending:false});
     if(error)throw error;
     state.messages=data||[];
-    const senderIds=[...new Set(state.messages.map(r=>r.message?.sender_id).filter(Boolean))];
-    if(senderIds.length){
-      const [profiles,details]=await Promise.all([
-        sb.from('profiles').select('id,username,full_name').in('id',senderIds),
-        sb.from('profile_details').select('user_id,avatar_url').in('user_id',senderIds)
-      ]);
-      const byId=Object.fromEntries((profiles.data||[]).map(p=>[p.id,p]));
-      const avatarById=Object.fromEntries((details.data||[]).map(p=>[p.user_id,p.avatar_url]));
-      state.messages=state.messages.map(row=>({...row,message:{...row.message,sender:{...(byId[row.message?.sender_id]||{}),avatar_url:avatarById[row.message?.sender_id]||null}}}));
-    }
   }
   async function loadSent() {
     const {data,error}=await sb.from('gx_mailbox_messages')
@@ -147,9 +137,9 @@
   function renderInbox() {
     if(!state.messages.length)return emptyView('Todavía no tienes archivos en tu bandeja.');
     return '<div class="gx-mailbox-list">'+state.messages.map((row,index)=>{
-      const m=row.message||{},files=m.files||[],sender=m.sender||{},username=sender.username?'@'+sender.username:'Usuario';
-      const avatar=sender.avatar_url?'<img src="'+esc(sender.avatar_url)+'" alt="" loading="lazy">':'<span>'+esc((sender.full_name||sender.username||'U').slice(0,1).toUpperCase())+'</span>';
-      return '<article class="gx-mailbox-card '+colorClass(m.id,index)+' '+(!row.read_at?'is-unread':'')+'" data-mail-recipient="'+esc(row.id)+'"><div class="gx-mailbox-sender"><span class="gx-mailbox-sender-avatar">'+avatar+'</span><span class="gx-mailbox-sender-copy"><small>Enviado por</small><strong>'+esc(sender.full_name||username)+'</strong><small>'+esc(username)+'</small></span></div><div class="gx-mailbox-card-top"><strong>'+esc(m.title||'Sin título')+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+files.map(fileMarkup).join('')+'</div><div class="gx-mailbox-card-foot">'+(!row.read_at?'<span class="gx-mailbox-unread-label">Nuevo</span>':'<span class="gx-mailbox-read-label">Recibido</span>')+'</div></article>';
+      const m=row.message||{},files=m.files||[],username=m.sender_username?'@'+m.sender_username:'@usuario';
+      const avatar=m.sender_avatar_url?'<img src="'+esc(m.sender_avatar_url)+'" alt="" loading="lazy">':'<span>@</span>';
+      return '<article class="gx-mailbox-card '+colorClass(m.id,index)+' '+(!row.read_at?'is-unread':'')+'" data-mail-recipient="'+esc(row.id)+'"><div class="gx-mailbox-sender"><span class="gx-mailbox-sender-avatar">'+avatar+'</span><strong class="gx-mailbox-sender-username">'+esc(username)+'</strong></div><div class="gx-mailbox-card-top"><strong>'+esc(m.title||'Sin título')+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+files.map(fileMarkup).join('')+'</div><div class="gx-mailbox-card-foot">'+(!row.read_at?'<span class="gx-mailbox-unread-label">Nuevo</span>':'<span class="gx-mailbox-read-label">Recibido</span>')+'</div></article>';
     }).join('')+'</div>';
   }
   function fileMarkup(f) {
@@ -207,7 +197,14 @@
     button.disabled=true;button.textContent='Enviando…';feedback.textContent='Preparando archivos…';
     let messageId=null, sentCommitted=false; const uploadedPaths=[];
     try {
-      const {data:message,error:messageError}=await sb.from('gx_mailbox_messages').insert({sender_id:userId(),title,status:'draft'}).select('id').single();
+      const [ownProfile,ownDetails]=await Promise.all([
+        sb.from('profiles').select('username').eq('id',userId()).single(),
+        sb.from('profile_details').select('avatar_url').eq('user_id',userId()).maybeSingle()
+      ]);
+      if(ownProfile.error)throw ownProfile.error;
+      const senderUsername=ownProfile.data?.username||null;
+      const senderAvatarUrl=ownDetails.data?.avatar_url||null;
+      const {data:message,error:messageError}=await sb.from('gx_mailbox_messages').insert({sender_id:userId(),sender_username:senderUsername,sender_avatar_url:senderAvatarUrl,title,status:'draft'}).select('id').single();
       if(messageError)throw messageError; messageId=message.id;
       const metadata=[];
       for(let i=0;i<files.length;i++){
