@@ -4383,7 +4383,7 @@ async function creatorTrainingsTpl(){
   document.body.classList.add('grayxon-live-training-active');
   const spaceEl=$('#space'); if(spaceEl){spaceEl.hidden=true;spaceEl.classList.add('hidden');spaceEl.style.setProperty('display','none','important');}
   if(!session){el.innerHTML=authTpl();return;}
-  el.innerHTML='<div class="live-training-page"><div class="live-training-hero"><div><div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div><h1>Próximos entrenamientos</h1><p>Las sesiones aparecerán aquí antes de comenzar</p></div></div><div class="live-training-loading"><div><strong>Cargando entrenamientos…</strong></div></div></div>';
+  el.innerHTML='<div class="live-training-page"><div class="live-training-hero"><div><div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div></div></div><div class="live-training-loading"><div><strong>Cargando entrenamientos…</strong></div></div></div>';
   updateCreatorBackButton('live-training');
   profile=await getProfile();
   if(!profile?.active){await sb.auth.signOut();session=null;profile=null;el.innerHTML='<div class="login"><h2>Tu acceso está desactivado</h2></div>';return;}
