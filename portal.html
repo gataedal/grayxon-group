@@ -1356,6 +1356,56 @@ body.gx-bottom-nav-authenticated #grayxonBottomNav button.active::after {display
  const open=()=>{overlay.classList.add('is-open');overlay.setAttribute('aria-hidden','false');trigger.setAttribute('aria-expanded','true');closeBtn?.focus();};
  const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const addItem=(icon,label,kind,key)=>{const b=document.createElement('button');b.type='button';b.className='gx-internal-menu-item';b.dataset.gxMenuKind=kind;b.dataset.gxMenuKey=key||'';b.innerHTML='<span class="gx-internal-menu-item-icon">'+esc(icon||'•')+'</span><span class="gx-internal-menu-item-label">'+esc(label)+'</span><span class="gx-internal-menu-item-arrow">›</span>';items.appendChild(b);};
+ const addInternalProfileCard=()=>{
+  const card=document.createElement('div');
+  card.className='gx-internal-drawer-profile-card';
+  card.setAttribute('role','button');
+  card.setAttribute('tabindex','0');
+  card.setAttribute('aria-label','Abrir Mi perfil');
+  const avatar=document.createElement('span');
+  avatar.className='gx-internal-drawer-profile-avatar';
+  const currentAvatar=document.querySelector('#mobileProfile img');
+  if(currentAvatar){
+   const image=currentAvatar.cloneNode(true);
+   image.removeAttribute('id');
+   image.removeAttribute('style');
+   image.alt='Foto de perfil';
+   avatar.appendChild(image);
+  }else{
+   avatar.textContent=(document.getElementById('mobileProfile')?.textContent||'G').trim().slice(0,1)||'G';
+  }
+  const copy=document.createElement('span');
+  copy.className='gx-internal-drawer-profile-copy';
+  const title=document.createElement('strong');
+  title.className='gx-internal-drawer-profile-title';
+  title.textContent='Mi perfil';
+  const subtitle=document.createElement('small');
+  subtitle.className='gx-internal-drawer-profile-subtitle';
+  subtitle.textContent='Ver y configurar mi cuenta';
+  copy.append(title,subtitle);
+  const edit=document.createElement('button');
+  edit.type='button';
+  edit.className='gx-internal-drawer-profile-edit';
+  edit.setAttribute('aria-label','Cambiar foto de perfil');
+  edit.title='Cambiar foto';
+  edit.textContent='✎';
+  edit.addEventListener('click',event=>{
+   event.preventDefault();event.stopPropagation();close();
+   if(typeof window.grayxonOpenProfileAvatarPicker==='function')window.grayxonOpenProfileAvatarPicker();
+  });
+  card.append(avatar,copy,edit);
+  const openProfile=()=>{
+   close();
+   if(typeof window.nav==='function')window.nav('profile');
+   else if(typeof window.grayxonNavigateToProfile==='function')window.grayxonNavigateToProfile();
+  };
+  card.addEventListener('click',openProfile);
+  card.addEventListener('keydown',event=>{
+   if(event.target?.closest?.('.gx-internal-drawer-profile-edit'))return;
+   if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile();}
+  });
+  items.appendChild(card);
+ };
  let internalMenuSignature='';
  window.grayxonSyncInternalMenu=function(role){
   if(!items)return;
