@@ -6,7 +6,8 @@
   const style = document.createElement('style');
   style.id = 'gx-formation-experience-v2-style';
   style.textContent = `
-    #training .gx-formation-v3 > .gx-formation-header,
+    /* Conservar el encabezado: updateCreatorBackButton inserta aquí el botón Volver. */
+    #training .gx-formation-v3 > .gx-formation-header { display:flex!important;align-items:center!important;justify-content:space-between!important; }
     #training .gx-formation-v3 > .gx-formation-next,
     #training .gx-formation-v3 > .gx-formation-tabs { display:none!important; }
     /* Mantener visible el resumen superior y la barra de progreso (incluido el 100%). */
