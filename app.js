@@ -4515,31 +4515,31 @@ async function creatorTrainingsTpl(){
   if(!document.getElementById('gx-creator-training-library-styles')){
     const style=document.createElement('style');style.id='gx-creator-training-library-styles';
     style.textContent=`
-      .creator-training-library{width:100%;max-width:1180px!important;min-width:0;box-sizing:border-box;margin:0 auto;padding:14px 20px 60px;display:block!important}
+      .creator-training-library{width:100%;max-width:none!important;min-width:0;box-sizing:border-box;margin:0;padding:14px 0 60px;display:block!important}
       .creator-training-library .live-training-hero{width:100%;box-sizing:border-box;margin:0 0 22px}
       .creator-training-intro{display:flex;align-items:center;gap:18px;padding:22px 24px;margin:0 0 18px;border:1px solid rgba(139,92,246,.24);border-radius:22px;background:radial-gradient(ellipse at 85% 50%,rgba(139,92,246,.13),transparent 48%),linear-gradient(135deg,#171321,#0d0e13 68%);overflow:hidden}
       .creator-training-intro-icon{width:58px;height:58px;flex:0 0 58px;display:grid;place-items:center;border:1px solid rgba(196,181,253,.35);border-radius:18px;background:rgba(139,92,246,.12);color:#c4b5fd;font-size:27px}
       .creator-training-intro h2{margin:0 0 5px;color:#f8f7fc;font-size:clamp(21px,3vw,29px);line-height:1.2;letter-spacing:-.025em}
       .creator-training-intro p{margin:0;color:#a7a1b6;font-size:14px;line-height:1.55}
-      .creator-training-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 25px}
-      .creator-training-tab{min-width:0;min-height:54px;display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 12px;border:1px solid #30313c;border-radius:15px;background:linear-gradient(145deg,#15161d,#0d0f14);color:#b5b2c2;font:inherit;font-size:14px;font-weight:800;cursor:pointer;transition:background .18s,border-color .18s,color .18s,transform .18s}
+      .creator-training-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 25px}
+      .creator-training-tab{min-width:0;box-sizing:border-box;min-height:54px;display:flex;align-items:center;justify-content:center;gap:clamp(3px,1vw,8px);padding:10px clamp(4px,1vw,12px);border:1px solid #30313c;border-radius:15px;background:linear-gradient(145deg,#15161d,#0d0f14);color:#b5b2c2;font:inherit;font-size:clamp(10px,1.15vw,14px);font-weight:800;white-space:nowrap;cursor:pointer;transition:background .18s,border-color .18s,color .18s,transform .18s}
       .creator-training-tab:active{transform:scale(.98)}
       .creator-training-tab[aria-selected="true"]{border-color:#8b5cf6;background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(124,92,190,.12));color:#e5dcff;box-shadow:0 0 0 1px rgba(139,92,246,.12),0 8px 24px rgba(95,65,150,.12)}
-      .creator-training-tab-count{min-width:23px;height:23px;padding:0 6px;display:inline-grid;place-items:center;border-radius:999px;background:rgba(255,255,255,.09);color:#d5d1df;font-size:12px;font-weight:900}
+      .creator-training-tab>span:first-child{min-width:0;white-space:nowrap;flex:0 1 auto}.creator-training-tab-count{flex:0 0 auto;min-width:22px;height:22px;padding:0 5px;display:inline-grid;place-items:center;border-radius:999px;background:rgba(255,255,255,.09);color:#d5d1df;font-size:12px;font-weight:900}
       .creator-training-tab[aria-selected="true"] .creator-training-tab-count{background:#8b5cf6;color:#171221}
       .creator-training-panel[hidden]{display:none!important}
       .creator-training-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 14px}
       .creator-training-section-head h2{margin:0;color:#f5f2fb;font-size:21px;line-height:1.25}
       .creator-training-section-head p{margin:5px 0 0;color:#9691a5;font-size:13px;line-height:1.45}
-      .creator-training-grid{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:20px}
-      .creator-training-card{min-height:100%;padding:24px;gap:13px}
+      .creator-training-grid{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),340px));align-content:start;align-items:start;gap:18px}
+      .creator-training-card{min-height:0;padding:20px;gap:11px}
       .creator-training-card-scheduled h3{margin:0;font-size:22px;line-height:1.28}
       .creator-training-description-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
       .creator-training-description-preview.is-expanded{-webkit-line-clamp:unset;overflow:visible}
       .creator-training-more{align-self:flex-start;margin-top:-5px;padding:4px 0;border:0;background:transparent;color:#c4b5fd;font-size:12px;font-weight:800;cursor:pointer}
       .creator-training-more:hover{color:#e5dcff;text-decoration:underline}
-      .creator-training-card{min-width:0;box-sizing:border-box;padding:20px;border:1px solid #302b3d;border-radius:19px;background:linear-gradient(145deg,#17151f,#0e1016 78%);box-shadow:0 12px 34px #0003;display:flex;flex-direction:column;gap:11px}
-      .creator-training-card{padding:24px;gap:13px}
+      .creator-training-card{min-width:0;min-height:0;box-sizing:border-box;padding:20px;border:1px solid #302b3d;border-radius:19px;background:linear-gradient(145deg,#17151f,#0e1016 78%);box-shadow:0 12px 34px #0003;display:flex;flex-direction:column;gap:11px}
+      .creator-training-card{padding:20px;gap:11px}
       .creator-training-card-scheduled h3{font-size:22px;line-height:1.28}
       .creator-training-card-live{border-color:rgba(139,92,246,.55);background:radial-gradient(ellipse at 100% 0,rgba(139,92,246,.13),transparent 45%),linear-gradient(145deg,#1d1829,#101118 75%)}
       .creator-training-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4564,15 +4564,16 @@ async function creatorTrainingsTpl(){
       .creator-training-history-main span{color:#a39caf;font-size:12px;line-height:1.45}
       .creator-training-history-duration{color:#d1c5ef;font-size:12px;font-weight:800;text-align:right}
       @media(max-width:680px){
-        .creator-training-library{max-width:100%!important;padding:12px 14px 46px}
+        .creator-training-library{max-width:none!important;width:100%;padding:12px 0 46px}
         .creator-training-intro{gap:13px;padding:17px 15px;border-radius:18px}
         .creator-training-intro-icon{width:47px;height:47px;flex-basis:47px;border-radius:14px;font-size:22px}
         .creator-training-intro p{font-size:12px}
-        .creator-training-tabs{gap:7px;margin-bottom:21px}
-        .creator-training-tab{min-height:49px;gap:5px;padding:8px 5px;border-radius:12px;font-size:12px}
+        .creator-training-tabs{gap:5px;margin-bottom:21px}
+        .creator-training-tab{min-height:49px;gap:3px;padding:8px 3px;border-radius:12px;font-size:clamp(10px,2.7vw,12px)}
+        .creator-training-tab-count{min-width:19px;height:19px;padding:0 4px;font-size:10px}
         .creator-training-tab-count{min-width:20px;height:20px;font-size:11px}
         .creator-training-section-head h2{font-size:18px}
-        .creator-training-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+        .creator-training-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),340px));gap:14px}
         .creator-training-card{min-height:0;padding:20px;border-radius:18px}
         .creator-training-card h3{font-size:20px}
         .creator-training-card-scheduled h3{font-size:21px}
@@ -4588,17 +4589,12 @@ async function creatorTrainingsTpl(){
   const defaultTrainingTab=liveTrainings.length?'live':'scheduled';
   el.innerHTML=`<div class="live-training-page creator-training-library">
     <div class="live-training-hero"><div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div></div>
-    <section class="creator-training-intro">
-      <div class="creator-training-intro-icon" aria-hidden="true">▶</div>
-      <div><h2>Entrenamientos en vivo</h2><p>Aprende, participa y sigue creciendo con las sesiones de Grayxon</p></div>
-    </section>
     <div class="creator-training-tabs" role="tablist" aria-label="Categorías de entrenamientos">
       <button type="button" class="creator-training-tab" data-training-tab="scheduled" role="tab" aria-selected="${defaultTrainingTab==='scheduled'}"><span>Programados</span><span class="creator-training-tab-count">${scheduledTrainings.length}</span></button>
       <button type="button" class="creator-training-tab" data-training-tab="live" role="tab" aria-selected="${defaultTrainingTab==='live'}"><span>En vivo</span><span class="creator-training-tab-count">${liveTrainings.length}</span></button>
       <button type="button" class="creator-training-tab" data-training-tab="history" role="tab" aria-selected="false"><span>Historial</span><span class="creator-training-tab-count">${uniqueAttended.length}</span></button>
     </div>
     <section class="creator-training-panel" data-training-panel="scheduled" role="tabpanel" ${defaultTrainingTab==='scheduled'?'':'hidden'}>
-      <div class="creator-training-section-head"><div><h2>Próximos entrenamientos</h2><p>Sesiones programadas para que te prepares y participes</p></div></div>
 ${scheduledCards?'<div class="creator-training-grid">'+scheduledCards+'</div>':'<div class="creator-training-empty">Por ahora no tienes entrenamientos programados. Cuando Grayxon programe uno para ti, aparecerá aquí.</div>'}
     </section>
     <section class="creator-training-panel" data-training-panel="live" role="tabpanel" ${defaultTrainingTab==='live'?'':'hidden'}>
