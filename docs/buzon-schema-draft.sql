@@ -6,16 +6,19 @@ create table public.gx_mailbox_messages (
   title text not null check (char_length(btrim(title)) between 1 and 120),
   status text not null default 'draft' check (status in ('draft','sent')),
   created_at timestamptz not null default now(),
-  sent_at timestamptz
+  sent_at timestamptz,
+  unique(id, sender_id)
 );
 
 create table public.gx_mailbox_recipients (
   id uuid primary key default gen_random_uuid(),
-  message_id uuid not null references public.gx_mailbox_messages(id) on delete cascade,
+  message_id uuid not null,
+  sender_id uuid not null references auth.users(id) on delete restrict,
   recipient_user_id uuid not null references auth.users(id) on delete restrict,
   delivered_at timestamptz not null default now(),
   read_at timestamptz,
-  unique(message_id, recipient_user_id)
+  unique(message_id, recipient_user_id),
+  foreign key (message_id, sender_id) references public.gx_mailbox_messages(id, sender_id) on delete cascade
 );
 
 create table public.gx_mailbox_files (
@@ -70,23 +73,12 @@ with check (sender_id = (select auth.uid()) and status in ('draft','sent'));
 
 create policy gx_mailbox_recipients_select_related
 on public.gx_mailbox_recipients for select to authenticated
-using (
-  recipient_user_id = (select auth.uid())
-  or exists (
-    select 1 from public.gx_mailbox_messages m
-    where m.id = message_id and m.sender_id = (select auth.uid())
-  )
-);
+using (recipient_user_id = (select auth.uid()) or sender_id = (select auth.uid()));
 
 create policy gx_mailbox_recipients_insert_authorized
 on public.gx_mailbox_recipients for insert to authenticated
 with check (
-  exists (
-    select 1 from public.gx_mailbox_messages m
-    where m.id = message_id
-      and m.sender_id = (select auth.uid())
-      and m.status = 'draft'
-  )
+  sender_id = (select auth.uid())
   and exists (
     select 1 from public.profiles p
     where p.id = recipient_user_id
