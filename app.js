@@ -4571,7 +4571,7 @@ async function creatorTrainingsTpl(){
         .creator-training-tabs{gap:5px;margin-bottom:21px}
         .creator-training-tab{min-height:49px;gap:3px;padding:8px 3px;border-radius:12px;font-size:clamp(10px,2.7vw,12px)}
         .creator-training-tab-count{min-width:19px;height:19px;padding:0 4px;font-size:10px}
-        .creator-training-tab-count{min-width:20px;height:20px;font-size:11px}
+        .creator-training-tab-count{min-width:19px;height:19px;font-size:10px}
         .creator-training-section-head h2{font-size:18px}
         .creator-training-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),340px));gap:14px}
         .creator-training-card{min-height:0;padding:20px;border-radius:18px}
