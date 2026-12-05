@@ -158,6 +158,8 @@
     if(!title)return;
     if(!recipients.length){feedback.textContent='Selecciona al menos un creador.';return;}
     if(!files.length){feedback.textContent='Adjunta al menos un archivo.';return;}
+    const emptyFile=files.find(f=>f.size===0);
+    if(emptyFile){feedback.textContent=emptyFile.name+' está vacío y no se puede adjuntar.';return;}
     const invalid=files.find(f=>f.size>MAX_FILE_BYTES);
     if(invalid){feedback.textContent=invalid.name+' supera el límite de 100 MB.';return;}
     button.disabled=true;button.textContent='Enviando…';feedback.textContent='Preparando archivos…';
