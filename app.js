@@ -1556,7 +1556,7 @@ if(!window.__gxInternalDashboardCalendarBound){
   });
 }
 function gxInternalAgendaMarkup(items,emptyText){
-  const valid=(items||[]).map(x=>({...x,date:x.date instanceof Date?x.date:new Date(x.date)})).filter(x=>Number.isFinite(x.date.getTime())).sort((a,b)=>a.date-b.date);
+  const valid=(items||[]).map(x=>({...x,date:x.date instanceof Date?x.date:new Date(x.date)})).filter(x=>Number.isFinite(x.date.getTime())&&(x.isLive||x.date.getTime()>=Date.now()-60000)).sort((a,b)=>a.date-b.date);
   const dayKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
   const dateCard=(weekday,date,count)=>'<div class="gx-internal-agenda-date-card"><p>'+weekday+'</p><strong>'+date+'</strong><span><b>'+count+'</b> actividades</span></div>';
   if(!valid.length)return dateCard('Sin actividades','—',0)+'<div class="gx-internal-agenda-items"><div class="gx-internal-empty">'+esc(emptyText||'No hay actividades próximas programadas.')+'</div></div>';
@@ -5388,7 +5388,7 @@ async function managerTpl(){
   const agendaItems=[
     ...todayEvents.map(x=>({title:x.title||'Evento',agendaType:'event',id:x.id,date:x.starts_at,meta:x.event_type||'Evento'})),
     ...todayMatches.map(x=>({title:'Batalla programada',agendaType:'battle',id:x.id,eventId:x.event_id,date:x.scheduled_at,meta:'Batalla'})),
-    ...todayTrainings.map(x=>({title:x.title||'Entrenamiento en vivo',agendaType:'training',id:x.id,date:x.status==='live'?(x.started_at||new Date()):(x.scheduled_at||null),meta:x.status==='live'?'En vivo ahora':'Entrenamiento en vivo'})),
+    ...todayTrainings.map(x=>({title:x.title||'Entrenamiento en vivo',agendaType:'training',id:x.id,date:x.status==='live'?new Date():(x.scheduled_at||null),meta:x.status==='live'?'En vivo ahora':'Entrenamiento en vivo'})),
     ...todayInternalTasks.filter(x=>!['completed','cancelled'].includes(x.status)).flatMap(x=>[
       ...(x.starts_at?[{title:x.title||'Tarea interna',agendaType:'task',id:x.id,date:x.starts_at,meta:'Inicio'}]:[]),
       ...(x.due_at&&(!x.starts_at||String(x.due_at).slice(0,10)!==String(x.starts_at).slice(0,10))?[{title:'Vence · '+(x.title||'Tarea interna'),agendaType:'task',id:x.id,date:x.due_at,meta:'Fecha límite'}]:[])
