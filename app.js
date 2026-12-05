@@ -1248,45 +1248,65 @@ function isCreatorSession(){
 }
 
 function updateCreatorBackButton(page=current) {
-  const existing=document.getElementById('gxCreatorBackButton');
   const isCreator=isCreatorSession()||profile?.role==='creator';
   const allowed=['training','live-training','missions','profile','announcements','payments','events'];
-  if(!isCreator||!allowed.includes(page)){existing?.remove();return;}
-
+  if(!isCreator||!allowed.includes(page))return;
   const active=document.getElementById(page);
-  if(!active){existing?.remove();return;}
+  if(!active)return;
 
-  // Algunas secciones usan h1 y otras construyen su encabezado de forma dinámica.
-  // Buscamos el primer título disponible y usamos su contenedor como ancla.
-  const heading=active.querySelector('h1,h2');
-  const anchor=heading?.parentElement||active.firstElementChild||active;
-  if(!anchor){existing?.remove();return;}
-  anchor.classList.add('gx-creator-back-anchor');
+  const labels={
+    profile:'GRAYXON · PERFIL',
+    payments:'GRAYXON · PAGOS',
+    training:'GRAYXON · FORMACIÓN',
+    'live-training':'GRAYXON · ENTRENAMIENTOS',
+    missions:'GRAYXON · MISIONES',
+    announcements:'GRAYXON · COMUNICADOS',
+    events:'GRAYXON · EVENTOS'
+  };
 
-  let button=existing;
-  if(!button){
-    if(!document.getElementById('gx-creator-back-style')){
-      const style=document.createElement('style');
-      style.id='gx-creator-back-style';
-      style.textContent='.gx-creator-back-anchor{position:relative!important;padding-right:54px!important}#gxCreatorBackButton{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:1px solid #20c5d0;border-radius:12px;background:#0d1014;color:#20c5d0;box-shadow:0 2px 8px rgba(0,0,0,.22);opacity:1;cursor:pointer;z-index:5;transition:background .15s,border-color .15s,transform .15s}#gxCreatorBackButton:hover{background:#142126;border-color:#49dce4}#gxCreatorBackButton:active{transform:translateY(-50%) scale(.94);background:#192b30}#gxCreatorBackButton svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}';
-      document.head.appendChild(style);
-    }
-    button=document.createElement('button');
-    button.id='gxCreatorBackButton';
-    button.type='button';
-    button.setAttribute('aria-label','Volver a la página anterior');
-    button.title='Volver';
-    button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
+  // Retira únicamente encabezados de página redundantes. El contenido de cada
+  // sección (tarjetas, formularios, métricas e información) permanece intacto.
+  const obsolete={
+    payments:['.gx-payments-head'],
+    training:['.gx-formation-header'],
+    'live-training':['.live-training-kicker'],
+    missions:['.missions-page > .row'],
+    events:['.gxev-top']
+  };
+  (obsolete[page]||[]).forEach(selector=>active.querySelectorAll(selector).forEach(node=>node.remove()));
+  if(page==='profile'){
+    active.querySelectorAll('h1').forEach(node=>{
+      if(/^mi perfil$/i.test((node.textContent||'').trim())) (node.closest('.profile-page-heading,.gx-profile-page-heading,.page-heading')||node.parentElement)?.remove();
+    });
+  }
+
+  let header=active.querySelector(':scope > .gx-creator-section-header');
+  if(!header){
+    header=document.createElement('div');
+    header.className='gx-creator-section-header';
+    header.innerHTML='<span class="gx-creator-section-label"></span><button type="button" id="gxCreatorBackButton" aria-label="Volver a la página anterior" title="Volver"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button>';
+    active.insertBefore(header,active.firstChild);
+  }
+  const label=header.querySelector('.gx-creator-section-label');
+  if(label)label.textContent=labels[page]||'GRAYXON';
+  const button=header.querySelector('#gxCreatorBackButton');
+  if(button&&!button.dataset.bound){
+    button.dataset.bound='1';
     button.addEventListener('click',()=>window.history.back());
   }
-  if(button.parentElement!==anchor)anchor.appendChild(button);
-
-  if(heading){
-    const headingRect=heading.getBoundingClientRect();
-    const anchorRect=anchor.getBoundingClientRect();
-    button.style.top=(headingRect.top-anchorRect.top+headingRect.height/2)+'px';
-  }else{
-    button.style.top='19px';
+  if(!document.getElementById('gx-creator-section-header-style')){
+    const style=document.createElement('style');
+    style.id='gx-creator-section-header-style';
+    style.textContent=`
+      .gx-creator-section-header{box-sizing:border-box;width:100%;min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:16px 0 10px;padding:0}
+      .gx-creator-section-label{display:block;margin:0;color:#20c5d0;font-size:11px;font-weight:650;line-height:1.25;letter-spacing:.14em;text-transform:uppercase}
+      #gxCreatorBackButton{flex:0 0 38px;display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:1px solid #20c5d0;border-radius:12px;background:#0d1014;color:#20c5d0;box-shadow:0 2px 8px rgba(0,0,0,.22);opacity:1;cursor:pointer;z-index:5;transition:background .15s,border-color .15s,transform .15s}
+      #gxCreatorBackButton:hover{background:#142126;border-color:#49dce4}
+      #gxCreatorBackButton:active{transform:scale(.94);background:#192b30}
+      #gxCreatorBackButton svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+      @media(max-width:600px){.gx-creator-section-header{margin:12px 0 10px;min-height:38px}.gx-creator-section-label{font-size:10px;letter-spacing:.13em}}
+    `;
+    document.head.appendChild(style);
   }
 }
 function nav(p, push = true) {
