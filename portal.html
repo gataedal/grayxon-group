@@ -571,9 +571,143 @@ body.gx-bottom-nav-authenticated .wrap{padding-bottom:20px!important}
 body.gx-internal-session .gx-internal-menu-trigger{display:inline-flex!important}
 body.gx-bottom-nav-authenticated:not(.gx-internal-session) .gx-header-drawer-trigger{display:inline-flex!important}
 </style>
+
+<style id="gx-internal-creator-reference-chrome-v1">
+/* Encabezado interno: replica la distribución compacta del portal de creadores.
+   No modifica roles, rutas, permisos ni lógica de notificaciones. */
+body.gx-internal-session header.top{
+  position:sticky!important;top:0!important;z-index:1000!important;
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  width:100%!important;height:76px!important;min-height:76px!important;
+  padding:8px 14px!important;gap:0!important;box-sizing:border-box!important;
+  overflow:visible!important;
+}
+body.gx-internal-session header.top .gx-header-brand-stack{
+  position:absolute!important;right:12px!important;top:50%!important;
+  transform:translateY(-50%)!important;display:flex!important;align-items:center!important;
+  width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;
+  z-index:5!important;
+}
+body.gx-internal-session header.top #homeBrand{display:none!important}
+body.gx-internal-session header.top #gxInternalMenuTrigger{
+  display:grid!important;place-items:center!important;position:static!important;
+  width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;
+  min-height:40px!important;flex:0 0 40px!important;padding:0!important;
+  border:1px solid #20c5d0!important;border-radius:12px!important;
+  background:#0d1014!important;color:#edf5f7!important;box-shadow:none!important;
+}
+body.gx-internal-session header.top #gxInternalMenuTrigger svg{display:block!important;width:22px!important;height:22px!important}
+body.gx-internal-session header.top .header-actions{
+  position:static!important;display:flex!important;align-items:center!important;
+  justify-content:flex-end!important;width:100%!important;height:100%!important;
+  min-width:0!important;margin:0!important;padding:0!important;gap:0!important;
+}
+body.gx-internal-session header.top .profile-menu-wrap{
+  position:absolute!important;left:12px!important;top:50%!important;
+  transform:translateY(-50%)!important;display:block!important;
+  width:44px!important;height:44px!important;z-index:4!important;
+}
+body.gx-internal-session header.top #mobileProfile{
+  display:grid!important;place-items:center!important;overflow:hidden!important;
+  width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;
+  border-radius:50%!important;border:1px solid #20c5d0!important;
+  background:#151b21!important;color:#edf5f7!important;
+}
+body.gx-internal-session header.top #mobileProfile img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;border-radius:50%!important;
+}
+body.gx-internal-session header.top #gxInternalUserMeta{
+  position:absolute!important;left:68px!important;right:112px!important;
+  top:50%!important;transform:translateY(-50%)!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+  justify-content:center!important;gap:4px!important;width:auto!important;max-width:none!important;
+  min-width:0!important;text-align:left!important;z-index:2!important;
+}
+body.gx-internal-session header.top #gxInternalUserMeta strong{
+  display:block!important;width:100%!important;max-width:100%!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
+  color:#f7f8fb!important;font-size:15px!important;line-height:1.15!important;font-weight:800!important;
+}
+body.gx-internal-session header.top #gxInternalUserMeta span{
+  display:inline-flex!important;align-items:center!important;width:max-content!important;
+  max-width:100%!important;padding:4px 9px!important;border:1px solid rgba(32,197,208,.42)!important;
+  border-radius:999px!important;background:#0d1519!important;color:#20c5d0!important;
+  font-size:10px!important;font-weight:850!important;letter-spacing:.04em!important;
+  line-height:1.15!important;text-transform:uppercase!important;white-space:nowrap!important;
+}
+body.gx-internal-session header.top .gx-bell-anchor{
+  position:absolute!important;right:62px!important;top:50%!important;transform:translateY(-50%)!important;
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  width:40px!important;height:40px!important;flex:0 0 40px!important;z-index:4!important;
+}
+body.gx-internal-session header.top #notificationsBtn{
+  position:relative!important;display:grid!important;place-items:center!important;
+  width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;
+  margin:0!important;padding:0!important;border:1px solid #20c5d0!important;border-radius:12px!important;
+  background:#0d1014!important;color:#edf5f7!important;box-shadow:none!important;transform:none!important;
+}
+body.gx-internal-session header.top #notificationsBtn .notification-bell,
+body.gx-internal-session header.top #notificationsBtn .notification-bell svg{
+  display:block!important;width:22px!important;height:22px!important;color:#edf5f7!important;
+}
+body.gx-internal-session header.top #notificationsBtn .notification-badge{
+  top:-5px!important;right:-5px!important;background:#20c5d0!important;color:#071114!important;
+}
+body.gx-internal-session header.top #notificationsPanel{
+  position:absolute!important;top:calc(100% + 10px)!important;right:-48px!important;left:auto!important;
+  bottom:auto!important;width:min(370px,calc(100vw - 20px))!important;max-width:370px!important;
+  max-height:min(72dvh,620px)!important;overflow:auto!important;
+  transform:none!important;z-index:20001!important;
+}
+body.gx-internal-session header.top #adminOpen,
+body.gx-internal-session header.top #gxOpenReferrals{display:none!important}
+/* Menú interno: mismo sentido de apertura que el drawer de creadores (desde la derecha). */
+body.gx-internal-session .gx-internal-menu-overlay{z-index:30000!important}
+body.gx-internal-session .gx-internal-menu-panel{
+  inset:0 0 0 auto!important;left:auto!important;right:0!important;
+  border-right:0!important;border-left:1px solid #39414b!important;
+  transform:translateX(102%)!important;
+}
+body.gx-internal-session .gx-internal-menu-overlay.is-open .gx-internal-menu-panel{transform:translateX(0)!important}
+/* Barra global de regreso: siempre fuera de las tarjetas y debajo del encabezado. */
+body.gx-internal-session .gx-internal-back-bar{
+  position:relative!important;display:flex!important;align-items:center!important;
+  justify-content:flex-start!important;gap:12px!important;width:100%!important;
+  min-height:40px!important;margin:8px 0 18px!important;padding:0 2px!important;
+  box-sizing:border-box!important;
+}
+body.gx-internal-session .gx-internal-back-bar button{
+  position:static!important;inset:auto!important;transform:none!important;
+  display:grid!important;place-items:center!important;flex:0 0 40px!important;
+  width:40px!important;height:40px!important;min-width:40px!important;
+  border:1px solid #20c5d0!important;border-radius:12px!important;
+  background:#0d1014!important;color:#edf5f7!important;
+}
+body.gx-internal-session .gx-internal-back-bar span{min-width:0!important;color:#aeb8c4!important;font-weight:650!important}
+@media(max-width:650px){
+  body.gx-internal-session header.top{height:68px!important;min-height:68px!important;padding:6px 10px!important}
+  body.gx-internal-session header.top .profile-menu-wrap{left:10px!important;width:42px!important;height:42px!important}
+  body.gx-internal-session header.top #mobileProfile{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important}
+  body.gx-internal-session header.top #gxInternalUserMeta{left:62px!important;right:104px!important;gap:3px!important}
+  body.gx-internal-session header.top #gxInternalUserMeta strong{font-size:14px!important}
+  body.gx-internal-session header.top #gxInternalUserMeta span{padding:3px 8px!important;font-size:9px!important}
+  body.gx-internal-session header.top .gx-bell-anchor{right:56px!important;width:36px!important;height:36px!important}
+  body.gx-internal-session header.top #notificationsBtn{width:36px!important;height:36px!important;min-width:36px!important;min-height:36px!important}
+  body.gx-internal-session header.top .gx-header-brand-stack{right:10px!important;width:36px!important;height:36px!important;min-width:36px!important}
+  body.gx-internal-session header.top #gxInternalMenuTrigger{width:36px!important;height:36px!important;min-width:36px!important;max-width:36px!important;min-height:36px!important;flex-basis:36px!important}
+  body.gx-internal-session header.top #notificationsPanel{right:-46px!important;width:min(350px,calc(100vw - 18px))!important;max-width:350px!important}
+  body.gx-internal-session .gx-internal-back-bar{margin:6px 0 13px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  body.gx-internal-session .gx-internal-menu-overlay,
+  body.gx-internal-session .gx-internal-menu-panel{transition:none!important}
+}
+</style>
+
 </head>
 <body style="margin:0;min-height:100vh;background:#08090b;">
-<header class="top"><div class="gx-header-brand-stack"><div class="brand" id="homeBrand" role="img" aria-label="Grayxon Group"><img class="logo" src="assets/grayxon-logo.png" alt=""><b>GRAYXON</b><span class="brand-live">LIVE</span></div><button type="button" class="gx-internal-menu-trigger" id="gxInternalMenuTrigger" aria-label="Abrir menú principal" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div><div class="header-actions"><div class="gx-internal-user-meta" id="gxInternalUserMeta"><strong id="gxInternalUserName"></strong><span id="gxInternalUserRole"></span></div><button id="notificationsBtn" class="notifications-btn" aria-label="Notificaciones"><span class="notification-bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span id="notificationsBadge" class="notification-badge hidden">0</span></button><button type="button" id="gxHeaderDrawerTrigger" class="gx-header-drawer-trigger" aria-label="Abrir menú de navegación" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="adminOpen" class="admin-btn">⚙ Admin</button><div class="profile-menu-wrap"><button id="mobileProfile" class="mobile-profile" aria-label="Abrir perfil">G</button><div id="profileMenu" class="profile-menu hidden" aria-hidden="true"></div></div><div id="notificationsPanel" class="notification-panel hidden"></div></div></header>
+<header class="top"><div class="gx-header-brand-stack"><div class="brand" id="homeBrand" role="img" aria-label="Grayxon Group"><img class="logo" src="assets/grayxon-logo.png" alt=""><b>GRAYXON</b><span class="brand-live">LIVE</span></div><button type="button" class="gx-internal-menu-trigger" id="gxInternalMenuTrigger" aria-label="Abrir menú principal" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div><div class="header-actions"><div class="gx-internal-user-meta" id="gxInternalUserMeta"><strong id="gxInternalUserName"></strong><span id="gxInternalUserRole"></span></div><div class="gx-bell-anchor"><button id="notificationsBtn" class="notifications-btn" aria-label="Notificaciones"><span class="notification-bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span id="notificationsBadge" class="notification-badge hidden">0</span></button></div><button type="button" id="gxHeaderDrawerTrigger" class="gx-header-drawer-trigger" aria-label="Abrir menú de navegación" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="adminOpen" class="admin-btn">⚙ Admin</button><div class="profile-menu-wrap"><button id="mobileProfile" class="mobile-profile" aria-label="Abrir perfil">G</button><div id="profileMenu" class="profile-menu hidden" aria-hidden="true"></div></div><div id="notificationsPanel" class="notification-panel hidden"></div></div></header>
 <main class="wrap"><div id="gxInternalBackBar" class="gx-internal-back-bar" hidden><button type="button" id="gxInternalBackButton" aria-label="Volver"><span aria-hidden="true">←</span></button><span id="gxInternalBackTitle"></span></div><section id="home" class="page"></section><section id="benefits" class="page hidden"></section><section id="auth" class="page hidden"></section><section id="space" class="page hidden"></section><section id="manager" class="page hidden"></section><section id="training" class="page hidden"></section><section id="missions" class="page hidden"></section><section id="profile" class="page hidden"></section><section id="admin" class="page hidden"></section><section id="announcements" class="page hidden"></section><section id="force-password" class="page hidden"></section><section id="my-team" class="page hidden"></section></main>
 <div class="gx-internal-menu-overlay" id="gxInternalMenuOverlay" aria-hidden="true">
  <aside class="gx-internal-menu-panel" role="dialog" aria-modal="true" aria-label="Menú principal">
