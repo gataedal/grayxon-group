@@ -6,7 +6,7 @@
   const AGENCY_PHONE = '+57 312 628 3007';
   let lastLoad = null;
   function esc(value){return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
-  function phoneHref(value){const digits=String(value||'').replace(/\D/g,'');return digits.length>=10?'https://wa.me/'+digits:'';}
+  function phoneHref(value){const digits=String(value||'').replace(/\D/g,'');return digits.length>=11?'https://wa.me/'+digits:'';}
   function initials(value){return String(value||'GX').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'GX';}
   function card(person,kind){
     const name=person?.name||(kind==='admin'?'Administrador':kind==='agency'?'GRAYXON GROUP':'Manager asignado');
