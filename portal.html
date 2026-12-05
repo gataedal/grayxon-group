@@ -608,8 +608,47 @@ body.gx-bottom-nav-authenticated:not(.gx-internal-session) .gx-header-drawer-tri
  if(!trigger||!overlay||!panel||!items||!sourceNav||trigger.dataset.bound)return;
  trigger.dataset.bound='1';
  let previousOverflow='';
+ const profileCardStyle=document.createElement('style');
+ profileCardStyle.id='gx-header-profile-card-style';
+ profileCardStyle.textContent='.gx-header-profile-card{position:relative;display:flex;align-items:center;gap:13px;width:100%;min-height:76px;margin:0 0 8px;padding:12px 48px 12px 13px;border:1px solid rgba(37,244,238,.22);border-radius:15px;background:linear-gradient(120deg,rgba(37,244,238,.07),rgba(155,117,255,.07)),#101419;color:#f5f7fa;text-align:left;cursor:pointer;box-sizing:border-box}.gx-header-profile-card:focus-visible{outline:2px solid #25f4ee;outline-offset:2px}.gx-header-profile-avatar{position:relative;display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;overflow:visible;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:#171d25;color:#25f4ee;font-size:18px;font-weight:800}.gx-header-profile-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}.gx-header-profile-title{display:block;font-size:14px;font-weight:800;line-height:1.25}.gx-header-profile-edit{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:27px;height:27px;padding:0;border:1.5px solid #25f4ee;border-radius:50%;background:#101519;color:#25f4ee;font-size:14px;line-height:1;box-shadow:0 3px 10px #0008;cursor:pointer}.gx-header-profile-edit:hover{background:#17252a}.gx-header-profile-edit:focus-visible{outline:2px solid #fff;outline-offset:2px}';
+ if(!document.getElementById(profileCardStyle.id))document.head.appendChild(profileCardStyle);
  function renderItems(){
   items.replaceChildren();
+  const profileCard=document.createElement('div');
+  profileCard.className='gx-header-profile-card';
+  profileCard.setAttribute('role','button');
+  profileCard.setAttribute('tabindex','0');
+  profileCard.setAttribute('aria-label','Abrir Mi perfil');
+  const avatar=document.createElement('span');
+  avatar.className='gx-header-profile-avatar';
+  const currentAvatar=document.querySelector('#mobileProfile img');
+  if(currentAvatar){
+   const image=currentAvatar.cloneNode(true);
+   image.alt='Foto de perfil';
+   avatar.appendChild(image);
+  }else{
+   avatar.textContent=(document.getElementById('mobileProfile')?.textContent||'G').trim().slice(0,1)||'G';
+  }
+  const title=document.createElement('span');
+  title.className='gx-header-profile-title';
+  title.textContent='Mi perfil';
+  const edit=document.createElement('button');
+  edit.type='button';
+  edit.className='gx-header-profile-edit';
+  edit.setAttribute('aria-label','Cambiar foto de perfil');
+  edit.title='Cambiar foto';
+  edit.textContent='✎';
+  edit.addEventListener('click',event=>{
+   event.preventDefault();
+   event.stopPropagation();
+   closeDrawer();
+   if(typeof window.grayxonOpenProfileAvatarPicker==='function')window.grayxonOpenProfileAvatarPicker();
+  });
+  profileCard.append(avatar,title,edit);
+  const openProfile=()=>{closeDrawer();if(typeof window.nav==='function')window.nav('profile');};
+  profileCard.addEventListener('click',openProfile);
+  profileCard.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile();}});
+  items.appendChild(profileCard);
   sourceNav.querySelectorAll('button[data-gx-bottom]').forEach(source=>{
    if(source.hidden||source.getAttribute('aria-hidden')==='true')return;
    const clone=source.cloneNode(true);
