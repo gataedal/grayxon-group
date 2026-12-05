@@ -88,6 +88,12 @@ on public.gx_mailbox_recipients for insert to authenticated
 with check (
   sender_id = (select auth.uid())
   and exists (
+    select 1 from public.gx_mailbox_messages m
+    where m.id = message_id
+      and m.sender_id = (select auth.uid())
+      and m.status = 'draft'
+  )
+  and exists (
     select 1 from public.profiles p
     where p.id = recipient_user_id
       and p.role = 'creator'
