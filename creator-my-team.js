@@ -4,8 +4,7 @@
   window.__gxCreatorMyTeamV1 = true;
   const FUNCTION_NAME = 'creator-team-contacts';
   const AGENCY_PHONE = '+57 312 628 3007';
-  let lastLoad = null;
-  function esc(value){return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+    function esc(value){return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
   function phoneHref(value){const digits=String(value||'').replace(/\D/g,'');return digits.length>=11?'https://wa.me/'+digits:'';}
   function initials(value){return String(value||'GX').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'GX';}
   function card(person,kind){
@@ -47,17 +46,13 @@
     document.head.appendChild(style);
   }
   async function loadContacts(){
-    if(lastLoad)return lastLoad;
-    lastLoad=(async()=>{
-      const client=window.GRAYXON_SUPABASE_CLIENT;const config=window.GRAYXON_CONFIG||{};
-      const {data,error}=await client.auth.getSession();const token=data?.session?.access_token;
-      if(error||!token)throw new Error('Tu sesión no está disponible. Vuelve a iniciar sesión.');
-      const response=await fetch(`${config.SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,{method:'GET',headers:{'apikey':config.SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+token}});
-      const result=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(result.error||'No fue posible cargar los contactos del equipo.');
-      return result;
-    })().catch(error=>{lastLoad=null;throw error;});
-    return lastLoad;
+    const client=window.GRAYXON_SUPABASE_CLIENT;const config=window.GRAYXON_CONFIG||{};
+    const {data,error}=await client.auth.getSession();const token=data?.session?.access_token;
+    if(error||!token)throw new Error('Tu sesión no está disponible. Vuelve a iniciar sesión.');
+    const response=await fetch(`${config.SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,{method:'GET',headers:{'apikey':config.SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+token}});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'No fue posible cargar los contactos del equipo.');
+    return result;
   }
   window.grayxonRenderMyTeam=async function(){
     styles();const root=document.getElementById('my-team');if(!root)return;
@@ -70,7 +65,8 @@
       root.innerHTML='<div class="gx-my-team-page"><div class="gx-my-team-heading"><span class="gx-my-team-heading-mark"></span><h1>GRAYXON · EQUIPO</h1></div><div class="gx-my-team-grid">'+cards.join('')+'</div></div>';
     }catch(error){
       console.warn('Grayxon · Mi equipo:',error);
-      root.innerHTML='<div class="gx-my-team-page"><div class="gx-my-team-heading"><span class="gx-my-team-heading-mark"></span><h1>GRAYXON · EQUIPO</h1></div><div class="gx-my-team-grid"><div class="gx-my-team-state">No pudimos cargar los datos de tu equipo. Inténtalo nuevamente.</div><div class="gx-my-team-card gx-my-team-agency"><div class="gx-my-team-avatar"><img src="./assets/grayxon-logo.png" alt=""></div><div class="gx-my-team-copy"><span class="gx-my-team-role">Agencia TikTok LIVE</span><h2>GRAYXON GROUP</h2></div><a class="gx-my-team-whatsapp" href="https://wa.me/573126283007" target="_blank" rel="noopener noreferrer">◉ WhatsApp</a></div></div></div>';
+      const fallbackCards=card({name:'Administrador',role:'Administrador'},'admin')+card({name:'GRAYXON GROUP',role:'Agencia TikTok LIVE',phone:AGENCY_PHONE},'agency');
+      root.innerHTML='<div class="gx-my-team-page"><div class="gx-my-team-heading"><span class="gx-my-team-heading-mark"></span><h1>GRAYXON · EQUIPO</h1></div><div class="gx-my-team-grid"><div class="gx-my-team-state">No pudimos cargar los datos de contacto. Puedes volver a intentarlo más tarde.</div>'+fallbackCards+'</div></div>';
     }
   };
 })();
