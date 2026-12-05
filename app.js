@@ -1349,6 +1349,10 @@ function spaceCard(icon,title,desc,pct,action,detail){
 function renderSpaceShell(){
   const el=$('#space'); if(!el) return;
   if(!session){ el.innerHTML=authTpl(); return; }
+  if(isCreatorSession()||profile?.role==='creator'){
+    creatorDashboardTpl().catch(error=>console.warn('Creator dashboard fallback:',error));
+    return;
+  }
   const base=profile||{full_name:session.user.user_metadata?.full_name||'',username:session.user.user_metadata?.username||session.user.email?.split('@')[0]||'creador'};
   el.innerHTML=`<div class="space-page"><div class="space-hero"><div class="space-hero-main"><div class="eyebrow">MI ESPACIO</div><h1>Hola, ${esc(base.username||'creador')} 👋</h1><p class="muted space-intro">Aquí tienes todo lo que necesitas para avanzar dentro de Grayxon.</p></div><div class="space-total"><span>PROGRESO GENERAL</span><strong id="spaceOverallPct">0%</strong></div><div id="spaceTeamBlock" class="space-team-inline"><div class="space-team-card space-team-card-loading"><div class="space-team-card-info"><span class="space-team-label">TU EQUIPO</span><strong>Cargando equipo...</strong></div></div></div></div><div class="space-grid" id="spaceCards">${spaceCard('👤','Tu perfil','Completa tus datos para mantener tu información actualizada.',0,'profile','Cargando información…')}${spaceCard('🎓','Formación','Aprende con los módulos, lecciones, videos y recursos de Grayxon.',0,'training','Cargando formación…')}${spaceCard('🎯','Tus misiones','Cumple tus objetivos semanales y registra tus avances.',0,'missions','Cargando misiones…')}${spaceCard('📣','Centro de comunicados','Consulta novedades, avisos importantes y recursos de tu equipo.',0,'announcements','Ver comunicados recientes')}${spaceCard('💸','Mis pagos','Consulta los pagos registrados a tu nombre y su historial.',0,'payments','Ver historial de pagos')}<button class="space-card card live-training-space-card" data-space-action="live-training"><span class="space-card-icon">🎥</span><div class="space-card-main"><div class="space-card-top"><strong>Entrenamientos</strong><span class="live-training-card-status">Sin entrenamiento</span></div><p class="live-training-card-title">Consulta los entrenamientos en vivo de Grayxon.</p><div class="space-progress"><span style="width:0%"></span></div><small class="live-training-card-detail">Cuando haya uno activo aparecerá aquí.</small></div><span class="space-card-arrow">›</span></button></div></div>`;
   bind();
@@ -2581,10 +2585,17 @@ function renderCreatorSpaceImmediate(){
 
 async function spaceTpl(){
   if(!session){$('#space').innerHTML=authTpl();return;}
-  if(profile?.role==='creator'){
+  // Restore the role before selecting a dashboard. This prevents a temporarily
+  // empty profile from falling through to the retired creator space shell.
+  if(!profile?.role){
+    try{profile=await getProfile();}catch(error){console.warn('Creator dashboard profile restore:',error);}
+  }
+  if(profile?.role==='creator'||isCreatorSession()){
+    document.body.classList.add('grayxon-creator-session');
     await creatorDashboardTpl();
     return;
   }
+  if(profile?.role==='manager')return managerTpl();
   return renderSpaceShell();
 }
 
