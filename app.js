@@ -4492,49 +4492,123 @@ async function creatorTrainingsTpl(){
   }
 
   const liveCards=liveTrainings.map(training=>`<article class="creator-training-card creator-training-card-live">
-    <div class="creator-training-card-top"><span class="creator-training-status creator-training-status-live"><i></i> EN VIVO</span><span class="creator-training-card-icon">🎥</span></div>
+    <div class="creator-training-card-top"><span class="creator-training-status creator-training-status-live"><i></i> EN VIVO</span><span class="creator-training-card-icon">●</span></div>
     <h3>${esc(training.title)}</h3>
     <p class="creator-training-instructor">Instructor · ${esc(training.instructor_name||'Grayxon')}</p>
     ${training.description?`<p class="creator-training-description">${esc(training.description)}</p>`:''}
-    <div class="creator-training-card-meta"><span>🟢 Sesión iniciada</span>${training.started_at?`<span>🕒 ${formatDateTime(training.started_at)}</span>`:''}</div>
-    <button type="button" class="primary creator-training-join" data-creator-join-training="${training.id}">Unirse al entrenamiento</button>
+    <div class="creator-training-card-meta"><span>Sesión iniciada</span>${training.started_at?`<span>${formatDateTime(training.started_at)}</span>`:''}</div>
+    <button type="button" class="creator-training-join" data-creator-join-training="${training.id}">Unirme al entrenamiento</button>
   </article>`).join('');
   const scheduledCards=scheduledTrainings.map(training=>`<article class="creator-training-card">
-    <div class="creator-training-card-top"><span class="creator-training-status creator-training-status-scheduled">PROGRAMADO</span><span class="creator-training-card-icon">📅</span></div>
+    <div class="creator-training-card-top"><span class="creator-training-status creator-training-status-scheduled">PROGRAMADO</span><span class="creator-training-card-icon">▦</span></div>
     <h3>${esc(training.title)}</h3>
     <p class="creator-training-instructor">Instructor · ${esc(training.instructor_name||'Grayxon')}</p>
     ${training.description?`<p class="creator-training-description">${esc(training.description)}</p>`:''}
-    <div class="creator-training-card-meta"><span>📆 ${training.scheduled_at?formatDateTime(training.scheduled_at):'Fecha por confirmar'}</span></div>
+    <div class="creator-training-card-meta"><span>${training.scheduled_at?formatDateTime(training.scheduled_at):'Fecha por confirmar'}</span></div>
     <button type="button" class="creator-training-join creator-training-join-disabled" disabled aria-disabled="true" title="Estará disponible cuando el anfitrión inicie el entrenamiento">Disponible cuando inicie</button>
   </article>`).join('');
-  const historyItems=uniqueAttended.map(({training:t,participant:r})=>`<div class="creator-attended-item">
-    <div class="creator-attended-main">
-      <span class="creator-training-icon">🎥</span>
-      <span><strong>${esc(t.title)}</strong><small>${esc(t.instructor_name||'Grayxon')} · ${formatDateTime(t.started_at||t.scheduled_at||t.created_at)}</small></span>
-    </div>
-    <span class="creator-attended-duration">${t.started_at ? liveTrainingDuration(r.joined_at,r.left_at||t.ended_at) : 'Asistencia registrada'}</span>
-  </div>`).join('');
+  const historyItems=uniqueAttended.map(({training:t,participant:r})=>`<article class="creator-training-history-card">
+    <div class="creator-training-history-icon">✓</div>
+    <div class="creator-training-history-main"><strong>${esc(t.title)}</strong><span>${esc(t.instructor_name||'Grayxon')} · ${formatDateTime(t.started_at||t.scheduled_at||t.created_at)}</span></div>
+    <div class="creator-training-history-duration">${t.started_at ? liveTrainingDuration(r.joined_at,r.left_at||t.ended_at) : 'Asistencia registrada'}</div>
+  </article>`).join('');
 
   if(!document.getElementById('gx-creator-training-library-styles')){
     const style=document.createElement('style');style.id='gx-creator-training-library-styles';
-    style.textContent=`.creator-training-library{max-width:1180px;margin:0 auto;padding:10px 20px 55px}.creator-training-library .live-training-hero{margin-bottom:22px}.creator-training-library .live-training-hero p{max-width:760px}.creator-training-section{margin:22px 0}.creator-training-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.creator-training-section-head h2{margin:0;font-size:20px;color:#f5f7fa}.creator-training-section-head p{margin:4px 0 0;color:#929aa7;font-size:12px}.creator-training-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.creator-training-card{min-width:0;padding:19px;border:1px solid #292f39;border-radius:18px;background:linear-gradient(145deg,#141820,#0c0f14);box-shadow:0 12px 34px #0003;display:flex;flex-direction:column;gap:10px}.creator-training-card-live{border-color:#fe2c5566;background:linear-gradient(145deg,#21151c,#101319 72%)}.creator-training-card-top{display:flex;align-items:center;justify-content:space-between}.creator-training-card-icon{width:38px;height:38px;display:grid;place-items:center;border:1px solid #ffffff14;border-radius:12px;background:#ffffff08;font-size:18px}.creator-training-status{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.08em}.creator-training-status-live{color:#ff8ca5;background:#fe2c5518;border:1px solid #fe2c554d}.creator-training-status-live i{width:7px;height:7px;border-radius:50%;background:#fe2c55;box-shadow:0 0 10px #fe2c55}.creator-training-status-scheduled{color:#91e8e4;background:#25f4ee12;border:1px solid #25f4ee38}.creator-training-card h3{margin:1px 0 0;color:#f7f8fa;font-size:18px;line-height:1.3;overflow-wrap:anywhere}.creator-training-instructor{margin:0;color:#aeb6c2;font-size:12px}.creator-training-description{margin:0;color:#8f98a6;font-size:12px;line-height:1.55;overflow-wrap:anywhere}.creator-training-card-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:7px;color:#c5ccd6;font-size:11px}.creator-training-join{width:100%;min-height:43px;margin-top:5px;border-radius:12px;font-weight:850}.creator-training-join-disabled,.creator-training-join:disabled{opacity:.58!important;cursor:not-allowed!important;filter:saturate(.45)}.creator-training-empty{padding:22px;border:1px dashed #343b46;border-radius:14px;color:#929aa7;text-align:center;font-size:13px;background:#ffffff04}@media(max-width:680px){.creator-training-library{padding:8px 14px 45px}.creator-training-grid{grid-template-columns:1fr}.creator-training-card{padding:16px}.creator-training-section-head h2{font-size:18px}}`;
+    style.textContent=`
+      .creator-training-library{width:100%;max-width:1180px;min-width:0;box-sizing:border-box;margin:0 auto;padding:10px 20px 55px;display:block!important}
+      .creator-training-library .live-training-hero{width:100%;box-sizing:border-box;margin:0 0 22px}
+      .creator-training-intro{display:flex;align-items:center;gap:18px;padding:22px 24px;margin:0 0 18px;border:1px solid rgba(139,92,246,.24);border-radius:22px;background:radial-gradient(ellipse at 85% 50%,rgba(139,92,246,.13),transparent 48%),linear-gradient(135deg,#171321,#0d0e13 68%);overflow:hidden}
+      .creator-training-intro-icon{width:58px;height:58px;flex:0 0 58px;display:grid;place-items:center;border:1px solid rgba(196,181,253,.35);border-radius:18px;background:rgba(139,92,246,.12);color:#c4b5fd;font-size:27px}
+      .creator-training-intro h2{margin:0 0 5px;color:#f8f7fc;font-size:clamp(21px,3vw,29px);line-height:1.2;letter-spacing:-.025em}
+      .creator-training-intro p{margin:0;color:#a7a1b6;font-size:14px;line-height:1.55}
+      .creator-training-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 25px}
+      .creator-training-tab{min-width:0;min-height:54px;display:flex;align-items:center;justify-content:center;gap:9px;padding:10px 12px;border:1px solid #30313c;border-radius:15px;background:linear-gradient(145deg,#15161d,#0d0f14);color:#b5b2c2;font:inherit;font-size:14px;font-weight:800;cursor:pointer;transition:background .18s,border-color .18s,color .18s,transform .18s}
+      .creator-training-tab:active{transform:scale(.98)}
+      .creator-training-tab[aria-selected="true"]{border-color:#8b5cf6;background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(124,92,190,.12));color:#e5dcff;box-shadow:0 0 0 1px rgba(139,92,246,.12),0 8px 24px rgba(95,65,150,.12)}
+      .creator-training-tab-count{min-width:23px;height:23px;padding:0 6px;display:inline-grid;place-items:center;border-radius:999px;background:rgba(255,255,255,.09);color:#d5d1df;font-size:12px;font-weight:900}
+      .creator-training-tab[aria-selected="true"] .creator-training-tab-count{background:#8b5cf6;color:#171221}
+      .creator-training-panel[hidden]{display:none!important}
+      .creator-training-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 14px}
+      .creator-training-section-head h2{margin:0;color:#f5f2fb;font-size:21px;line-height:1.25}
+      .creator-training-section-head p{margin:5px 0 0;color:#9691a5;font-size:13px;line-height:1.45}
+      .creator-training-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+      .creator-training-card{min-width:0;box-sizing:border-box;padding:20px;border:1px solid #302b3d;border-radius:19px;background:linear-gradient(145deg,#17151f,#0e1016 78%);box-shadow:0 12px 34px #0003;display:flex;flex-direction:column;gap:11px}
+      .creator-training-card-live{border-color:rgba(139,92,246,.55);background:radial-gradient(ellipse at 100% 0,rgba(139,92,246,.13),transparent 45%),linear-gradient(145deg,#1d1829,#101118 75%)}
+      .creator-training-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+      .creator-training-card-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border:1px solid rgba(196,181,253,.22);border-radius:13px;background:rgba(139,92,246,.09);color:#c4b5fd;font-size:22px;font-weight:800}
+      .creator-training-status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.09em}
+      .creator-training-status-live{color:#e3d7ff;background:rgba(139,92,246,.14);border:1px solid rgba(139,92,246,.48)}
+      .creator-training-status-live i{width:7px;height:7px;border-radius:50%;background:#c4b5fd;box-shadow:0 0 10px rgba(196,181,253,.75)}
+      .creator-training-status-scheduled{color:#cbbaff;background:rgba(139,92,246,.10);border:1px solid rgba(139,92,246,.32)}
+      .creator-training-card h3{margin:1px 0 0;color:#faf9fd;font-size:20px;line-height:1.3;overflow-wrap:anywhere}
+      .creator-training-instructor{margin:0;color:#b4adbf;font-size:13px}
+      .creator-training-description{margin:0;color:#9d97a9;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+      .creator-training-card-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:10px;color:#d0c9dd;font-size:13px;line-height:1.45}
+      .creator-training-join{width:100%;min-height:46px;margin-top:5px;padding:11px 15px;border:1px solid #8b5cf6;border-radius:13px;background:linear-gradient(135deg,#8b5cf6,#8b6bd6);color:#171221;font-size:14px;font-weight:900;cursor:pointer}
+      .creator-training-join:hover{filter:brightness(1.06)}
+      .creator-training-join-disabled,.creator-training-join:disabled{border-color:#393442!important;background:#24212b!important;color:#8d8799!important;opacity:1!important;cursor:not-allowed!important;filter:none!important}
+      .creator-training-empty{padding:28px 22px;border:1px dashed #49405d;border-radius:17px;color:#aaa3b9;text-align:center;font-size:14px;line-height:1.6;background:rgba(139,92,246,.035)}
+      .creator-training-history-list{display:grid;gap:10px}
+      .creator-training-history-card{min-width:0;display:flex;align-items:center;gap:13px;padding:15px 17px;border:1px solid #302b3d;border-radius:16px;background:linear-gradient(135deg,#15141c,#0e1015)}
+      .creator-training-history-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px;background:rgba(139,92,246,.13);color:#c4b5fd;font-size:19px;font-weight:900}
+      .creator-training-history-main{min-width:0;flex:1;display:grid;gap:4px}
+      .creator-training-history-main strong{color:#f4f0fb;font-size:14px;overflow-wrap:anywhere}
+      .creator-training-history-main span{color:#a39caf;font-size:12px;line-height:1.45}
+      .creator-training-history-duration{color:#d1c5ef;font-size:12px;font-weight:800;text-align:right}
+      @media(max-width:680px){
+        .creator-training-library{padding:8px 14px 42px}
+        .creator-training-intro{gap:13px;padding:17px 15px;border-radius:18px}
+        .creator-training-intro-icon{width:47px;height:47px;flex-basis:47px;border-radius:14px;font-size:22px}
+        .creator-training-intro p{font-size:12px}
+        .creator-training-tabs{gap:7px;margin-bottom:21px}
+        .creator-training-tab{min-height:49px;gap:5px;padding:8px 5px;border-radius:12px;font-size:12px}
+        .creator-training-tab-count{min-width:20px;height:20px;font-size:11px}
+        .creator-training-section-head h2{font-size:18px}
+        .creator-training-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+        .creator-training-card{padding:17px;border-radius:17px}
+        .creator-training-card h3{font-size:19px}
+        .creator-training-history-card{align-items:flex-start;padding:13px}
+        .creator-training-history-duration{max-width:100px;font-size:11px}
+      }
+    `;
     document.head.appendChild(style);
   }
 
+  const defaultTrainingTab=liveTrainings.length?'live':'scheduled';
   el.innerHTML=`<div class="live-training-page creator-training-library">
-    <div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div>
-    ${liveTrainings.length?`<section class="creator-training-section"><div class="creator-training-section-head"><div><h2>Entrenamientos en vivo</h2><p>Sesiones disponibles para unirte ahora</p></div><span class="creator-training-status creator-training-status-live">${liveTrainings.length} EN VIVO</span></div><div class="creator-training-grid">${liveCards}</div></section>`:''}
-    <section class="creator-training-section"><div class="creator-training-section-head"><div><h2>Próximos entrenamientos</h2><p>Las sesiones aparecerán aquí antes de comenzar</p></div><span class="creator-training-status creator-training-status-scheduled">${scheduledTrainings.length} PROGRAMADOS</span></div>
-      ${scheduledTrainings.length?`<div class="creator-training-grid">${scheduledCards}</div>`:'<div class="creator-training-empty">Por ahora no hay próximos entrenamientos programados para ti. Cuando Grayxon programe uno, aparecerá aquí.</div>'}
+    <div class="live-training-hero"><div class="live-training-kicker">GRAYXON · ENTRENAMIENTOS</div></div>
+    <section class="creator-training-intro">
+      <div class="creator-training-intro-icon" aria-hidden="true">▶</div>
+      <div><h2>Entrenamientos en vivo</h2><p>Aprende, participa y sigue creciendo con las sesiones de Grayxon</p></div>
     </section>
-    <section class="creator-attended-section">
-      <button type="button" class="creator-attended-toggle" id="creatorAttendedToggle" aria-expanded="false">
-        <span><span class="eyebrow">HISTORIAL</span><strong>Entrenamientos a los que asististe</strong></span>
-        <span class="creator-attended-toggle-right"><b>${uniqueAttended.length}</b><span class="creator-training-chevron">›</span></span>
-      </button>
-      <div id="creatorAttendedPanel" class="creator-attended-panel hidden">${historyItems || '<div class="creator-training-empty">Todavía no has asistido a ningún entrenamiento.</div>'}</div>
+    <div class="creator-training-tabs" role="tablist" aria-label="Categorías de entrenamientos">
+      <button type="button" class="creator-training-tab" data-training-tab="scheduled" role="tab" aria-selected="${defaultTrainingTab==='scheduled'}"><span>Programados</span><span class="creator-training-tab-count">${scheduledTrainings.length}</span></button>
+      <button type="button" class="creator-training-tab" data-training-tab="live" role="tab" aria-selected="${defaultTrainingTab==='live'}"><span>En vivo</span><span class="creator-training-tab-count">${liveTrainings.length}</span></button>
+      <button type="button" class="creator-training-tab" data-training-tab="history" role="tab" aria-selected="false"><span>Historial</span><span class="creator-training-tab-count">${uniqueAttended.length}</span></button>
+    </div>
+    <section class="creator-training-panel" data-training-panel="scheduled" role="tabpanel" ${defaultTrainingTab==='scheduled'?'':'hidden'}>
+      <div class="creator-training-section-head"><div><h2>Próximos entrenamientos</h2><p>Sesiones programadas para que te prepares y participes</p></div></div>
+      ${scheduledCards||'<div class="creator-training-empty">Por ahora no tienes entrenamientos programados. Cuando Grayxon programe uno para ti, aparecerá aquí.</div>'}
+    </section>
+    <section class="creator-training-panel" data-training-panel="live" role="tabpanel" ${defaultTrainingTab==='live'?'':'hidden'}>
+      <div class="creator-training-section-head"><div><h2>Sesiones disponibles</h2><p>Entra a los entrenamientos que ya comenzaron</p></div></div>
+      ${liveCards||'<div class="creator-training-empty">No hay entrenamientos en vivo en este momento. Cuando el anfitrión inicie una sesión asignada para ti, podrás unirte desde aquí.</div>'}
+    </section>
+    <section class="creator-training-panel" data-training-panel="history" role="tabpanel" hidden>
+      <div class="creator-training-section-head"><div><h2>Tu historial</h2><p>Sesiones en las que registraste asistencia</p></div></div>
+      ${historyItems?`<div class="creator-training-history-list">${historyItems}</div>`:'<div class="creator-training-empty">Todavía no tienes entrenamientos en tu historial. Aquí aparecerán las sesiones a las que hayas asistido.</div>'}
     </section>
   </div>`;
+
+  updateCreatorBackButton('live-training');
+  el.querySelectorAll('[data-training-tab]').forEach(tab=>{
+    tab.addEventListener('click',()=>{
+      const selected=tab.dataset.trainingTab;
+      el.querySelectorAll('[data-training-tab]').forEach(item=>item.setAttribute('aria-selected',item===tab?'true':'false'));
+      el.querySelectorAll('[data-training-panel]').forEach(panel=>{panel.hidden=panel.dataset.trainingPanel!==selected;});
+    });
+  });
 
   el.querySelectorAll('[data-creator-join-training]').forEach(button=>{
     button.addEventListener('click',async()=>{
@@ -4545,15 +4619,7 @@ async function creatorTrainingsTpl(){
       finally{button.disabled=false;}
     });
   });
-  $('#creatorAttendedToggle')?.addEventListener('click',()=>{
-    const panel=$('#creatorAttendedPanel');
-    const btn=$('#creatorAttendedToggle');
-    if(!panel||!btn)return;
-    const open=panel.classList.contains('hidden');
-    panel.classList.toggle('hidden',!open);
-    btn.setAttribute('aria-expanded',open?'true':'false');
-    btn.classList.toggle('open',open);
-  });
+
 }
 
 async function liveTrainingTpl(trainingOverride=null) {
