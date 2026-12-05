@@ -1247,6 +1247,33 @@ function isCreatorSession(){
   return !!session && (profile?.role === 'creator' || document.body.classList.contains('grayxon-creator-session'));
 }
 
+function updateCreatorBackButton(page=current) {
+  const existing=document.getElementById('gxCreatorBackBar');
+  const isCreator=isCreatorSession()||profile?.role==='creator';
+  const allowed=['training','live-training','missions','profile','announcements','payments','events'];
+  if(!isCreator||!allowed.includes(page)){existing?.remove();return;}
+  const active=document.getElementById(page);
+  if(!active)return;
+  let bar=existing;
+  if(!bar){
+    const style=document.createElement('style');
+    style.id='gx-creator-back-style';
+    style.textContent='#gxCreatorBackBar{width:100%;max-width:1800px;box-sizing:border-box;margin:0 auto 12px;padding:0 clamp(18px,3vw,54px);display:flex;align-items:center}#gxCreatorBackBar button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:7px 13px;border:1px solid rgba(32,197,208,.55);border-radius:11px;background:rgba(13,20,25,.88);color:#dffbfc;font:600 13px/1.2 inherit;cursor:pointer;transition:background .15s,border-color .15s}#gxCreatorBackBar button:active{background:rgba(32,197,208,.12);border-color:#20c5d0}#gxCreatorBackBar svg{width:16px;height:16px;flex:0 0 16px;stroke:#20c5d0;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}';
+    document.head.appendChild(style);
+    bar=document.createElement('div');bar.id='gxCreatorBackBar';
+    bar.innerHTML='<button type="button" aria-label="Volver a la sección anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg><span>Volver</span></button>';
+    bar.querySelector('button').addEventListener('click',()=>{
+      const state=history.state;
+      if(state?.gxPortalNav&&state.page===current&&state.from&&state.from!==current){
+        history.back();
+      }else{
+        window.grayxonNavigateToDashboard?.();
+      }
+    });
+  }
+  if(bar.parentElement!==active||active.firstElementChild!==bar)active.insertBefore(bar,active.firstChild);
+}
+
 function nav(p, push = true) {
   const thisNav = ++navGeneration;
   const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'];
@@ -1274,9 +1301,13 @@ function nav(p, push = true) {
     const url = p === 'home'
       ? `${window.location.pathname}${window.location.search}`
       : `${window.location.pathname}${window.location.search}#${p}`;
-    history.pushState({page:p}, '', url);
+    history.pushState({page:p, gxPortalNav:true, from:current}, '', url);
   }
   current = p;
+  document.body.dataset.grayxonPage = p;
+  if(!push && (!history.state || !history.state.page)){
+    history.replaceState({page:p, gxPortalNav:true, from:null}, '', window.location.href);
+  }
   document.body.classList.toggle('grayxon-auth-active', p === 'auth');
   document.documentElement.classList.toggle('grayxon-auth-active', p === 'auth');
   if(p==='space' && isCreatorSession()) startCreatorLiveDashboardWatcher(); else stopCreatorLiveDashboardWatcher();
@@ -1323,9 +1354,9 @@ function nav(p, push = true) {
   if (p === 'space' && isCreatorSession()) {
     // Nunca bloqueamos la navegación esperando datos remotos. El dashboard ya está visible;
     // la actualización se ejecuta en segundo plano y solo pinta si seguimos en Mi espacio.
-    creatorDashboardTpl(thisNav).then(()=>refreshMyPendingPaymentsBadge()).catch(e => console.warn('Creator dashboard:', e));
+    creatorDashboardTpl(thisNav).then(()=>{refreshMyPendingPaymentsBadge();updateCreatorBackButton(p);}).catch(e => console.warn('Creator dashboard:', e));
   } else {
-    Promise.resolve(render()).then(()=>refreshMyPendingPaymentsBadge()).catch(e => console.warn('Render:', e));
+    Promise.resolve(render()).then(()=>{refreshMyPendingPaymentsBadge();updateCreatorBackButton(p);}).catch(e => console.warn('Render:', e));
   }
   window.scrollTo(0,0);
   if(typeof window.refreshGrayxonBottomActive==='function') setTimeout(window.refreshGrayxonBottomActive,0);
@@ -7906,7 +7937,8 @@ window.addEventListener('popstate', () => {
   const page = history.state?.page || hashPage || 'home';
   if (page === 'live-training') ensureLiveTrainingPage();
   current = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events'].includes(page) ? page : 'home';
-  render();
+  document.body.dataset.grayxonPage = current;
+  Promise.resolve(render()).then(()=>updateCreatorBackButton(current)).catch(e=>console.warn('Back navigation render:',e));
   updateCreatorSpaceFloat();
   updateCreatorTopNav();
   window.scrollTo(0, 0);
