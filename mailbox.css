@@ -227,3 +227,29 @@ body.grayxon-creator-session.gx-bottom-nav-authenticated header.top #gxMailboxOp
   .gx-mailbox-viewer-toolbar{gap:10px}
   .gx-mailbox-viewer-close,.gx-mailbox-viewer-download{min-height:40px;padding:0 15px}
 }
+
+
+/* Buzón: el fondo cyan se ajusta al contenido, sin ancho sobrante. */
+#gxMailboxOpen.gx-mailbox-open{
+  width:max-content!important;
+  min-width:0!important;
+  max-width:max-content!important;
+  flex:0 0 auto!important;
+  box-sizing:border-box!important;
+  gap:8px!important;
+  padding-left:14px!important;
+  padding-right:14px!important;
+}
+#gxMailboxOpen.gx-mailbox-open .gx-mailbox-open-label{
+  white-space:nowrap!important;
+}
+@media(max-width:640px){
+  #gxMailboxOpen.gx-mailbox-open{
+    width:max-content!important;
+    min-width:0!important;
+    max-width:max-content!important;
+    padding-left:13px!important;
+    padding-right:13px!important;
+    gap:8px!important;
+  }
+}
