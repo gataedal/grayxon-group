@@ -69,10 +69,23 @@
   function emptyView(text){ return '<div class="gx-mailbox-empty"><span class="gx-mailbox-empty-icon">▱</span><strong>'+esc(text)+'</strong></div>'; }
 
   async function loadCreators() {
-    const {data,error}=await sb.from('profiles').select('id,username,full_name,team_id,manager_id,role,active').eq('role','creator').eq('active',true).order('username');
+    let query=sb.from('profiles').select('id,username,full_name,team_id,manager_id,role,active').eq('role','creator').eq('active',true);
+    if(role()==='manager'){
+      const {data:manager,error:managerError}=await sb.from('managers').select('id').eq('user_id',userId()).eq('active',true).maybeSingle();
+      if(managerError)throw managerError;
+      if(!manager?.id){state.creators=[];state.teams=[];return;}
+      query=query.eq('manager_id',manager.id);
+    }
+    const {data,error}=await query.order('username');
     if(error)throw error;
     state.creators=data||[];
-    const {data:teams, error:teamError}=await sb.from('teams').select('id,name').order('name');
+    let teamQuery=sb.from('teams').select('id,name');
+    if(role()==='manager'){
+      const assigned=[...new Set(state.creators.map(c=>c.team_id).filter(Boolean))];
+      if(!assigned.length){state.teams=[];return;}
+      teamQuery=teamQuery.in('id',assigned);
+    }
+    const {data:teams,error:teamError}=await teamQuery.order('name');
     if(!teamError)state.teams=teams||[];
   }
   async function loadInbox() {
@@ -193,6 +206,20 @@
     const file=e.target.closest('[data-mail-file]');
     if(file){
       try {
+        const parentCard=file.closest('[data-mail-recipient]');
+        if(parentCard){
+          const recipientId=parentCard.dataset.mailRecipient;
+          const row=state.messages.find(x=>x.id===recipientId);
+          if(row&&!row.read_at){
+            const readAt=new Date().toISOString();
+            const read=await sb.from('gx_mailbox_recipients').update({read_at:readAt}).eq('id',recipientId).eq('recipient_user_id',userId());
+            if(read.error)throw read.error;
+            row.read_at=readAt;
+            parentCard.classList.remove('is-unread');
+            $('.gx-mailbox-card-foot',parentCard).innerHTML='<span class="gx-mailbox-read-label">Recibido</span>';
+            refreshBadge();
+          }
+        }
         const [viewLink,downloadLink]=await Promise.all([
           sb.storage.from(BUCKET).createSignedUrl(file.dataset.mailPath,300,{download:false}),
           sb.storage.from(BUCKET).createSignedUrl(file.dataset.mailPath,300,{download:true})
