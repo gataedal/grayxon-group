@@ -1,5 +1,6 @@
 -- Buzón independiente de Grayxon Trabajo.
--- BORRADOR DE MIGRACIÓN: no ejecutar en producción hasta revisión y aprobación.
+-- Referencia de la migración aplicada en Supabase el 2026-12-05.
+-- No ejecutar manualmente: ya existe en el historial de migraciones del proyecto.
 create table public.gx_mailbox_messages (
   id uuid primary key default gen_random_uuid(),
   sender_id uuid not null references auth.users(id) on delete restrict,
