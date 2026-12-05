@@ -2266,23 +2266,14 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   const cachedName=profile?.full_name||profile?.username||'Grayxon';
   const cachedUser=profile?.username||'creador';
   const cachedAvatar=profileDetails?.avatar_url ? `<img src="${esc(profileDetails.avatar_url)}" alt="Foto de perfil">` : `<span>${esc(profileInitial())}</span>`;
-  if(spaceEl && (!spaceEl.querySelector('.gx-progress-section') || !spaceEl.querySelector('#gxCreatorTrainingHighlight'))){
+  if(spaceEl && (!spaceEl.querySelector('#gxCreatorTrainingHighlight') || !spaceEl.querySelector('#gxCreatorRecentAnnouncements'))){
     spaceEl.innerHTML=`<div class="creator-dashboard creator-dashboard-fast">
       
       <div class="gx-dashboard-featured-stack"><div id="gxCreatorEventHighlights" class="gx-creator-event-highlights" hidden></div><div id="gxCreatorTrainingHighlight" hidden></div></div>
-      <section class="gx-progress-section" aria-label="Tu progreso"><div class="gx-progress-heading"><span class="gx-progress-heading-icon">▮</span><div><h2>Tu progreso</h2><p>Sigue avanzando y alcanza tu próximo nivel.</p></div></div><div class="gx-progress-grid"><div class="gx-progress-card" style="--gx-progress-accent:#795cff"><strong>Formación</strong><small>Actualizando tu progreso…</small></div><div class="gx-progress-card" style="--gx-progress-accent:#ff3265"><strong>Misiones</strong><small>Actualizando tu progreso…</small></div></div></section>
-      <div class="creator-dashboard-grid">
-        <button type="button" class="creator-dashboard-card" data-space-action="training"><span class="creator-dashboard-card-icon">🎓</span><span class="creator-dashboard-card-meta">—</span><strong>Formación</strong><p>Ver tu formación de Grayxon.</p><span class="creator-dashboard-card-arrow">›</span></button>
-        <button type="button" class="creator-dashboard-card" data-space-action="live-training"><span class="creator-dashboard-card-icon">🎥</span><span class="creator-dashboard-card-meta">—</span><strong>Entrenamientos</strong><p>Consulta tus entrenamientos.</p><span class="creator-dashboard-card-arrow">›</span></button>
-        <button type="button" class="creator-dashboard-card" data-space-action="missions"><span class="creator-dashboard-card-icon">🎯</span><span class="creator-dashboard-card-meta">—</span><strong>Tus misiones</strong><p>Consulta tus objetivos.</p><span class="creator-dashboard-card-arrow">›</span></button>
-        
-      </div>
       ${gxCreatorRecentAnnouncementsMarkup()}
     </div>`;
     bind();
-    loadCreatorDashboardEventHighlights(expectedNav).catch(error=>console.warn('Creator dashboard highlight failed:',error));
-    loadCreatorDashboardTrainingHighlight(expectedNav).catch(error=>console.warn('Creator dashboard highlight failed:',error));
-    gxMissionsRefreshUnreadBadge().catch(()=>{});
+    if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
   }
 
   const safe=async(promise,fallback,ms=2200)=>{
@@ -2347,15 +2338,11 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
 
   $('#space').innerHTML=`<div class="creator-dashboard">
     <div class="gx-dashboard-featured-stack"><div id="gxCreatorEventHighlights" class="gx-creator-event-highlights" hidden></div><div id="gxCreatorTrainingHighlight" hidden></div></div>
-    ${progressCardStyles}<section class="gx-progress-section" aria-label="Tu progreso"><div class="gx-progress-heading"><span class="gx-progress-heading-icon">▮</span><div><h2>Tu progreso</h2><p>Sigue avanzando y alcanza tu próximo nivel.</p></div></div><div class="gx-progress-grid">${formationCard}${missionsCard}</div></section>
-
-    <div class="creator-dashboard-grid">${paymentsCard}</div>${gxCreatorRecentAnnouncementsMarkup()}${profileIncomplete}
+    ${gxCreatorRecentAnnouncementsMarkup()}${profileIncomplete}
   </div>`;
   bind();
+  // Próximas actividades se monta exclusivamente desde creator-home-agenda.js.
   gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
-  loadCreatorDashboardEventHighlights(expectedNav).catch(error=>console.warn('Creator dashboard highlight failed:',error));
-  loadCreatorDashboardTrainingHighlight(expectedNav).catch(error=>console.warn('Creator dashboard highlight failed:',error));
-  gxMissionsRefreshUnreadBadge().catch(()=>{});
   refreshLiveTrainingCard();
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },300);
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },1500);
@@ -2439,6 +2426,7 @@ function ensureCreatorDashboardTrainingRealtime(){
   }
 }
 async function loadCreatorDashboardTrainingHighlight(expectedNav=navGeneration){
+  if(document.getElementById('gxCreatorUpcomingActivities')&&typeof window.loadCreatorDashboardEventHighlights==='function')return window.loadCreatorDashboardEventHighlights(true,true);
   const host=document.getElementById('gxCreatorTrainingHighlight');
   if(!host||!session?.user?.id||profile?.role!=='creator'||current!=='space')return;
   const uid=session.user.id;
@@ -2492,6 +2480,7 @@ async function loadCreatorDashboardTrainingHighlight(expectedNav=navGeneration){
   }catch(error){console.warn('Grayxon dashboard training highlight:',error?.message||error);hide();}
 }
 async function loadCreatorDashboardEventHighlights(expectedNav=navGeneration){
+  if(document.getElementById('gxCreatorUpcomingActivities')&&typeof window.loadCreatorDashboardEventHighlights==='function')return window.loadCreatorDashboardEventHighlights(true,true);
   ensureEventsGlobalRealtime();
   const host=document.getElementById('gxCreatorEventHighlights');
   if(!host||!session?.user?.id||profile?.role!=='creator'||current!=='space')return;
