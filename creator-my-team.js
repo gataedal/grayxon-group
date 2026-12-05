@@ -9,15 +9,16 @@
   function initials(value){return String(value||'GX').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'GX';}
   function card(person,kind){
     const name=person?.name||(kind==='admin'?'Administrador':kind==='agency'?'GRAYXON GROUP':'Manager asignado');
-    const teamName=kind==='manager'?(String(person?.team_name||'Equipo por confirmar').replace(/^team\\s+/i,'').trim()||'Equipo por confirmar'):name;
-    const subtitle=kind==='manager'&&person?.team_name?name:'';
+    const teamName=kind==='manager'?(String(person?.team_name||'Equipo por confirmar').replace(/^team\s+/i,'').trim()||'Equipo por confirmar'):name;
+    const title=kind==='manager'?name+' - '+teamName:teamName;
+    const subtitle=kind==='manager'?'Manager asignado':'';
     const role=person?.role||(kind==='agency'?'Agencia TikTok LIVE':kind==='admin'?'Administrador':'Manager asignado');
     const avatar=kind==='agency'?'./assets/grayxon-logo.png':person?.avatar_url||'';
     const phone=person?.phone||(kind==='agency'?AGENCY_PHONE:'');
     const href=phoneHref(phone);
     return '<article class="gx-my-team-card gx-my-team-'+kind+'">'+
       '<div class="gx-my-team-avatar">'+(avatar?'<img src="'+esc(avatar)+'" alt="" loading="lazy" onerror="this.remove()">':'<span>'+esc(initials(name))+'</span>')+'</div>'+
-      '<div class="gx-my-team-copy"><span class="gx-my-team-role">'+esc(role)+'</span><h2>'+esc(teamName)+'</h2>'+(subtitle?'<p class="gx-my-team-subtitle">'+esc(subtitle)+'</p>':'')+'</div>'+
+      '<div class="gx-my-team-copy">'+(kind==='manager'?'<h2>'+esc(title)+'</h2><span class="gx-my-team-role gx-my-team-manager-label">'+esc(subtitle)+'</span>':'<span class="gx-my-team-role">'+esc(role)+'</span><h2>'+esc(title)+'</h2>')+'</div>'+
       (href?'<a class="gx-my-team-whatsapp" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer" aria-label="Contactar a '+esc(name)+' por WhatsApp"><span aria-hidden="true">◉</span><span>WhatsApp</span></a>':'<span class="gx-my-team-no-contact">Contacto no disponible</span>')+
     '</article>';
   }
@@ -29,6 +30,9 @@
       '.gx-my-team-page{width:100%;max-width:none;margin:0;padding:4px 0 28px;box-sizing:border-box}',
       '.gx-my-team-heading{display:flex;align-items:center;gap:13px;margin:0 0 20px;padding:4px 0 18px;border-bottom:1px solid #29323c;min-height:0}',
       '.gx-my-team-heading h1{order:1;margin:0;color:#25dce1;font-size:clamp(16px,2.4vw,20px);font-weight:850;letter-spacing:.22em;line-height:1.25}',
+      '#my-team .gx-my-team-heading .gx-creator-section-kicker{color:#25dce1!important;font-size:clamp(15px,2.2vw,19px)!important;font-weight:850!important;letter-spacing:.16em!important;line-height:1.25!important;text-transform:uppercase!important}',
+      '#my-team .gx-my-team-heading #gxCreatorBackButton{position:absolute!important;right:0!important;top:0!important;transform:none!important;display:grid!important;place-items:center!important;z-index:6!important}',
+      '.gx-my-team-manager-label{align-self:center;width:100%;text-align:center;letter-spacing:.04em!important;text-transform:none!important;font-size:10px!important;color:#b8a9d9!important}',
       '.gx-my-team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:10px;width:100%}',
       '.gx-my-team-card{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-width:0;min-height:112px;padding:12px 10px;box-sizing:border-box;border:1px solid #30323c;border-radius:15px;background:linear-gradient(155deg,#17191f 0%,#0d0f13 72%);box-shadow:0 9px 22px rgba(0,0,0,.16);text-align:left}',
       '.gx-my-team-avatar{display:grid;place-items:center;width:52px;height:52px;flex:0 0 52px;overflow:hidden;border:1px solid rgba(182,154,255,.45);border-radius:50%;background:#000;color:#d9caff;font-size:16px;font-weight:800}',
