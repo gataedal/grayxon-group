@@ -8218,36 +8218,31 @@ setInterval(() => { if (!document.hidden && session) { loadNotifications(); if(p
 window.addEventListener('popstate', () => {
   const hashPage = window.location.hash.replace(/^#/, '');
   const page = history.state?.page || hashPage || 'home';
-  if (page === 'live-training') ensureLiveTrainingPage();
-  current = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events'].includes(page) ? page : 'home';
+  const validPages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','my-team','force-password'];
+  current = validPages.includes(page) ? page : 'home';
+  if (current === 'live-training') ensureLiveTrainingPage();
+  if (current === 'payments') ensurePaymentsPage();
+  if (current === 'events' && typeof ensureEventsPage === 'function') ensureEventsPage();
+
   document.body.dataset.grayxonPage = current;
   document.body.classList.toggle('grayxon-live-training-active', current === 'live-training');
   document.body.classList.toggle('grayxon-auth-active', current === 'auth');
   document.documentElement.classList.toggle('grayxon-auth-active', current === 'auth');
-  const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'];
-  pages.forEach(id => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const active = id === current;
+
+  // Mantener el mismo aislamiento que nav(): incluye Mi equipo y páginas dinámicas.
+  document.querySelectorAll('main.wrap > .page, main.wrap > .page-section').forEach(el => {
+    const active = el.id === current;
     el.classList.toggle('hidden', !active);
     el.hidden = !active;
-    if (active) el.removeAttribute('aria-hidden');
-    else el.setAttribute('aria-hidden','true');
-  });
-  const spaceEl = document.getElementById('space');
-  if (spaceEl) {
-    if (current === 'live-training') {
-      spaceEl.hidden = true;
-      spaceEl.setAttribute('aria-hidden','true');
-      spaceEl.classList.add('hidden');
-      spaceEl.style.setProperty('display','none','important');
-    } else if (current === 'space') {
-      spaceEl.hidden = false;
-      spaceEl.removeAttribute('aria-hidden');
-      spaceEl.classList.remove('hidden');
-      spaceEl.style.removeProperty('display');
+    if (active) {
+      el.removeAttribute('aria-hidden');
+      el.style.removeProperty('display');
+    } else {
+      el.setAttribute('aria-hidden','true');
+      el.style.setProperty('display','none','important');
     }
-  }
+  });
+
   if (current !== 'live-training' && (gxLiveKitRoom || gxLiveKitCleanup)) cleanupGrayxonLiveCall();
   updateCreatorBackButton(current);
   Promise.resolve(render()).then(()=>updateCreatorBackButton(current)).catch(e=>console.warn('Back navigation render:',e));
