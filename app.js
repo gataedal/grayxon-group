@@ -10438,3 +10438,35 @@ async function gxEventsSaveMatch(matchId){if(!gxEventsAdmin())return;const m=gxE
   `;
   document.head.appendChild(style);
 })();
+
+/* GRAYXON · align creator sections to Formation's full-width content shell */
+(function applyCreatorSectionWidthAlignment(){
+  if(document.getElementById('gx-creator-section-width-alignment')) return;
+  const style=document.createElement('style');
+  style.id='gx-creator-section-width-alignment';
+  style.textContent=`
+    /* Formation reference: content fills the available main column without a second centered max-width shell. */
+    #profile .gx-profile-page-shell,
+    #profile .gx-profile-page-shell>.profile-page,
+    #live-training .live-training-page,
+    #live-training .creator-training-library,
+    #payments .gx-payments-wrap{
+      display:block!important;
+      width:100%!important;
+      max-width:none!important;
+      min-width:0!important;
+      margin-left:0!important;
+      margin-right:0!important;
+      box-sizing:border-box!important;
+    }
+    #profile .gx-profile-page-shell{padding:10px 0 55px!important}
+    #profile .gx-profile-page-shell>.profile-page{padding-left:0!important;padding-right:0!important}
+    #live-training .live-training-page{padding:10px 0 55px!important}
+    #live-training .creator-training-library{padding-left:0!important;padding-right:0!important}
+    #payments .gx-payments-wrap{padding:22px 0 56px!important}
+    @media(max-width:640px){
+      #payments .gx-payments-wrap{padding:14px 0 40px!important}
+    }
+  `;
+  document.head.appendChild(style);
+})();
