@@ -2563,14 +2563,10 @@ function renderCreatorSpaceImmediate(){
   ensureCreatorDashboardStyles();
   if(!session||profile?.role!=='creator') return;
   const el=$('#space'); if(!el)return;
-  const name=profile?.full_name||profile?.username||'Grayxon';
-  const user=profile?.username||'creador';
-  const avatar=profileDetails?.avatar_url?`<img src="${esc(profileDetails.avatar_url)}" alt="Foto de perfil">`:`<span>${esc(profileInitial())}</span>`;
-  el.innerHTML=`<div class="creator-dashboard creator-dashboard-fast"><div id="gxCreatorEventHighlights" class="gx-creator-event-highlights" hidden></div><div class="creator-dashboard-grid"><button type="button" class="creator-dashboard-card" data-space-action="training"><span class="creator-dashboard-card-icon">🎓</span><strong>Formación</strong><p>Ver tu formación.</p><span class="creator-dashboard-card-arrow">›</span></button><button type="button" class="creator-dashboard-card" data-space-action="live-training"><span class="creator-dashboard-card-icon">🎥</span><strong>Entrenamientos</strong><p>Ver tus entrenamientos.</p><span class="creator-dashboard-card-arrow">›</span></button><button type="button" class="creator-dashboard-card" data-space-action="missions"><span class="creator-dashboard-card-icon">🎯</span><strong>Tus misiones</strong><p>Ver tus objetivos.</p><span class="creator-dashboard-card-arrow">›</span></button>${gxAnnouncementDashboardCard(true)}</div></div>`;
+  el.innerHTML=`<div class="creator-dashboard creator-dashboard-fast"><div class="gx-dashboard-featured-stack"><div id="gxCreatorEventHighlights" class="gx-creator-event-highlights" hidden></div><div id="gxCreatorTrainingHighlight" hidden></div></div>${gxCreatorRecentAnnouncementsMarkup()}</div>`;
   bind();
   if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
-  loadCreatorDashboardEventHighlights().catch(error=>console.warn('Creator dashboard highlight failed:',error));
-  loadCreatorDashboardTrainingHighlight().catch(error=>console.warn('Creator dashboard highlight failed:',error));
+  gxMissionsRefreshUnreadBadge().catch(()=>{});
 }
 
 async function spaceTpl(){
