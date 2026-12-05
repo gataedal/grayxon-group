@@ -196,18 +196,18 @@ async function showGrayxonPushPrompt(){
   const wrap=document.createElement('div');
   wrap.id='grayxonPushPrompt';
   wrap.innerHTML=`<div style="position:fixed;top:calc(14px + env(safe-area-inset-top));right:12px;z-index:10000;display:flex;justify-content:flex-end;width:calc(100vw - 24px);pointer-events:none">
-    <div class="card" style="box-sizing:border-box;width:min(350px,100%);padding:11px 12px;border:1px solid rgba(78,213,226,.42);border-radius:16px;background:rgba(13,16,21,.97);box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 18px rgba(48,196,210,.09);backdrop-filter:blur(14px);pointer-events:auto">
+    <div class="card" style="box-sizing:border-box;width:min(350px,100%);padding:10px 12px;border:1px solid rgba(78,213,226,.42);border-radius:15px;background:rgba(13,16,21,.97);box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 18px rgba(48,196,210,.09);backdrop-filter:blur(14px);pointer-events:auto">
       <div style="display:flex;align-items:center;gap:9px;min-width:0">
-        <div aria-hidden="true" style="display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(78,213,226,.32);border-radius:11px;background:rgba(35,157,174,.14);color:#8debf1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></div>
+        <div aria-hidden="true" style="display:flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;border:1px solid rgba(78,213,226,.32);border-radius:10px;background:rgba(35,157,174,.14);color:#8debf1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></div>
         <div style="flex:1;min-width:0">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0">
-            <h3 style="margin:0;font-size:13px;line-height:1.2;white-space:nowrap">Activa las notificaciones</h3>
-            <div style="display:flex;align-items:center;gap:5px;flex:0 0 auto">
-              <button type="button" class="primary small" id="activateGrayxonPushPrompt" style="min-height:28px;padding:4px 11px;border-radius:9px;font-size:11px">Activar</button>
-              <button type="button" class="secondary small" id="closeGrayxonPushPrompt" aria-label="Cerrar aviso" title="Cerrar" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:28px;min-width:28px;height:28px;padding:0;border-radius:9px;font-size:18px;line-height:1">×</button>
+            <h3 style="flex:1;min-width:0;margin:0;font-size:13px;line-height:28px;white-space:nowrap">Activa las notificaciones</h3>
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:0 0 auto;height:28px">
+              <button type="button" class="primary small" id="activateGrayxonPushPrompt" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:28px;min-height:28px;padding:0 11px;margin:0;border-radius:9px;font-size:11px;line-height:1">Activar</button>
+              <button type="button" id="closeGrayxonPushPrompt" aria-label="Cerrar aviso" title="Cerrar" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;margin:0;border:1px solid #ef4444;border-radius:9px;background:#7f1d1d;color:#fff;font-size:18px;font-weight:600;line-height:1;cursor:pointer">×</button>
             </div>
           </div>
-          <p class="muted small" style="margin:4px 0 0;font-size:11px;line-height:1.35">Recibe avisos de entrenamientos, tareas y novedades de Grayxon.</p>
+          <p class="muted small" style="margin:3px 0 0;font-size:11px;line-height:1.3">Recibe avisos de entrenamientos, tareas y novedades de Grayxon.</p>
         </div>
       </div>
     </div>
