@@ -161,7 +161,7 @@
     const invalid=files.find(f=>f.size>MAX_FILE_BYTES);
     if(invalid){feedback.textContent=invalid.name+' supera el límite de 100 MB.';return;}
     button.disabled=true;button.textContent='Enviando…';feedback.textContent='Preparando archivos…';
-    let messageId=null;
+    let messageId=null; const uploadedPaths=[];
     try {
       const {data:message,error:messageError}=await sb.from('gx_mailbox_messages').insert({sender_id:userId(),title,status:'draft'}).select('id').single();
       if(messageError)throw messageError; messageId=message.id;
@@ -171,6 +171,7 @@
         feedback.textContent='Subiendo '+(i+1)+' de '+files.length+'…';
         const {error}=await sb.storage.from(BUCKET).upload(path,f,{upsert:false,contentType:f.type||'application/octet-stream'});
         if(error)throw error;
+        uploadedPaths.push(path);
         metadata.push({message_id:messageId,uploaded_by:userId(),storage_path:path,file_name:f.name,mime_type:f.type||'application/octet-stream',size_bytes:f.size});
       }
       const fileInsert=await sb.from('gx_mailbox_files').insert(metadata);if(fileInsert.error)throw fileInsert.error;
@@ -182,7 +183,15 @@
       await render();
     } catch(error) {
       console.error('Buzón envío:',error);
-      feedback.textContent='No se pudo completar el envío: '+(error?.message||'Error inesperado')+'. Si quedó un borrador, no será visible para los creadores.';
+      if(messageId){
+        if(uploadedPaths.length){
+          const cleanup=await sb.storage.from(BUCKET).remove(uploadedPaths);
+          if(cleanup.error)console.error('Buzón: no se pudieron limpiar archivos temporales',cleanup.error);
+        }
+        const discard=await sb.from('gx_mailbox_messages').delete().eq('id',messageId).eq('sender_id',userId()).eq('status','draft');
+        if(discard.error)console.error('Buzón: no se pudo descartar el borrador',discard.error);
+      }
+      feedback.textContent='No se pudo completar el envío: '+(error?.message||'Error inesperado')+'. Se intentó limpiar el borrador y sus archivos temporales.';
     } finally { if(button.isConnected){button.disabled=false;button.textContent='Enviar archivos';} }
   }
   async function handleChange(e) {
