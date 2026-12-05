@@ -1275,6 +1275,7 @@ function updateCreatorBackButton(page=current) {
     (page==='profile'?active.querySelector('.gx-profile-page-header'):null)||
     (page==='payments'?active.querySelector('.gx-payments-head'):null)||
     (page==='my-team'?active.querySelector('.gx-my-team-heading'):null)||
+    (page==='announcements'?active.querySelector('.gx-ann-page-heading'):null)||
     heading?.parentElement||
     active.querySelector('header,.page-header,.library-page-heading,.gx-delivery-head')||
     active.firstElementChild||active;
@@ -1428,8 +1429,14 @@ function nav(p, push = true) {
     const isActive = id === p;
     el.classList.toggle('hidden', !isActive);
     el.hidden = !isActive;
-    if (isActive) el.removeAttribute('aria-hidden');
-    else el.setAttribute('aria-hidden','true');
+    // Aislar físicamente cada sección: algunas reglas de módulos pueden sobrescribir [hidden].
+    if (isActive) {
+      el.removeAttribute('aria-hidden');
+      el.style.removeProperty('display');
+    } else {
+      el.setAttribute('aria-hidden','true');
+      el.style.setProperty('display','none','important');
+    }
   });
 
   // Mi espacio debe desaparecer COMPLETAMENTE mientras estamos en Entrenamientos,
@@ -8679,7 +8686,7 @@ async function gxLoadAnnouncementTeams(){
 async function announcementsTpl(){
   const el=$('#announcements'); if(!el)return;
   if(!session){el.innerHTML=`<div class="gx-ann-wrap"><p>Inicia sesión para consultar los avisos de tu agencia.</p><button class="btn primary" data-page="auth">Iniciar sesión</button></div>`;return;}
-  el.innerHTML=`<div class="gx-ann-wrap gx-ann-clean-feed"><div id="gxAnnComposerMount"></div><div id="gxAnnFeed" class="gx-ann-feed"><div class="gx-ann-empty">Cargando el último comunicado…</div></div></div>`;
+  el.innerHTML=`<div class="gx-ann-page-heading" aria-hidden="true"></div><div class="gx-ann-wrap gx-ann-clean-feed"><div id="gxAnnComposerMount"></div><div id="gxAnnFeed" class="gx-ann-feed"><div class="gx-ann-empty">Cargando el último comunicado…</div></div></div>`;
   gxCleanAnnouncementFeedStyles();
   const teams=await gxLoadAnnouncementTeams();
   if(gxAnnouncementCanPublish()){
