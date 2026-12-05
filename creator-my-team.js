@@ -9,7 +9,7 @@
   function initials(value){return String(value||'GX').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'GX';}
   function card(person,kind){
     const name=person?.name||(kind==='admin'?'Administrador':kind==='agency'?'GRAYXON GROUP':'Manager asignado');
-    const teamName=kind==='manager'?(person?.team_name||name):name;
+    const teamName=kind==='manager'?(String(person?.team_name||name).replace(/^team\\s+/i,'').trim()||name):name;
     const subtitle=kind==='manager'&&person?.team_name?name:'';
     const role=person?.role||(kind==='agency'?'Agencia TikTok LIVE':kind==='admin'?'Administrador':'Manager asignado');
     const avatar=kind==='agency'?'./assets/grayxon-logo.png':person?.avatar_url||'';
