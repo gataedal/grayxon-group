@@ -9,7 +9,7 @@
   function initials(value){return String(value||'GX').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'GX';}
   function card(person,kind){
     const name=person?.name||(kind==='admin'?'Administrador':kind==='agency'?'GRAYXON GROUP':'Manager asignado');
-    const teamName=kind==='manager'?(String(person?.team_name||name).replace(/^team\\s+/i,'').trim()||name):name;
+    const teamName=kind==='manager'?(String(person?.team_name||'Equipo por confirmar').replace(/^team\\s+/i,'').trim()||'Equipo por confirmar'):name;
     const subtitle=kind==='manager'&&person?.team_name?name:'';
     const role=person?.role||(kind==='agency'?'Agencia TikTok LIVE':kind==='admin'?'Administrador':'Manager asignado');
     const avatar=kind==='agency'?'./assets/grayxon-logo.png':person?.avatar_url||'';
@@ -27,24 +27,24 @@
     style.textContent=[
       '#my-team{width:100%;max-width:none;min-width:0;box-sizing:border-box}',
       '.gx-my-team-page{width:100%;max-width:none;margin:0;padding:4px 0 28px;box-sizing:border-box}',
-      '.gx-my-team-heading{display:flex;align-items:center;gap:13px;margin:0 0 18px;padding:0 2px;min-height:48px}',
-      '.gx-my-team-back{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid #25bfc8;border-radius:13px;background:transparent;color:#36d6df;font-size:25px;line-height:1;cursor:pointer}',
-      '.gx-my-team-heading-mark{width:4px;height:30px;flex:0 0 4px;border-radius:8px;background:linear-gradient(180deg,#b69aff,#5edbe2)}',
-      '.gx-my-team-heading h1{margin:0;color:#f5f6f8;font-size:clamp(17px,2.5vw,25px);font-weight:800;letter-spacing:.045em;line-height:1.2}',
-      '.gx-my-team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:12px;width:100%}',
-      '.gx-my-team-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:9px;min-width:0;min-height:0;padding:17px 12px 13px;box-sizing:border-box;border:1px solid #30323c;border-radius:17px;background:linear-gradient(155deg,#17191f 0%,#0d0f13 72%);box-shadow:0 9px 22px rgba(0,0,0,.16);text-align:center}',
-      '.gx-my-team-avatar{display:grid;place-items:center;width:70px;height:70px;flex:0 0 70px;overflow:hidden;border:1px solid rgba(182,154,255,.45);border-radius:50%;background:#08090b;color:#d9caff;font-size:20px;font-weight:800}',
+      '.gx-my-team-heading{display:flex;align-items:center;gap:13px;margin:0 0 20px;padding:4px 0 18px;border-bottom:1px solid #29323c;min-height:0}',
+      '.gx-my-team-back{display:grid;place-items:center;order:2;flex:0 0 42px;width:42px;height:42px;margin-left:auto;border:1px solid #3a4653;border-radius:13px;background:linear-gradient(145deg,#202a35,#10151b);color:#eaf1f6;font-size:23px;line-height:1;cursor:pointer}',
+      '.gx-my-team-heading-mark{display:none}',
+      '.gx-my-team-heading h1{order:1;margin:0;color:#25dce1;font-size:clamp(16px,2.4vw,20px);font-weight:850;letter-spacing:.22em;line-height:1.25}',
+      '.gx-my-team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;gap:10px;width:100%}',
+      '.gx-my-team-card{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-width:0;min-height:112px;padding:12px 10px;box-sizing:border-box;border:1px solid #30323c;border-radius:15px;background:linear-gradient(155deg,#17191f 0%,#0d0f13 72%);box-shadow:0 9px 22px rgba(0,0,0,.16);text-align:left}',
+      '.gx-my-team-avatar{display:grid;place-items:center;width:52px;height:52px;flex:0 0 52px;overflow:hidden;border:1px solid rgba(182,154,255,.45);border-radius:50%;background:#000;color:#d9caff;font-size:16px;font-weight:800}',
       '.gx-my-team-avatar img{display:block;width:100%;height:100%;object-fit:cover}',
-      '.gx-my-team-agency .gx-my-team-avatar{border-radius:17px;background:#050607;padding:7px;border-color:#4b4658}',
+      '.gx-my-team-agency .gx-my-team-avatar{border-radius:13px;background:#000;padding:5px;border-color:#4b4658}',
       '.gx-my-team-agency .gx-my-team-avatar img{object-fit:contain}',
-      '.gx-my-team-copy{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;width:100%;flex:1}',
-      '.gx-my-team-role{color:#b8a9d9;font-size:9px;font-weight:850;letter-spacing:.12em;text-transform:uppercase;line-height:1.35}',
+      '.gx-my-team-copy{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;width:auto;flex:1}',
+      '.gx-my-team-role{color:#b8a9d9;font-size:9px;font-weight:850;letter-spacing:.1em;text-transform:uppercase;line-height:1.35}',
       '.gx-my-team-copy h2{margin:0;color:#f4f5f7;font-size:clamp(12px,1.5vw,17px);line-height:1.25;overflow-wrap:anywhere}',
       '.gx-my-team-subtitle{margin:0;color:#9299a5;font-size:10px;line-height:1.3;overflow-wrap:anywhere}',
-      '.gx-my-team-whatsapp{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:36px;margin-top:auto;padding:0 7px;box-sizing:border-box;border:1px solid rgba(74,204,165,.35);border-radius:11px;background:rgba(31,135,105,.12);color:#8de2c4;text-decoration:none;font-size:11px;font-weight:750;white-space:nowrap}',
-      '.gx-my-team-no-contact{display:flex;align-items:center;justify-content:center;width:100%;min-height:36px;margin-top:auto;color:#777f8b;font-size:10px;text-align:center}',
+      '.gx-my-team-whatsapp{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-height:32px;margin:0;padding:0 9px;box-sizing:border-box;border:1px solid rgba(74,204,165,.35);border-radius:10px;background:rgba(31,135,105,.12);color:#8de2c4;text-decoration:none;font-size:10px;font-weight:750;white-space:nowrap}',
+      '.gx-my-team-no-contact{display:flex;align-items:center;justify-content:center;min-height:30px;color:#777f8b;font-size:9px;text-align:left}',
       '.gx-my-team-state{grid-column:1/-1;padding:16px;border:1px solid #292d35;border-radius:14px;background:#101216;color:#aeb4bf;text-align:center;font-size:12px}',
-      '@media(max-width:520px){.gx-my-team-page{padding-top:0}.gx-my-team-grid{gap:7px}.gx-my-team-card{gap:7px;padding:11px 6px 9px;border-radius:13px}.gx-my-team-avatar{width:48px;height:48px;flex-basis:48px}.gx-my-team-role{font-size:7px;letter-spacing:.07em}.gx-my-team-copy h2{font-size:11px}.gx-my-team-subtitle{font-size:8px}.gx-my-team-whatsapp,.gx-my-team-no-contact{min-height:30px;padding:0 3px;font-size:8px;gap:3px;border-radius:9px}.gx-my-team-heading{gap:9px;margin-bottom:12px;min-height:42px}.gx-my-team-back{width:36px;height:36px;flex-basis:36px;border-radius:11px;font-size:21px}.gx-my-team-heading-mark{height:25px}.gx-my-team-heading h1{font-size:16px}}'
+      '@media(max-width:620px){.gx-my-team-page{padding-top:0}.gx-my-team-grid{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding:0 0 8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}.gx-my-team-card{flex:0 0 min(78vw,270px);min-height:92px;gap:9px;padding:9px;border-radius:13px;scroll-snap-align:start}.gx-my-team-avatar{width:44px;height:44px;flex-basis:44px}.gx-my-team-role{font-size:8px;letter-spacing:.07em}.gx-my-team-copy h2{font-size:12px}.gx-my-team-subtitle{font-size:9px}.gx-my-team-whatsapp,.gx-my-team-no-contact{min-height:28px;padding:0 7px;font-size:9px;gap:3px;border-radius:9px}.gx-my-team-heading{gap:9px;margin-bottom:16px;padding-bottom:14px}.gx-my-team-back{width:40px;height:40px;flex-basis:40px;border-radius:12px;font-size:22px}.gx-my-team-heading h1{font-size:16px;letter-spacing:.16em}}'
     ].join('\n');
     document.head.appendChild(style);
   }
