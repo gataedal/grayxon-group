@@ -1274,6 +1274,7 @@ function updateCreatorBackButton(page=current) {
     (page==='training'?active.querySelector('.gx-formation-header'):null)||
     (page==='profile'?active.querySelector('.gx-profile-page-header'):null)||
     (page==='payments'?active.querySelector('.gx-payments-head'):null)||
+    (page==='my-team'?active.querySelector('.gx-my-team-heading'):null)||
     heading?.parentElement||
     active.querySelector('header,.page-header,.library-page-heading,.gx-delivery-head')||
     active.firstElementChild||active;
