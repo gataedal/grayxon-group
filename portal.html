@@ -573,7 +573,7 @@ body.gx-bottom-nav-authenticated:not(.gx-internal-session) .gx-header-drawer-tri
 </style>
 </head>
 <body style="margin:0;min-height:100vh;background:#08090b;">
-<header class="top"><div class="gx-header-brand-stack"><div class="brand" id="homeBrand" role="img" aria-label="Grayxon Group"><img class="logo" src="assets/grayxon-logo.png" alt=""><b>GRAYXON</b><span class="brand-live">LIVE</span></div><button type="button" class="gx-internal-menu-trigger" id="gxInternalMenuTrigger" aria-label="Abrir menú principal" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div><div class="header-actions"><div class="gx-internal-user-meta" id="gxInternalUserMeta"><strong id="gxInternalUserName"></strong><span id="gxInternalUserRole"></span></div><button id="notificationsBtn" class="notifications-btn" aria-label="Notificaciones"><span class="notification-bell">🔔</span><span id="notificationsBadge" class="notification-badge hidden">0</span></button><button type="button" id="gxHeaderDrawerTrigger" class="gx-header-drawer-trigger" aria-label="Abrir menú de navegación" aria-expanded="false"><span>MENÚ</span></button><button id="adminOpen" class="admin-btn">⚙ Admin</button><div class="profile-menu-wrap"><button id="mobileProfile" class="mobile-profile" aria-label="Abrir perfil">G</button><div id="profileMenu" class="profile-menu hidden" aria-hidden="true"></div></div><div id="notificationsPanel" class="notification-panel hidden"></div></div></header>
+<header class="top"><div class="gx-header-brand-stack"><div class="brand" id="homeBrand" role="img" aria-label="Grayxon Group"><img class="logo" src="assets/grayxon-logo.png" alt=""><b>GRAYXON</b><span class="brand-live">LIVE</span></div><button type="button" class="gx-internal-menu-trigger" id="gxInternalMenuTrigger" aria-label="Abrir menú principal" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div><div class="header-actions"><div class="gx-internal-user-meta" id="gxInternalUserMeta"><strong id="gxInternalUserName"></strong><span id="gxInternalUserRole"></span></div><button id="notificationsBtn" class="notifications-btn" aria-label="Notificaciones"><span class="notification-bell" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span id="notificationsBadge" class="notification-badge hidden">0</span></button><button type="button" id="gxHeaderDrawerTrigger" class="gx-header-drawer-trigger" aria-label="Abrir menú de navegación" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button id="adminOpen" class="admin-btn">⚙ Admin</button><div class="profile-menu-wrap"><button id="mobileProfile" class="mobile-profile" aria-label="Abrir perfil">G</button><div id="profileMenu" class="profile-menu hidden" aria-hidden="true"></div></div><div id="notificationsPanel" class="notification-panel hidden"></div></div></header>
 <main class="wrap"><div id="gxInternalBackBar" class="gx-internal-back-bar" hidden><button type="button" id="gxInternalBackButton" aria-label="Volver"><span aria-hidden="true">←</span></button><span id="gxInternalBackTitle"></span></div><section id="home" class="page"></section><section id="benefits" class="page hidden"></section><section id="auth" class="page hidden"></section><section id="space" class="page hidden"></section><section id="manager" class="page hidden"></section><section id="training" class="page hidden"></section><section id="missions" class="page hidden"></section><section id="profile" class="page hidden"></section><section id="admin" class="page hidden"></section><section id="announcements" class="page hidden"></section><section id="force-password" class="page hidden"></section></main>
 <div class="gx-internal-menu-overlay" id="gxInternalMenuOverlay" aria-hidden="true">
  <aside class="gx-internal-menu-panel" role="dialog" aria-modal="true" aria-label="Menú principal">
@@ -1184,22 +1184,49 @@ body.gx-internal-session .gx-internal-menu-trigger{
  width:auto!important;min-width:88px!important;height:40px!important;min-height:40px!important;flex:0 0 auto!important;padding:0 17px!important;
 }
 </style>
-<style id="gx-creator-header-gold-accents-v1">
-/* Únicamente recolorea los acentos ya existentes en la franja superior del creador. */
+<style id="gx-creator-header-reference-v2">
+/* Encabezado de creadores: replica la referencia aprobada. Solo esta franja. */
 body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #mobileProfile{
-  border-color:#d7b45a!important;
+  border-color:#20c5d0!important;
 }
 body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxInternalUserRole{
-  color:#d7b45a!important;
+  color:#20c5d0!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn{
+  position:absolute!important;top:50%!important;right:64px!important;left:auto!important;
+  transform:translateY(-50%)!important;box-sizing:border-box!important;
+  display:grid!important;place-items:center!important;
+  width:40px!important;min-width:40px!important;max-width:40px!important;
+  height:40px!important;min-height:40px!important;max-height:40px!important;
+  padding:0!important;border:1px solid #343b44!important;border-radius:12px!important;
+  background:#0d1014!important;color:#edf5f7!important;box-shadow:none!important;z-index:3!important;
 }
 body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn .notification-bell{
-  filter:sepia(1) saturate(1.8) hue-rotate(2deg) brightness(1.08)!important;
+  display:grid!important;place-items:center!important;width:22px!important;height:22px!important;
+  transform:none!important;color:#edf5f7!important;filter:none!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn .notification-bell svg{
+  display:block!important;width:22px!important;height:22px!important;
 }
 body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn .notification-badge{
-  background:#d7b45a!important;color:#17130a!important;
+  top:-5px!important;right:-5px!important;background:#20c5d0!important;color:#071114!important;
 }
 body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger{
-  border-color:#d7b45a!important;color:#d7b45a!important;
+  position:absolute!important;top:50%!important;right:12px!important;left:auto!important;
+  transform:translateY(-50%)!important;box-sizing:border-box!important;
+  display:grid!important;place-items:center!important;
+  width:40px!important;min-width:40px!important;max-width:40px!important;flex:0 0 40px!important;
+  height:40px!important;min-height:40px!important;max-height:40px!important;
+  padding:0!important;border:1px solid #20c5d0!important;border-radius:12px!important;
+  background:#0d1014!important;color:#edf5f7!important;box-shadow:none!important;z-index:4!important;
+}
+body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger svg{
+  display:block!important;width:22px!important;height:22px!important;
+}
+@media(max-width:650px){
+  body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn{right:62px!important}
+  body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger{right:10px!important}
+  body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxInternalUserMeta{right:108px!important}
 }
 </style>
 </body>
