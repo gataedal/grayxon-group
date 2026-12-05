@@ -18,7 +18,7 @@ function ensureStyles(){
 }
 function openCalendar(){try{if(typeof window.grayxonOpenCalendar==='function'){window.grayxonOpenCalendar();return;}}catch(error){console.error('No se pudo abrir el calendario desde Próximas actividades:',error);}const button=document.querySelector('#grayxonBottomNav [data-gx-bottom="calendar"]');if(button){button.click();return;}if(typeof nav==='function')nav('calendar');}
 function ensureAgendaSection(){
- if(document.body.classList.contains('gx-internal-session')||!(profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session')))return null;
+ if(profile?.role?profile.role!=='creator':(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session')))return null;
  document.body.classList.add('grayxon-creator-session');
  const space=document.getElementById('space');if(!space)return null;
  let section=space.querySelector('#gxCreatorUpcomingActivities');
@@ -145,7 +145,7 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
 }
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
 window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
-function refreshAgenda(forceRefresh=false){if(document.body.classList.contains('gx-internal-session')||!(profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session')))return;document.body.classList.add('grayxon-creator-session');if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
+function refreshAgenda(forceRefresh=false){if(profile?.role?profile.role!=='creator':(document.body.classList.contains('gx-internal-session')||!document.body.classList.contains('grayxon-creator-session')))return;document.body.classList.add('grayxon-creator-session');if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&profile?.role==='creator')loadUpcomingActivities(forceRefresh).catch(()=>{});}
 let agendaRealtimeUserId=null,agendaRealtimeRetryTimer=null,agendaFallbackTimer=null;
 function bindAgendaRealtime(){
  const uid=session?.user?.id;
