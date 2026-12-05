@@ -686,8 +686,9 @@ body.gx-bottom-nav-authenticated:not(.gx-internal-session) .gx-header-drawer-tri
   };
   addMenuAction('▣','Formación',()=>{if(typeof window.nav==='function')window.nav('training');});
   addMenuAction('◉','Entrenamientos en vivo',()=>{if(typeof window.nav==='function')window.nav('live-training');});
+  /* Este drawer solo se abre para sesiones externas de creadores; managers y administración usan su navegación interna. */
+  addMenuAction('♧','Mi equipo',()=>{if(typeof window.nav==='function')window.nav('my-team');});
   if(document.body.classList.contains('grayxon-creator-session')){
-   addMenuAction('♧','Mi equipo',()=>{if(typeof window.nav==='function')window.nav('my-team');});
    addMenuAction('▤','Mis pagos',()=>{if(typeof window.nav==='function')window.nav('payments');});
   }
   const separator=document.createElement('div');
