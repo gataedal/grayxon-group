@@ -164,8 +164,8 @@ async function showGrayxonPushPrompt(){
   if(!session?.user?.id || !['admin','manager','creator'].includes(profile?.role)) return;
   // Vista previa temporal y exclusiva para la cuenta de prueba4. No altera permisos ni suscripciones.
   const gxPrueba4PushPreview = String(profile?.username||'').replace(/^@/,'').trim().toLowerCase()==='prueba4';
-  if(!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
-  if(Notification.permission === 'denied' && !gxPrueba4PushPreview) return;
+  if(!gxPrueba4PushPreview && (!window.isSecureContext || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))) return;
+  if(!gxPrueba4PushPreview && Notification.permission === 'denied') return;
   const dismissedKey = `grayxon_push_prompt_dismissed_${session.user.id}`;
   try { if (!gxPrueba4PushPreview && sessionStorage.getItem(dismissedKey) === '1') return; } catch (_) {}
   if(document.getElementById('grayxonPushPrompt')) return;
@@ -195,19 +195,18 @@ async function showGrayxonPushPrompt(){
 
   const wrap=document.createElement('div');
   wrap.id='grayxonPushPrompt';
-  wrap.innerHTML=`<div style="position:fixed;top:190px;right:12px;z-index:10000;display:flex;justify-content:flex-end;width:calc(100vw - 24px);pointer-events:none">
-    <div class="card" style="box-sizing:border-box;width:min(350px,100%);padding:10px 12px;border:1px solid rgba(78,213,226,.42);border-radius:16px;background:rgba(13,16,21,.96);box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 18px rgba(48,196,210,.09);backdrop-filter:blur(14px);pointer-events:auto">
-      <div style="display:flex;gap:10px;align-items:center;min-width:0">
-        <div aria-hidden="true" style="display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(78,213,226,.32);border-radius:11px;background:rgba(35,157,174,.14);color:#8debf1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></div>
-        <div style="flex:1;min-width:0">
-          <div class="eyebrow" style="font-size:9px;letter-spacing:.16em">GRAYXON · AVISOS</div>
-          <h3 style="margin:3px 0 2px;font-size:14px;line-height:1.2">Activa las notificaciones</h3>
-          <p class="muted small" style="margin:0;font-size:11px;line-height:1.35">Recibe avisos de entrenamientos, tareas y novedades de Grayxon.</p>
-        </div>
+  wrap.innerHTML=`<div style="position:fixed;top:calc(14px + env(safe-area-inset-top));right:12px;z-index:10000;display:flex;justify-content:flex-end;width:calc(100vw - 24px);pointer-events:none">
+    <div class="card" style="position:relative;box-sizing:border-box;width:min(350px,100%);padding:12px;border:1px solid rgba(78,213,226,.42);border-radius:16px;background:rgba(13,16,21,.97);box-shadow:0 12px 34px rgba(0,0,0,.5),0 0 18px rgba(48,196,210,.09);backdrop-filter:blur(14px);pointer-events:auto">
+      <div style="position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px">
+        <button type="button" class="primary small" id="activateGrayxonPushPrompt" style="min-height:30px;padding:5px 13px;border-radius:9px;font-size:12px">Activar</button>
+        <button type="button" class="secondary small" id="closeGrayxonPushPrompt" aria-label="Cerrar aviso" title="Cerrar" style="display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:30px;min-width:30px;height:30px;padding:0;border-radius:9px;font-size:19px;line-height:1">×</button>
       </div>
-      <div style="display:flex;align-items:center;justify-content:flex-end;gap:7px;margin-top:8px">
-        <button type="button" class="primary small" id="activateGrayxonPushPrompt" style="min-height:30px;padding:5px 14px;border-radius:10px;font-size:12px">Activar</button>
-        <button type="button" class="secondary small" id="closeGrayxonPushPrompt" aria-label="Cerrar aviso" title="Cerrar" style="display:inline-flex;align-items:center;justify-content:center;width:30px;min-width:30px;height:30px;padding:0;border-radius:10px;font-size:19px;line-height:1">×</button>
+      <div style="display:flex;gap:10px;align-items:flex-start;min-width:0;padding-right:0">
+        <div aria-hidden="true" style="display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;margin-top:34px;border:1px solid rgba(78,213,226,.32);border-radius:11px;background:rgba(35,157,174,.14);color:#8debf1"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></div>
+        <div style="flex:1;min-width:0;padding-top:38px">
+          <h3 style="margin:0 0 3px;font-size:14px;line-height:1.2">Activa las notificaciones</h3>
+          <p class="muted small" style="margin:0;font-size:11px;line-height:1.4">Recibe avisos de entrenamientos, tareas y novedades de Grayxon.</p>
+        </div>
       </div>
     </div>
   </div>`;
