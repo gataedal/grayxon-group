@@ -661,6 +661,7 @@ body.gx-bottom-nav-authenticated:not(.gx-internal-session) .gx-header-drawer-tri
   profileCard.addEventListener('keydown',event=>{if(event.target?.closest?.('.gx-header-profile-edit'))return;if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfile();}});
   items.appendChild(profileCard);
   sourceNav.querySelectorAll('button[data-gx-bottom]').forEach(source=>{
+   if(source.dataset.gxBottom==='profile')return;
    if(source.hidden||source.getAttribute('aria-hidden')==='true')return;
    const clone=source.cloneNode(true);
    clone.removeAttribute('id');
