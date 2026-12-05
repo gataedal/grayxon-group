@@ -201,7 +201,7 @@ function bindAgendaRealtime(){
  }
 }
 const ANNOUNCEMENT_CACHE_TTL=10*60*1000;
-function announcementCacheKey(uid){return 'gx_creator_announcements_'+uid+'_'+String(profile?.team_id||'no-team');}
+function announcementCacheKey(uid){return 'gx_creator_announcements_v3_'+uid+'_'+String(profile?.team_id||'no-team');}
 function readAnnouncementCache(uid){
  try{const saved=JSON.parse(localStorage.getItem(announcementCacheKey(uid))||'null');if(!saved||!Array.isArray(saved.items))return null;return saved;}
  catch(_){return null;}
