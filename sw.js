@@ -1,4 +1,4 @@
-/* Grayxon Academy · Web Push Service Worker v52 · internal request deep links + dedupe */
+/* Grayxon Academy · Web Push Service Worker v53 · internal request deep links + dedupe */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
