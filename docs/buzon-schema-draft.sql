@@ -43,6 +43,9 @@ alter table public.gx_mailbox_messages enable row level security;
 alter table public.gx_mailbox_recipients enable row level security;
 alter table public.gx_mailbox_files enable row level security;
 
+revoke all on public.gx_mailbox_messages from public, anon, authenticated;
+revoke all on public.gx_mailbox_recipients from public, anon, authenticated;
+revoke all on public.gx_mailbox_files from public, anon, authenticated;
 grant select, insert on public.gx_mailbox_messages to authenticated;
 grant update(status) on public.gx_mailbox_messages to authenticated;
 grant select, insert on public.gx_mailbox_recipients to authenticated;
