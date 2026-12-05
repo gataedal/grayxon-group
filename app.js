@@ -7341,9 +7341,17 @@ function bind() {
         if(window.confirm('¿Deseas eliminar tu foto de perfil?')) deleteProfileAvatar();
       }
     });
-    profileAvatarRoot.addEventListener('change',event=>{
-      if(event.target?.id==='profileAvatar') previewProfileAvatarSelection(event.target.files?.[0]);
-    });
+    // El input puede vivir en un contenido que se vuelve a renderizar.
+    // Escuchamos el cambio desde document para no perder la selección al navegar.
+    if(!window.__grayxonProfileAvatarChangeBound){
+      window.__grayxonProfileAvatarChangeBound=true;
+      document.addEventListener('change',event=>{
+        if(event.target?.id==='profileAvatar'){
+          profileAvatarUploadAuthorized=false;
+          previewProfileAvatarSelection(event.target.files?.[0]);
+        }
+      },true);
+    }
     profileAvatarRoot.addEventListener('error',event=>{
       if(event.target?.matches?.('.gx-profile-avatar-preview img')){
         const status=$('#profileAvatarStatus');
@@ -7429,7 +7437,11 @@ async function compressProfileAvatar(file){
   return new File([blob],'grayxon-profile.jpg',{type:'image/jpeg',lastModified:Date.now()});
 }
 
+// La subida queda bloqueada salvo autorización explícita del botón Guardar foto.
+let profileAvatarUploadAuthorized=false;
+
 function closeProfileAvatarPreview(){
+  profileAvatarUploadAuthorized=false;
   const modal=document.getElementById('gxProfileAvatarPreviewModal');
   const image=modal?.querySelector('img');
   if(image?.src?.startsWith('blob:'))URL.revokeObjectURL(image.src);
@@ -7472,6 +7484,7 @@ async function confirmProfileAvatarUpload(){
   button.disabled=true;
   button.textContent='Guardando…';
   button.style.opacity='.65';
+  profileAvatarUploadAuthorized=true;
   await uploadProfileAvatar();
   if(document.getElementById('gxProfileAvatarPreviewModal')){
     button.disabled=false;
@@ -7481,6 +7494,8 @@ async function confirmProfileAvatarUpload(){
 }
 
 async function uploadProfileAvatar(){
+  if(!profileAvatarUploadAuthorized)return;
+  profileAvatarUploadAuthorized=false;
   const input=$('#profileAvatar');
   const originalFile=input?.files?.[0];
   if(!originalFile||!session) return;
