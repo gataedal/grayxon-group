@@ -245,7 +245,7 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
  const cacheFresh=!!cached&&Date.now()-cached.savedAt<ANNOUNCEMENT_CACHE_TTL;
  const cachedImagesReady=!!cached?.items?.every(item=>Object.prototype.hasOwnProperty.call(item,'imagePath')&&(!item.imagePath||(item.imageUrl&&Number(item.imageExpiresAt||0)>Date.now()+15000)));
  // Un caché antiguo sin metadatos de imagen no puede impedir que consultemos los adjuntos actuales.
- if(cacheFresh&&cachedImagesReady)return;
+ if(cacheFresh&&cached?.items?.length>=3&&cachedImagesReady)return;
  if(announcementRequest)return announcementRequest;
  announcementRequest=(async()=>{
   try{
