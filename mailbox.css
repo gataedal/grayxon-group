@@ -1,4 +1,6 @@
 /* Estilos aislados del módulo Buzón */
+header.top .header-actions{position:relative}
+header.top #gxMailboxOpen{position:absolute!important;right:100px!important;top:50%!important;transform:translateY(-50%)!important;z-index:5!important}
 .gx-mailbox-open{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;min-width:36px;padding:0;border:1px solid #303943;border-radius:11px;background:#11171d;color:#c8d3dc;cursor:pointer;z-index:4}
 .gx-mailbox-open svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .gx-mailbox-open:hover{border-color:#25f4ee;color:#fff}
