@@ -1300,7 +1300,7 @@ function updateCreatorBackButton(page=current) {
     // Trabajar sobre el encabezado completo permite detectar el propio .eyebrow
     // cuando este es el primer hijo (por ejemplo, en GRAYXON · PAGOS).
     const headerContent=anchor;
-    const kickerSelector='.live-training-kicker,.gx-creator-section-kicker,.eyebrow,.gxev-eyebrow,.library-eyebrow';
+    const kickerSelector='.gx-delivery-brandline,.live-training-kicker,.gx-creator-section-kicker,.eyebrow,.gxev-eyebrow,.library-eyebrow';
     const kickers=[...(headerContent.matches?.(kickerSelector)?[headerContent]:[]),...headerContent.querySelectorAll(kickerSelector)];
     let kicker=kickers[0]||null;
     const title=headerContent.querySelector('h1,h2');
@@ -1315,8 +1315,10 @@ function updateCreatorBackButton(page=current) {
     kickers.slice(1).forEach(duplicate=>duplicate.remove());
     kicker.classList.add('gx-creator-section-kicker');
     kicker.textContent=sectionLabels[sectionKey]||'GRAYXON · '+String(sectionKey||'PORTAL').replace(/-/g,' ').toUpperCase();
-    if(title)title.classList.add('gx-creator-section-title');
-    if(description)description.classList.add('gx-creator-section-description');
+    // En el portal de creadores el encabezado replica la estructura compacta
+    // de Mis entregas: una sola marca, sin un segundo título ni descripción.
+    if(title)title.remove();
+    if(description)description.remove();
   }
 
   let button=existing;
@@ -1324,7 +1326,7 @@ function updateCreatorBackButton(page=current) {
     if(!document.getElementById('gx-portal-back-style')){
       const style=document.createElement('style');
       style.id='gx-portal-back-style';
-      style.textContent='.gx-portal-back-anchor{position:relative!important;padding-right:54px!important;margin-bottom:24px!important}body.grayxon-creator-session .gx-creator-standard-header{position:relative!important;padding-right:54px!important;margin:0 0 24px!important;min-height:38px!important}body.grayxon-creator-session .gx-creator-standard-header .gx-creator-section-kicker{display:block!important;color:#25dce1!important;font-size:11px!important;letter-spacing:.18em!important;font-weight:800!important;text-transform:uppercase!important;line-height:1.4!important}body.grayxon-creator-session .gx-creator-standard-header .gx-creator-section-title{font-size:clamp(32px,4vw,48px)!important;line-height:1.08!important;letter-spacing:-.03em!important;margin:8px 0 10px!important;color:#fff!important}body.grayxon-creator-session .gx-creator-standard-header .gx-creator-section-description{max-width:720px!important;margin:0!important;color:#a7adb7!important;font-size:16px!important;line-height:1.6!important}#gxCreatorBackButton{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:1px solid #20c5d0;border-radius:12px;background:#0d1014;color:#20c5d0;box-shadow:0 2px 8px rgba(0,0,0,.22);opacity:1;cursor:pointer;z-index:5;transition:background .15s,border-color .15s,transform .15s}body.grayxon-creator-session .gx-creator-standard-header #gxCreatorBackButton{top:0!important;transform:none!important}body.grayxon-creator-session .gx-creator-standard-header #gxCreatorBackButton:active{transform:scale(.94)!important}#gxCreatorBackButton:hover{background:#142126;border-color:#49dce4}#gxCreatorBackButton:active{transform:translateY(-50%) scale(.94);background:#192b30}#gxCreatorBackButton svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}';
+      style.textContent='.gx-portal-back-anchor{position:relative!important;padding-right:54px!important;margin-bottom:24px!important}body.grayxon-creator-session .gx-creator-standard-header{position:relative!important;display:flex!important;align-items:center!important;gap:13px!important;box-sizing:border-box!important;padding:4px 54px 18px 0!important;border-bottom:1px solid #29323c!important;margin:0 0 24px!important;min-height:38px!important}body.grayxon-creator-session .gx-creator-standard-header .gx-creator-section-kicker{display:block!important;color:#25dce1!important;font-size:11px!important;letter-spacing:.18em!important;font-weight:800!important;text-transform:uppercase!important;line-height:1.4!important}body.grayxon-creator-session .gx-creator-standard-header .gx-creator-section-title{font-size:clamp(32px,4vw,48px)!important;line-height:1.08!important;letter-spacing:-.03em!important;margin:8px 0 10px!important;color:#fff!important}body.grayxon-creator-session .gx-creator-standard-header .gx-creator-section-description{max-width:720px!important;margin:0!important;color:#a7adb7!important;font-size:16px!important;line-height:1.6!important}#gxCreatorBackButton{position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:1px solid #20c5d0;border-radius:12px;background:#0d1014;color:#20c5d0;box-shadow:0 2px 8px rgba(0,0,0,.22);opacity:1;cursor:pointer;z-index:5;transition:background .15s,border-color .15s,transform .15s}body.grayxon-creator-session .gx-creator-standard-header #gxCreatorBackButton{top:0!important;transform:none!important}body.grayxon-creator-session .gx-creator-standard-header #gxCreatorBackButton:active{transform:scale(.94)!important}#gxCreatorBackButton:hover{background:#142126;border-color:#49dce4}#gxCreatorBackButton:active{transform:translateY(-50%) scale(.94);background:#192b30}#gxCreatorBackButton svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}';
       document.head.appendChild(style);
     }
     button=document.createElement('button');
@@ -1362,11 +1364,11 @@ function updateCreatorBackButton(page=current) {
     });
   }
   if(button.parentElement!==anchor)anchor.appendChild(button);
-  if(heading){
+  if(heading&&!creatorHeader){
     const headingRect=heading.getBoundingClientRect();
     const anchorRect=anchor.getBoundingClientRect();
     button.style.top=(headingRect.top-anchorRect.top+headingRect.height/2)+'px';
-  }else button.style.top='19px';
+  }else button.style.top='0px';
 }
 function nav(p, push = true) {
   const thisNav = ++navGeneration;
