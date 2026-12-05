@@ -957,7 +957,7 @@ async function gxPaymentsPage(targetElement=null){
  const el=targetElement||ensurePaymentsPage();
  if(!session?.user?.id){el.innerHTML='<div class="card"><h2>Pagos</h2><p>Inicia sesión para consultar esta sección.</p></div>';return;}
  const isAdmin=profile?.role==='admin';
- el.innerHTML=`<div class="gx-payments-wrap"><div class="gx-payments-head"><div class="eyebrow">GRAYXON GROUP · PAGOS</div><h1>${isAdmin?'Gestión de pagos':'Mis pagos'}</h1><p class="muted">${isAdmin?'Registra pagos con conceptos múltiples, TRM, métricas y comprobantes.':'Consulta tus liquidaciones y comprobantes privados.'}</p></div><div id="gxPaymentsContent"><div class="card">Cargando pagos…</div></div></div>`;
+ el.innerHTML=`<div class="gx-payments-wrap"><div class="gx-payments-head"><div class="eyebrow" style="color:#25dce1">${isAdmin?'GRAYXON GROUP · PAGOS':'GRAYXON · PAGOS'}</div>${isAdmin?'<h1>Gestión de pagos</h1><p class="muted">Registra pagos con conceptos múltiples, TRM, métricas y comprobantes.</p>':''}</div><div id="gxPaymentsContent"><div class="card">Cargando pagos…</div></div></div>`;
  const [{data:payments,error:pe},{data:users,error:ue}]=await Promise.all([
   sb.from('gx_payments').select('*').order('created_at',{ascending:false}).limit(300),
   isAdmin?sb.from('profiles').select('id,full_name,username,role,active').eq('active',true).order('username'):sb.from('profiles').select('id,username,full_name,role').eq('id',session.user.id)
@@ -1267,8 +1267,13 @@ function updateCreatorBackButton(page=current) {
     return;
   }
 
-  const heading=isDeliveriesOpen?null:active.querySelector('h1,h2');
-  const anchor=(isDeliveriesOpen?active.querySelector('.gx-delivery-head'):null)||heading?.parentElement||
+  const isLiveTraining=page==='live-training';
+  const heading=isDeliveriesOpen||isLiveTraining||page==='payments'?null:active.querySelector('h1,h2');
+  const anchor=(isDeliveriesOpen?active.querySelector('.gx-delivery-head'):null)||
+    (isLiveTraining?active.querySelector('.live-training-hero'):null)||
+    (page==='training'?active.querySelector('.gx-formation-header'):null)||
+    (page==='payments'?active.querySelector('.gx-payments-head'):null)||
+    heading?.parentElement||
     active.querySelector('header,.page-header,.library-page-heading,.gx-delivery-head')||
     active.firstElementChild||active;
   if(!anchor)return;
@@ -1292,6 +1297,8 @@ function updateCreatorBackButton(page=current) {
     button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
     button.addEventListener('click',()=>{
       const state=window.history.state;
+      const activePage=current;
+      const activeRole=profile?.role;
       const deliveries=document.getElementById('gxCreatorDeliveriesScreen');
       if(deliveries&&!deliveries.hidden){
         if(state?.overlay==='creator-deliveries'&&window.history.length>1)window.history.back();
@@ -1302,16 +1309,16 @@ function updateCreatorBackButton(page=current) {
         window.history.back();
         return;
       }
-      if((role==='admin'&&page==='admin'&&adminView!=='dashboard')||
-         (role==='manager'&&page==='manager'&&managerView!=='dashboard')){
+      if((activeRole==='admin'&&activePage==='admin'&&adminView!=='dashboard')||
+         (activeRole==='manager'&&activePage==='manager'&&managerView!=='dashboard')){
         window.grayxonNavigateToDashboard?.();
         return;
       }
       if(session){
-        const destination=role==='admin'?'admin':role==='manager'?'manager':'space';
+        const destination=activeRole==='admin'?'admin':activeRole==='manager'?'manager':'space';
         if(destination==='admin')adminView='dashboard';
         if(destination==='manager')managerView='dashboard';
-        if(page!==destination||current!==destination){nav(destination);return;}
+        if(activePage!==destination||current!==destination){nav(destination);return;}
       }
       nav('home');
     });
@@ -7992,6 +7999,35 @@ window.addEventListener('popstate', () => {
   if (page === 'live-training') ensureLiveTrainingPage();
   current = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events'].includes(page) ? page : 'home';
   document.body.dataset.grayxonPage = current;
+  document.body.classList.toggle('grayxon-live-training-active', current === 'live-training');
+  document.body.classList.toggle('grayxon-auth-active', current === 'auth');
+  document.documentElement.classList.toggle('grayxon-auth-active', current === 'auth');
+  const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','force-password'];
+  pages.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const active = id === current;
+    el.classList.toggle('hidden', !active);
+    el.hidden = !active;
+    if (active) el.removeAttribute('aria-hidden');
+    else el.setAttribute('aria-hidden','true');
+  });
+  const spaceEl = document.getElementById('space');
+  if (spaceEl) {
+    if (current === 'live-training') {
+      spaceEl.hidden = true;
+      spaceEl.setAttribute('aria-hidden','true');
+      spaceEl.classList.add('hidden');
+      spaceEl.style.setProperty('display','none','important');
+    } else if (current === 'space') {
+      spaceEl.hidden = false;
+      spaceEl.removeAttribute('aria-hidden');
+      spaceEl.classList.remove('hidden');
+      spaceEl.style.removeProperty('display');
+    }
+  }
+  if (current !== 'live-training' && (gxLiveKitRoom || gxLiveKitCleanup)) cleanupGrayxonLiveCall();
+  updateCreatorBackButton(current);
   Promise.resolve(render()).then(()=>updateCreatorBackButton(current)).catch(e=>console.warn('Back navigation render:',e));
   updateCreatorSpaceFloat();
   updateCreatorTopNav();
