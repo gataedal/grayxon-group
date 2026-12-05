@@ -1555,12 +1555,89 @@ if(!window.__gxInternalDashboardCalendarBound){
     document.querySelector('#grayxonBottomNav [data-gx-bottom="calendar"]')?.click();
   });
 }
+function gxInternalAgendaMarkup(items,emptyText){
+  const valid=(items||[]).map(x=>({...x,date:x.date instanceof Date?x.date:new Date(x.date)})).filter(x=>Number.isFinite(x.date.getTime())&&(x.isLive||x.date.getTime()>=Date.now()-60000)).sort((a,b)=>a.date-b.date);
+  const dayKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+  const dateCard=(weekday,date,count)=>'<div class="gx-internal-agenda-date-card"><p>'+weekday+'</p><strong>'+date+'</strong><span><b>'+count+'</b> actividades</span></div>';
+  if(!valid.length)return dateCard('Sin actividades','—',0)+'<div class="gx-internal-agenda-items"><div class="gx-internal-empty">'+esc(emptyText||'No hay actividades próximas programadas.')+'</div></div>';
+  const firstDay=dayKey(valid[0].date),dayItems=valid.filter(x=>dayKey(x.date)===firstDay),d=dayItems[0].date;
+  const weekday=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',weekday:'long'}).format(d);
+  const day=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit'}).format(d);
+  const month=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',month:'short'}).format(d).replace(/\.$/,'').toUpperCase();
+  const icons={training:'🎥',event:'🎉',battle:'⚔️',task:'▣',birthday:'🎂'};
+  const colors={training:'#25d8d1',event:'#25f4ee',battle:'#fe2c55',task:'#c7a35b',birthday:'#b6a0ff'};
+  const rows=dayItems.map(x=>{
+    const type=x.agendaType||'event',icon=icons[type]||'▦',accent=colors[type]||'#25d8d1';
+    const time=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',hour:'numeric',minute:'2-digit'}).format(x.date);
+    return '<button type="button" class="gx-internal-agenda-item" data-gx-internal-agenda-type="'+esc(type)+'" data-gx-internal-agenda-id="'+esc(x.id||'')+'" data-gx-internal-agenda-event="'+esc(x.eventId||'')+'" style="--gx-internal-agenda-accent:'+accent+'"><span class="gx-internal-agenda-item-icon" aria-hidden="true">'+icon+'</span><span class="gx-internal-agenda-item-copy"><strong>'+esc(x.title)+'</strong><small>'+esc(time+(x.meta?' · '+x.meta:''))+'</small></span><span class="gx-internal-agenda-item-arrow" aria-hidden="true">›</span></button>';
+  }).join('');
+  return dateCard(weekday.charAt(0).toLocaleUpperCase('es-CO')+weekday.slice(1),day+' '+month,dayItems.length)+'<div class="gx-internal-agenda-items" aria-label="Actividades de la próxima fecha">'+rows+'</div>';
+}
+if(!window.__gxInternalAgendaItemBound){
+  window.__gxInternalAgendaItemBound=true;
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('[data-gx-internal-agenda-type]');
+    if(!button)return;
+    const type=button.dataset.gxInternalAgendaType,id=button.dataset.gxInternalAgendaId,eventId=button.dataset.gxInternalAgendaEvent;
+    if(type==='training'){
+      window.history.replaceState({page:'live-training'},'',window.location.pathname+window.location.search+'#live-training/'+encodeURIComponent(id));
+      nav('live-training');
+    }else if(type==='event'){
+      gxPendingEventTarget=id;gxPendingEventTab='overview';gxPendingEventMatchTarget=null;gxEventsSelectedId=null;nav('events');
+    }else if(type==='battle'){
+      if(!eventId){document.querySelector('#grayxonBottomNav [data-gx-bottom="calendar"]')?.click();return;}
+      gxPendingEventTarget=eventId;gxPendingEventMatchTarget=id;gxEventsSelectedId=null;nav('events');
+    }else if(type==='task'){
+      window.location.href='./grayxon-trabajo.html?tab=tasks';
+    }else{
+      document.querySelector('#grayxonBottomNav [data-gx-bottom="calendar"]')?.click();
+    }
+  });
+}
 function ensureInternalDashboardStyles(){
   if(document.getElementById('gx-internal-dashboard-data-styles'))return;
   const style=document.createElement('style');style.id='gx-internal-dashboard-data-styles';
   style.textContent=`
     .gx-internal-dashboard{display:grid;gap:20px;width:100%;max-width:1240px;margin:0 auto}
     .gx-internal-dashboard-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:8px 2px 0}
+    .gx-internal-home-heading{align-items:center!important;padding:4px 2px 0!important}
+    .gx-internal-home-date{margin:0;color:#aeb8c8;font-size:13px;text-transform:capitalize}
+    .gx-internal-creator-count{display:flex;align-items:center;gap:12px;padding:10px 15px;border:1px solid rgba(99,211,226,.28);border-radius:15px;background:linear-gradient(120deg,rgba(38,151,171,.18),rgba(125,91,191,.16));box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+    .gx-internal-creator-count span{color:#b9c8d8;font-size:12px;font-weight:750}
+    .gx-internal-creator-count strong{color:#f7fbff;font-size:25px;line-height:1;font-weight:900}
+    .gx-internal-stat-grid{grid-template-columns:repeat(auto-fit,minmax(220px,320px))}
+    .gx-internal-agenda-card{padding:17px!important;border-color:#35414c!important;background:linear-gradient(145deg,#171d25 0%,#10151c 58%,#171426 100%)!important;box-shadow:0 12px 32px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.025)}
+    .gx-internal-agenda-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+    .gx-internal-agenda-title{display:flex;align-items:center;gap:10px}
+    .gx-internal-agenda-title>span{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid rgba(111,205,220,.2);border-radius:10px;background:rgba(66,170,190,.1);color:#9ceaf2;font-size:19px}
+    .gx-internal-agenda-title h2{margin:0;color:#f4f7fb;font-size:18px;font-weight:850;letter-spacing:-.025em}
+    .gx-internal-agenda-layout{display:grid;grid-template-columns:minmax(150px,30%) minmax(0,1fr);gap:13px;min-width:0;padding:10px;border:1px solid #303640;border-radius:18px;background:linear-gradient(145deg,#171b22 0%,#101319 55%,#0c1015 100%)}
+    .gx-internal-agenda-date-card{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:170px;padding:17px;border:1px solid rgba(78,213,226,.28);border-radius:15px;background:radial-gradient(ellipse at 12% 0%,rgba(112,237,244,.26),transparent 48%),linear-gradient(145deg,#176b78 0%,#12444f 48%,#102e39 100%);color:#fff}
+    .gx-internal-agenda-date-card p{margin:0 0 7px;color:#e7fbfc;font-size:14px;text-transform:capitalize}
+    .gx-internal-agenda-date-card>strong{font-size:clamp(27px,3vw,40px);font-weight:900;letter-spacing:-.05em;text-transform:uppercase}
+    .gx-internal-agenda-date-card>span{display:flex;align-items:center;gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);color:#e8fbfc;font-size:12px}
+    .gx-internal-agenda-date-card>span b{font-size:23px;color:#fff}
+    .gx-internal-agenda-items{min-width:0;max-height:210px;overflow:auto;padding:0 8px 0 2px}
+    .gx-internal-agenda-items .gx-internal-activity-row{gap:10px;padding:11px 8px;border:1px solid #292f38;border-radius:12px;background:linear-gradient(110deg,#22262d,#171b21);margin-bottom:7px}
+    .gx-internal-agenda-items .gx-internal-activity-row:nth-child(3n+1){border-left:3px solid #25d8d1}
+    .gx-internal-agenda-items .gx-internal-activity-row:nth-child(3n+2){border-left:3px solid #d879c8}
+    .gx-internal-agenda-items .gx-internal-activity-row:nth-child(3n){border-left:3px solid #b6a0ff}
+    .gx-internal-agenda-items .gx-internal-activity-time{flex-basis:48px;color:#9ceaf2}
+    .gx-internal-agenda-items .gx-internal-activity-copy strong{color:#fff}
+
+    .gx-internal-agenda-items{display:flex;flex-direction:column;gap:8px;max-height:210px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#36c6d5 #252a33}
+    .gx-internal-agenda-item{position:relative;display:grid;grid-template-columns:4px 42px minmax(0,1fr) 14px;align-items:center;gap:9px;flex:0 0 auto;width:100%;min-width:0;min-height:54px;padding:6px 9px 6px 0;border:1px solid #292f38;border-radius:13px;background:linear-gradient(110deg,#22262d,#171b21);color:#f5f7fb;text-align:left;overflow:hidden;cursor:pointer}
+    .gx-internal-agenda-item:before{content:'';grid-column:1;grid-row:1;align-self:stretch;border-radius:0 5px 5px 0;background:var(--gx-internal-agenda-accent,#25d8d1)}
+    .gx-internal-agenda-item:hover{border-color:var(--gx-internal-agenda-accent,#25d8d1);background:linear-gradient(110deg,#292f37,#1b2027)}
+    .gx-internal-agenda-item-icon{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.055);font-size:20px}
+    .gx-internal-agenda-item-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+    .gx-internal-agenda-item-copy strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-size:12px;font-weight:800}
+    .gx-internal-agenda-item-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aeb8c8;font-size:10px}
+    .gx-internal-agenda-item-arrow{color:#8f9aaa;font-size:22px;line-height:1}
+    .gx-internal-agenda-items .gx-internal-empty{min-height:100px;display:flex;align-items:center;justify-content:center;text-align:center}
+    @media(max-width:650px){.gx-internal-agenda-items{max-height:190px;gap:7px}.gx-internal-agenda-item{grid-template-columns:3px 32px minmax(0,1fr) 10px;gap:6px;min-height:47px;padding:5px 5px 5px 0}.gx-internal-agenda-item-icon{width:30px;height:32px;font-size:16px}.gx-internal-agenda-item-copy strong{font-size:10px}.gx-internal-agenda-item-copy small{font-size:9px}.gx-internal-agenda-item-arrow{font-size:18px}}
+
+    @media(max-width:650px){.gx-internal-home-heading{gap:10px!important}.gx-internal-creator-count{gap:8px;padding:9px 11px}.gx-internal-creator-count strong{font-size:22px}.gx-internal-agenda-layout{grid-template-columns:minmax(105px,34%) minmax(0,1fr);gap:8px;padding:8px}.gx-internal-agenda-date-card{min-height:155px;padding:12px}.gx-internal-agenda-date-card p{font-size:12px}.gx-internal-agenda-date-card>strong{font-size:clamp(22px,6vw,30px)}.gx-internal-agenda-items{max-height:190px;padding-right:3px}.gx-internal-agenda-items .gx-internal-activity-row{gap:6px;padding:9px 5px}.gx-internal-agenda-items .gx-internal-activity-time{flex-basis:39px;font-size:10px}.gx-internal-agenda-items .gx-internal-activity-copy strong{font-size:11px}.gx-internal-agenda-items .gx-internal-activity-copy small{font-size:9px}}
     .gx-internal-dashboard-heading .eyebrow{font-size:10px;letter-spacing:.17em;color:#8294a3;font-weight:800}
     .gx-internal-dashboard-heading h1{margin:7px 0 5px;color:#f3f5f7;font-size:clamp(25px,3vw,34px);letter-spacing:-.035em}
     .gx-internal-dashboard-heading p{margin:0;color:#929eaa;font-size:13px;text-transform:capitalize}
@@ -5298,27 +5375,42 @@ async function managerTpl(){
   const managerCard=(view,icon,title,desc,meta='<svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg>')=>`<button type="button" class="manager-dashboard-card" data-manager-view="${view}"><span class="manager-dashboard-card-icon">${icon}</span><span class="manager-dashboard-card-copy"><strong>${title}</strong><small ${view==='training'?`data-manager-live-status data-default-text="${esc(desc)}"`:''}>${desc}</small></span><span class="manager-dashboard-card-arrow">${meta}</span></button>`;
   const managerCommsCard=`<button type="button" class="manager-dashboard-card" data-manager-view="announcements"><span class="manager-dashboard-card-icon gx-manager-comms-icon">📣</span><span class="manager-dashboard-card-copy"><strong>Centro de comunicados</strong><small>Novedades, avisos importantes y recursos de tu equipo.</small><span class="gx-ann-unread-badge hidden" data-gx-ann-unread-badge aria-live="polite"><b>0</b> pendientes por leer</span></span><span class="manager-dashboard-card-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></button>`;
   const todayRange=gxInternalTodayRange();
+  const agendaEnd=new Date(Date.now()+120*24*60*60*1000).toISOString();
   const activeCreatorIds=(creators||[]).filter(x=>x.active).map(x=>x.id);
   const [todayEvents,todayMatches,todayTrainings,todayInternalTasks,todayBirthdayRows]=managerView==='dashboard'?await Promise.all([
-    gxInternalSafeRows(sb.from('gx_events').select('id,title,event_type,starts_at').in('status',['published','in_progress','scheduled','upcoming']).gte('starts_at',todayRange.start).lt('starts_at',todayRange.end)),
-    gxInternalSafeRows(sb.from('gx_event_matches').select('id,scheduled_at,status').gte('scheduled_at',todayRange.start).lt('scheduled_at',todayRange.end)),
-    gxInternalSafeRows(sb.from('live_trainings').select('id,title,scheduled_at,status').eq('status','scheduled').gte('scheduled_at',todayRange.start).lt('scheduled_at',todayRange.end)),
-    gxInternalSafeRows(sb.from('gx_tasks').select('id,title,status,starts_at,due_at').or('and(starts_at.gte.'+todayRange.start+',starts_at.lt.'+todayRange.end+'),and(due_at.gte.'+todayRange.start+',due_at.lt.'+todayRange.end+')')),
+    gxInternalSafeRows(sb.from('gx_events').select('id,title,event_type,starts_at').in('status',['published','in_progress','scheduled','upcoming']).gte('starts_at',todayRange.start).lte('starts_at',agendaEnd)),
+    gxInternalSafeRows(sb.from('gx_event_matches').select('id,event_id,scheduled_at,status').gte('scheduled_at',todayRange.start).lte('scheduled_at',agendaEnd)),
+    gxInternalSafeRows(sb.from('live_trainings').select('id,title,scheduled_at,status,started_at').or('status.eq.live,and(status.eq.scheduled,scheduled_at.gte.'+todayRange.start+',scheduled_at.lte.'+agendaEnd+')').order('scheduled_at',{ascending:true})),
+    gxInternalSafeRows(sb.from('gx_tasks').select('id,title,status,starts_at,due_at').or('and(starts_at.gte.'+todayRange.start+',starts_at.lte.'+agendaEnd+'),and(due_at.gte.'+todayRange.start+',due_at.lte.'+agendaEnd+')')),
     activeCreatorIds.length?gxInternalSafeRows(sb.from('profile_details').select('user_id,birth_date').in('user_id',activeCreatorIds).not('birth_date','is',null)):Promise.resolve([])
   ]):[[],[],[],[],[]];
-  const todayActivities=[...todayEvents.map(x=>({title:x.title||'Evento',type:x.event_type||'Evento',date:x.starts_at})),...todayMatches.map(x=>({title:'Batalla programada',type:'Batalla',date:x.scheduled_at})),...todayTrainings.map(x=>({title:x.title||'Entrenamiento en vivo',type:'Entrenamiento',date:x.scheduled_at})),...todayInternalTasks.map(x=>({title:x.title||'Tarea interna',type:'Tarea',date:x.starts_at||x.due_at})),...tasks.filter(x=>!x.completed&&String(x.due_at||'').slice(0,10)===todayRange.day).map(x=>({title:x.title||'Tarea asignada',type:'Tarea pendiente',date:x.due_at}))].filter(x=>x.date).sort((a,b)=>new Date(a.date)-new Date(b.date));
   const managerCreatorMap=new Map((creators||[]).filter(x=>x.active).map(x=>[x.id,x]));
-  const todayBirthdays=todayBirthdayRows.filter(x=>x.birth_date&&String(x.birth_date).slice(5,10)===todayRange.day.slice(5,10)).flatMap(x=>{
-    const person=managerCreatorMap.get(x.user_id);
-    return person?[{title:'Cumpleaños · '+(person.full_name||person.username||'Creador'),type:'Cumpleaños',date:todayRange.day+'T12:00:00'}]:[];
+  const agendaItems=[
+    ...todayEvents.map(x=>({title:x.title||'Evento',agendaType:'event',id:x.id,date:x.starts_at,meta:x.event_type||'Evento'})),
+    ...todayMatches.map(x=>({title:'Batalla programada',agendaType:'battle',id:x.id,eventId:x.event_id,date:x.scheduled_at,meta:'Batalla'})),
+    ...todayTrainings.map(x=>({title:x.title||'Entrenamiento en vivo',agendaType:'training',id:x.id,date:x.status==='live'?new Date():(x.scheduled_at||null),meta:x.status==='live'?'En vivo ahora':'Entrenamiento en vivo'})),
+    ...todayInternalTasks.filter(x=>!['completed','cancelled'].includes(x.status)).flatMap(x=>[
+      ...(x.starts_at?[{title:x.title||'Tarea interna',agendaType:'task',id:x.id,date:x.starts_at,meta:'Inicio'}]:[]),
+      ...(x.due_at&&(!x.starts_at||String(x.due_at).slice(0,10)!==String(x.starts_at).slice(0,10))?[{title:'Vence · '+(x.title||'Tarea interna'),agendaType:'task',id:x.id,date:x.due_at,meta:'Fecha límite'}]:[])
+    ]),
+    ...tasks.filter(x=>!x.completed&&x.due_at).map(x=>({title:x.title||'Tarea asignada',agendaType:'task',id:x.id,date:x.due_at,meta:'Tarea pendiente'}))
+  ];
+  const todayBirthdays=todayBirthdayRows.flatMap(x=>{
+    const person=managerCreatorMap.get(x.user_id);if(!person||!x.birth_date)return [];
+    const parts=String(x.birth_date).slice(0,10).split('-');if(parts.length!==3)return [];
+    const startDate=new Date(todayRange.start),endDate=new Date(agendaEnd),out=[];
+    for(let year=startDate.getUTCFullYear();year<=endDate.getUTCFullYear();year++){
+      const date=new Date(year,Number(parts[1])-1,Number(parts[2]),12);
+      if(date>=startDate&&date<=endDate)out.push({title:'Cumpleaños · '+(person.full_name||person.username||'Creador'),agendaType:'birthday',id:x.user_id,date,meta:'Cumpleaños'});
+    }
+    return out;
   });
-  const todayAgendaItems=[...todayActivities,...todayBirthdays].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  agendaItems.push(...todayBirthdays);
   const pendingManagerTasks=tasks.filter(x=>!x.completed).length;
   const followup=managerView==='dashboard'?await gxInternalFollowupSummary(creatorIds):null;
-  const activityTime=x=>new Intl.DateTimeFormat('es-CO',{hour:'2-digit',minute:'2-digit'}).format(new Date(x.date));
-  const activityList=todayAgendaItems.length?todayAgendaItems.slice(0,5).map(x=>'<article class="gx-internal-activity-row"><span class="gx-internal-activity-time">'+activityTime(x)+'</span><span class="gx-internal-activity-copy"><strong>'+esc(x.title)+'</strong><small>'+esc(x.type)+'</small></span></article>').join(''):'<div class="gx-internal-empty">No hay actividades registradas para tu equipo hoy.</div>';
+  const activityList=gxInternalAgendaMarkup(agendaItems,'No tienes actividades próximas programadas para tu equipo.');
   const pendingList=tasks.filter(x=>!x.completed).slice(0,4).map(x=>'<a class="gx-internal-task-row gx-internal-task-link" href="./grayxon-trabajo.html?tab=tasks"><span><strong>'+esc(x.title)+'</strong><small>'+(x.due_at?'Vence '+formatDateTime(x.due_at):'Pendiente')+'</small></span><span aria-hidden="true"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></a>').join('')||'<div class="gx-internal-empty">No tienes tareas pendientes.</div>';
-  const dashboardMarkup='<section class="gx-internal-dashboard"><header class="gx-internal-dashboard-heading"><div><span class="eyebrow">GRAYXON GROUP</span><h1>Resumen de hoy</h1><p>'+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long'}).format(new Date())+'</p></div></header><div class="gx-internal-stat-grid"><article class="gx-internal-stat-card"><span>Mis creadores</span><strong>'+(creators||[]).length+'</strong><small>Asignados a tu equipo</small></article><article class="gx-internal-stat-card"><span>Actividades de hoy</span><strong>'+todayActivities.length+'</strong><small>Eventos, batallas, entrenamientos y tareas</small></article><a class="gx-internal-stat-card gx-internal-stat-link" href="./grayxon-trabajo.html?tab=tasks"><span>Tareas pendientes</span><strong>'+pendingManagerTasks+'</strong><small>Ver y crear tus tareas</small></a><article class="gx-internal-stat-card"><span>Entrenamientos hoy</span><strong>'+todayTrainings.length+'</strong><small>Sesiones programadas para hoy</small></article></div><a class="gx-internal-followup-card" href="./grayxon-trabajo.html?tab=followup"><div><span class="gx-internal-followup-eyebrow">SEGUIMIENTO DE CREADORES</span><h2>Seguimiento</h2><p>'+(followup?.available?followup.attention+' requieren atención · '+followup.missing+' sin evaluación del mes':'No se pudo consultar el estado del seguimiento')+'</p></div><div class="gx-internal-followup-metrics"><strong>'+(followup?.available?(followup.attention+followup.missing):'—')+'</strong><span>por revisar</span><small>'+(followup?.available?followup.evaluated+'/'+followup.total+' evaluados':'Datos no disponibles')+'</small></div><span class="gx-internal-menu-item-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></a><div class="gx-internal-dashboard-columns"><section class="gx-internal-activity-card"><div class="gx-internal-section-heading"><h2>Agenda del día</h2><span>'+todayAgendaItems.length+' elementos</span><button type="button" class="gx-internal-agenda-open" data-gx-open-calendar>Ver calendario <svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="gx-internal-activity-list">'+activityList+'</div></section><section class="gx-internal-activity-card"><div class="gx-internal-section-heading"><h2>Tus tareas</h2><span>'+pendingManagerTasks+' pendientes</span></div><div class="gx-internal-activity-list">'+pendingList+'</div></section></div></section>';
+  const dashboardMarkup='<section class="gx-internal-dashboard"><header class="gx-internal-dashboard-heading gx-internal-home-heading"><p class="gx-internal-home-date">'+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long'}).format(new Date())+'</p><div class="gx-internal-creator-count"><span>Mis creadores</span><strong>'+(creators||[]).length+'</strong></div></header><div class="gx-internal-stat-grid"><a class="gx-internal-stat-card gx-internal-stat-link" href="./grayxon-trabajo.html?tab=tasks"><span>Tareas pendientes</span><strong>'+pendingManagerTasks+'</strong><small>Ver y crear tus tareas</small></a></div><a class="gx-internal-followup-card" href="./grayxon-trabajo.html?tab=followup"><div><span class="gx-internal-followup-eyebrow">SEGUIMIENTO DE CREADORES</span><h2>Seguimiento</h2><p>'+(followup?.available?followup.attention+' requieren atención · '+followup.missing+' sin evaluación del mes':'No se pudo consultar el estado del seguimiento')+'</p></div><div class="gx-internal-followup-metrics"><strong>'+(followup?.available?(followup.attention+followup.missing):'—')+'</strong><span>por revisar</span><small>'+(followup?.available?followup.evaluated+'/'+followup.total+' evaluados':'Datos no disponibles')+'</small></div><span class="gx-internal-menu-item-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></a><div class="gx-internal-dashboard-columns"><section class="gx-internal-activity-card gx-internal-agenda-card"><div class="gx-internal-agenda-top"><div class="gx-internal-agenda-title"><span aria-hidden="true">▦</span><h2>Mi agenda</h2></div><button type="button" class="gx-internal-agenda-open" data-gx-open-calendar>Ver calendario <svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="gx-internal-agenda-layout">'+activityList+'</div></section><section class="gx-internal-activity-card"><div class="gx-internal-section-heading"><h2>Tus tareas</h2><span>'+pendingManagerTasks+' pendientes</span></div><div class="gx-internal-activity-list">'+pendingList+'</div></section></div></section>';
   const managerAccessSource='<div class="gx-internal-access-source" hidden>'+managerCard('announcements','📣','Centro de comunicados','Novedades y avisos importantes.')+managerCard('training','🎥','Entrenamientos en vivo','Consulta y gestiona sesiones.')+managerCard('creators','👥','Mis creadores','Consulta los creadores asignados.')+managerCard('tasks','📋','Tareas asignadas','Consulta tus tareas.')+'<button type="button" data-page="payments"><span class="manager-dashboard-card-icon">💸</span><span class="manager-dashboard-card-copy"><strong>Mis pagos</strong></span></button><button type="button" data-page="events"><span class="manager-dashboard-card-icon">🎉</span><span class="manager-dashboard-card-copy"><strong>Eventos</strong></span></button></div>';
   const pageHeader=(title,desc)=>`<div class="manager-subpage-header"><div><h2>${title}</h2><p class="muted small">${desc}</p></div></div>`;
   let managerContent='';
@@ -6032,13 +6124,13 @@ async function gxInternalFollowupSummary(creatorIds){
   return {total:ids.length,evaluated:latest.size,missing:Math.max(0,ids.length-latest.size),highRisk,observation,attention,available:true};
 }
 async function gxAdminDashboardSummary(){
-  const range=gxInternalTodayRange(),from=range.start,to=range.end;
+  const range=gxInternalTodayRange(),from=range.start,agendaEnd=new Date(Date.now()+120*24*60*60*1000).toISOString();
   const [creatorRows,events,matches,trainings,tasks,pendingInternalTasks,managerTasks,birthdayRows,birthdayProfiles]=await Promise.all([
     gxInternalSafeRows(sb.from('profiles').select('id').eq('role','creator').eq('active',true)),
-    gxInternalSafeRows(sb.from('gx_events').select('id,title,event_type,starts_at').in('status',['published','in_progress','scheduled','upcoming']).gte('starts_at',from).lt('starts_at',to)),
-    gxInternalSafeRows(sb.from('gx_event_matches').select('id,event_id,scheduled_at,status').gte('scheduled_at',from).lt('scheduled_at',to)),
-    gxInternalSafeRows(sb.from('live_trainings').select('id,title,scheduled_at,status').eq('status','scheduled').gte('scheduled_at',from).lt('scheduled_at',to)),
-    gxInternalSafeRows(sb.from('gx_tasks').select('id,title,status,starts_at,due_at').or('and(starts_at.gte.'+from+',starts_at.lt.'+to+'),and(due_at.gte.'+from+',due_at.lt.'+to+')')),
+    gxInternalSafeRows(sb.from('gx_events').select('id,title,event_type,starts_at').in('status',['published','in_progress','scheduled','upcoming']).gte('starts_at',from).lte('starts_at',agendaEnd)),
+    gxInternalSafeRows(sb.from('gx_event_matches').select('id,event_id,scheduled_at,status').gte('scheduled_at',from).lte('scheduled_at',agendaEnd)),
+    gxInternalSafeRows(sb.from('live_trainings').select('id,title,scheduled_at,status,started_at').or('status.eq.live,and(status.eq.scheduled,scheduled_at.gte.'+from+',scheduled_at.lte.'+agendaEnd+')').order('scheduled_at',{ascending:true})),
+    gxInternalSafeRows(sb.from('gx_tasks').select('id,title,status,starts_at,due_at').or('and(starts_at.gte.'+from+',starts_at.lte.'+agendaEnd+'),and(due_at.gte.'+from+',due_at.lte.'+agendaEnd+')')),
     gxInternalSafeRows(sb.from('gx_tasks').select('id,title,status,starts_at,due_at').in('status',['pending','in_progress','blocked','submitted'])),
     gxInternalSafeRows(sb.from('manager_tasks').select('id,title,due_at,assigned_at,completed').eq('completed',false)),
     gxInternalSafeRows(sb.from('profile_details').select('user_id,birth_date').not('birth_date','is',null)),
@@ -6046,19 +6138,33 @@ async function gxAdminDashboardSummary(){
   ]);
   const creatorCount=creatorRows.length;
   const followup=await gxInternalFollowupSummary(creatorRows.map(x=>x.id));
-  const activities=[...events.map(x=>({title:x.title||'Evento',type:x.event_type||'Evento',date:x.starts_at})),...matches.map(x=>({title:'Batalla programada',type:'Batalla',date:x.scheduled_at})),...trainings.map(x=>({title:x.title||'Entrenamiento en vivo',type:'Entrenamiento',date:x.scheduled_at})),...tasks.map(x=>({title:x.title||'Tarea interna',type:'Tarea',date:x.starts_at||x.due_at})),...managerTasks.filter(x=>String(x.due_at||'').slice(0,10)===range.day).map(x=>({title:x.title||'Tarea de manager',type:'Tarea de manager',date:x.due_at}))].filter(x=>x.date).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const activities=[
+    ...events.map(x=>({title:x.title||'Evento',agendaType:'event',id:x.id,date:x.starts_at,meta:x.event_type||'Evento'})),
+    ...matches.map(x=>({title:'Batalla programada',agendaType:'battle',id:x.id,eventId:x.event_id,date:x.scheduled_at,meta:'Batalla'})),
+    ...trainings.map(x=>({title:x.title||'Entrenamiento en vivo',agendaType:'training',id:x.id,date:x.status==='live'?(x.started_at||new Date()):(x.scheduled_at||null),meta:x.status==='live'?'En vivo ahora':'Entrenamiento en vivo'})),
+    ...tasks.filter(x=>!['completed','cancelled'].includes(x.status)).flatMap(x=>[
+      ...(x.starts_at?[{title:x.title||'Tarea interna',agendaType:'task',id:x.id,date:x.starts_at,meta:'Inicio'}]:[]),
+      ...(x.due_at&&(!x.starts_at||String(x.due_at).slice(0,10)!==String(x.starts_at).slice(0,10))?[{title:'Vence · '+(x.title||'Tarea interna'),agendaType:'task',id:x.id,date:x.due_at,meta:'Fecha límite'}]:[])
+    ]),
+    ...managerTasks.filter(x=>x.due_at).map(x=>({title:x.title||'Tarea de manager',agendaType:'task',id:x.id,date:x.due_at,meta:'Tarea de manager'}))
+  ];
   const birthdayProfileMap=new Map(birthdayProfiles.map(x=>[x.id,x]));
-  const birthdays=birthdayRows.filter(x=>x.birth_date&&String(x.birth_date).slice(5,10)===range.day.slice(5,10)).flatMap(x=>{
-    const person=birthdayProfileMap.get(x.user_id);
-    return person?[{title:'Cumpleaños · '+(person.full_name||person.username||'Usuario'),type:'Cumpleaños',date:range.day+'T12:00:00'}]:[];
+  const birthdays=birthdayRows.flatMap(x=>{
+    const person=birthdayProfileMap.get(x.user_id);if(!person||!x.birth_date)return [];
+    const parts=String(x.birth_date).slice(0,10).split('-');if(parts.length!==3)return [];
+    const startDate=new Date(from),endDate=new Date(agendaEnd),out=[];
+    for(let year=startDate.getUTCFullYear();year<=endDate.getUTCFullYear();year++){
+      const date=new Date(year,Number(parts[1])-1,Number(parts[2]),12);
+      if(date>=startDate&&date<=endDate)out.push({title:'Cumpleaños · '+(person.full_name||person.username||'Usuario'),agendaType:'birthday',id:x.user_id,date,meta:'Cumpleaños'});
+    }
+    return out;
   });
-  const agendaItems=[...activities,...birthdays].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const agendaItems=[...activities,...birthdays];
   const pendingTasks=pendingInternalTasks.length+managerTasks.length;
-  const time=x=>new Intl.DateTimeFormat('es-CO',{hour:'2-digit',minute:'2-digit'}).format(new Date(x.date));
-  const activityHtml=agendaItems.length?agendaItems.slice(0,6).map(x=>'<article class="gx-internal-activity-row"><span class="gx-internal-activity-time">'+time(x)+'</span><span class="gx-internal-activity-copy"><strong>'+esc(x.title)+'</strong><small>'+esc(x.type)+'</small></span></article>').join(''):'<div class="gx-internal-empty">No hay actividades registradas para hoy.</div>';
+  const activityHtml=gxInternalAgendaMarkup(agendaItems,'No hay actividades próximas programadas.');
   const taskRows=[...pendingInternalTasks.map(x=>({title:x.title||'Tarea interna',due:x.due_at,status:x.status||'Pendiente'})),...managerTasks.map(x=>({title:x.title||'Tarea de manager',due:x.due_at,status:'Pendiente'}))].slice(0,6);
   const taskHtml=taskRows.length?taskRows.map(x=>'<a class="gx-internal-task-row gx-internal-task-link" href="./grayxon-trabajo.html?tab=tasks"><span><strong>'+esc(x.title)+'</strong><small>'+(x.due?'Vence '+new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(x.due)):esc(x.status))+'</small></span><span aria-hidden="true"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></a>').join(''):'<div class="gx-internal-empty">No hay tareas pendientes.</div>';
-  return '<section class="gx-internal-dashboard"><header class="gx-internal-dashboard-heading"><div><span class="eyebrow">GRAYXON GROUP</span><h1>Resumen de hoy</h1><p>'+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long'}).format(new Date())+'</p></div></header><div class="gx-internal-stat-grid"><article class="gx-internal-stat-card"><span>Creadores activos</span><strong>'+creatorCount+'</strong><small>En toda la agencia</small></article><article class="gx-internal-stat-card"><span>Actividades de hoy</span><strong>'+activities.length+'</strong><small>Eventos, batallas y entrenamientos</small></article><a class="gx-internal-stat-card gx-internal-stat-link" href="./grayxon-trabajo.html?tab=tasks"><span>Tareas pendientes</span><strong>'+pendingTasks+'</strong><small>Abre tus tareas y pendientes</small></a><article class="gx-internal-stat-card"><span>Entrenamientos hoy</span><strong>'+trainings.length+'</strong><small>Sesiones programadas</small></article></div><a class="gx-internal-followup-card" href="./grayxon-trabajo.html?tab=followup"><div><span class="gx-internal-followup-eyebrow">SEGUIMIENTO DE CREADORES</span><h2>Seguimiento</h2><p>'+(followup.available?followup.attention+' requieren atención · '+followup.missing+' sin evaluación del mes':'No se pudo consultar el estado del seguimiento')+'</p></div><div class="gx-internal-followup-metrics"><strong>'+(followup.available?(followup.attention+followup.missing):'—')+'</strong><span>por revisar</span><small>'+(followup.available?followup.evaluated+'/'+followup.total+' evaluados':'Datos no disponibles')+'</small></div><span class="gx-internal-menu-item-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></a><div class="gx-internal-dashboard-columns"><section class="gx-internal-activity-card"><div class="gx-internal-section-heading"><h2>Agenda del día</h2><span>'+agendaItems.length+' elementos</span><button type="button" class="gx-internal-agenda-open" data-gx-open-calendar>Ver calendario <svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="gx-internal-activity-list">'+activityHtml+'</div></section><section class="gx-internal-activity-card"><div class="gx-internal-section-heading"><h2>Tareas pendientes</h2><span>'+pendingTasks+' pendientes</span></div><div class="gx-internal-activity-list">'+taskHtml+'</div></section></div></section>';
+  return '<section class="gx-internal-dashboard"><header class="gx-internal-dashboard-heading gx-internal-home-heading"><p class="gx-internal-home-date">'+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long'}).format(new Date())+'</p><div class="gx-internal-creator-count"><span>Mis creadores</span><strong>'+creatorCount+'</strong></div></header><div class="gx-internal-stat-grid"><a class="gx-internal-stat-card gx-internal-stat-link" href="./grayxon-trabajo.html?tab=tasks"><span>Tareas pendientes</span><strong>'+pendingTasks+'</strong><small>Abre tus tareas y pendientes</small></a></div><a class="gx-internal-followup-card" href="./grayxon-trabajo.html?tab=followup"><div><span class="gx-internal-followup-eyebrow">SEGUIMIENTO DE CREADORES</span><h2>Seguimiento</h2><p>'+(followup.available?followup.attention+' requieren atención · '+followup.missing+' sin evaluación del mes':'No se pudo consultar el estado del seguimiento')+'</p></div><div class="gx-internal-followup-metrics"><strong>'+(followup.available?(followup.attention+followup.missing):'—')+'</strong><span>por revisar</span><small>'+(followup.available?followup.evaluated+'/'+followup.total+' evaluados':'Datos no disponibles')+'</small></div><span class="gx-internal-menu-item-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></a><div class="gx-internal-dashboard-columns"><section class="gx-internal-activity-card gx-internal-agenda-card"><div class="gx-internal-agenda-top"><div class="gx-internal-agenda-title"><span aria-hidden="true">▦</span><h2>Mi agenda</h2></div><button type="button" class="gx-internal-agenda-open" data-gx-open-calendar>Ver calendario <svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="gx-internal-agenda-layout">'+activityHtml+'</div></section><section class="gx-internal-activity-card"><div class="gx-internal-section-heading"><h2>Tareas pendientes</h2><span>'+pendingTasks+' pendientes</span></div><div class="gx-internal-activity-list">'+taskHtml+'</div></section></div></section>';
 }
 
 async function adminTpl(c) {
