@@ -5,7 +5,7 @@
 
   const BUCKET = 'gx-mailbox-files';
   const MAX_FILE_BYTES = 100 * 1024 * 1024;
-  const state = { open:false, loading:false, creators:[], teams:[], files:[], scope:'selected', selected:[], messages:[] };
+  const state = { backendReady:false, open:false, loading:false, creators:[], teams:[], files:[], scope:'selected', selected:[], messages:[] };
   const $ = (s, root=document) => root.querySelector(s);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtDate = value => { try { return new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeStyle:'short'}).format(new Date(value)); } catch (_) { return ''; } };
@@ -21,7 +21,7 @@
   }
   function ensureButton() {
     const actions=$('.header-actions'), bell=$('#notificationsBtn');
-    if (!actions || !bell || !authorized()) { $('#gxMailboxOpen')?.remove(); return; }
+    if (!state.backendReady || !actions || !bell || !authorized()) { $('#gxMailboxOpen')?.remove(); return; }
     if ($('#gxMailboxOpen')) return;
     const b=document.createElement('button');
     b.type='button'; b.id='gxMailboxOpen'; b.className='gx-mailbox-open';
@@ -32,7 +32,7 @@
     refreshBadge();
   }
   async function refreshBadge() {
-    if (!authorized()) return;
+    if (!state.backendReady || !authorized()) return;
     const b=$('#gxMailboxOpen'); if(!b)return;
     try {
       if(role()==='creator') {
@@ -161,7 +161,7 @@
         metadata.push({message_id:messageId,uploaded_by:userId(),storage_path:path,file_name:f.name,mime_type:f.type||'application/octet-stream',size_bytes:f.size});
       }
       const fileInsert=await sb.from('gx_mailbox_files').insert(metadata);if(fileInsert.error)throw fileInsert.error;
-      const recipientInsert=await sb.from('gx_mailbox_recipients').insert(recipients.map(id=>({message_id:messageId,recipient_user_id:id})));
+      const recipientInsert=await sb.from('gx_mailbox_recipients').insert(recipients.map(id=>({message_id:messageId,sender_id:userId(),recipient_user_id:id})));
       if(recipientInsert.error)throw recipientInsert.error;
       const sent=await sb.from('gx_mailbox_messages').update({status:'sent'}).eq('id',messageId).eq('sender_id',userId());
       if(sent.error)throw sent.error;
@@ -211,7 +211,9 @@
     ensureButton();
   }
   async function boot() {
-    injectStyles(); ensureButton();
+    injectStyles();
+    try { const check=await sb.from('gx_mailbox_messages').select('id').limit(1); if(check.error) throw check.error; state.backendReady=true; } catch(e) { console.info('Buzón permanece oculto hasta instalar su esquema independiente.',e?.message||e); return; }
+    ensureButton();
     const observer=new MutationObserver(openIfAuthChanged);
     observer.observe(document.body,{attributes:true,attributeFilter:['class']});
     let tries=0; const timer=setInterval(()=>{openIfAuthChanged();if(++tries>40)clearInterval(timer);},250);
