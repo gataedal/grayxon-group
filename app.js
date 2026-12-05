@@ -1267,8 +1267,13 @@ function updateCreatorBackButton(page=current) {
     return;
   }
 
-  const heading=isDeliveriesOpen?null:active.querySelector('h1,h2');
-  const anchor=(isDeliveriesOpen?active.querySelector('.gx-delivery-head'):null)||heading?.parentElement||
+  const isLiveTraining=page==='live-training';
+  const heading=isDeliveriesOpen||isLiveTraining||page==='payments'?null:active.querySelector('h1,h2');
+  const anchor=(isDeliveriesOpen?active.querySelector('.gx-delivery-head'):null)||
+    (isLiveTraining?active.querySelector('.live-training-hero'):null)||
+    (page==='training'?active.querySelector('.gx-formation-header'):null)||
+    (page==='payments'?active.querySelector('.gx-payments-head'):null)||
+    heading?.parentElement||
     active.querySelector('header,.page-header,.library-page-heading,.gx-delivery-head')||
     active.firstElementChild||active;
   if(!anchor)return;
@@ -1292,6 +1297,8 @@ function updateCreatorBackButton(page=current) {
     button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>';
     button.addEventListener('click',()=>{
       const state=window.history.state;
+      const activePage=current;
+      const activeRole=profile?.role;
       const deliveries=document.getElementById('gxCreatorDeliveriesScreen');
       if(deliveries&&!deliveries.hidden){
         if(state?.overlay==='creator-deliveries'&&window.history.length>1)window.history.back();
@@ -1302,16 +1309,16 @@ function updateCreatorBackButton(page=current) {
         window.history.back();
         return;
       }
-      if((role==='admin'&&page==='admin'&&adminView!=='dashboard')||
-         (role==='manager'&&page==='manager'&&managerView!=='dashboard')){
+      if((activeRole==='admin'&&activePage==='admin'&&adminView!=='dashboard')||
+         (activeRole==='manager'&&activePage==='manager'&&managerView!=='dashboard')){
         window.grayxonNavigateToDashboard?.();
         return;
       }
       if(session){
-        const destination=role==='admin'?'admin':role==='manager'?'manager':'space';
+        const destination=activeRole==='admin'?'admin':activeRole==='manager'?'manager':'space';
         if(destination==='admin')adminView='dashboard';
         if(destination==='manager')managerView='dashboard';
-        if(page!==destination||current!==destination){nav(destination);return;}
+        if(activePage!==destination||current!==destination){nav(destination);return;}
       }
       nav('home');
     });
