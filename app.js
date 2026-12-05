@@ -1294,6 +1294,7 @@ function updateCreatorBackButton(page=current) {
       missions:'GRAYXON · MISIONES',
       announcements:'GRAYXON · COMUNICADOS',
       events:'GRAYXON · EVENTOS',
+      'my-team':'GRAYXON · MI EQUIPO',
       calendar:'GRAYXON · CALENDARIO',
       benefits:'GRAYXON · BENEFICIOS'
     };
