@@ -1400,7 +1400,7 @@ function nav(p, push = true) {
     return;
   }
   if (session && p === 'space' && profile?.role === 'manager') p = 'manager';
-  if (p === 'manager') managerView = 'dashboard';
+  if (p === 'manager') { managerView = window.grayxonPendingManagerView || 'dashboard'; window.grayxonPendingManagerView = null; }
   if (p === 'live-training') ensureLiveTrainingPage();
   if (p === 'payments') { ensurePaymentsPage(); if(!session) p='auth'; }
   if (p === 'events' && !session) p = 'auth';
@@ -1580,8 +1580,25 @@ if(!window.__gxInternalAgendaItemBound){
     if(!button)return;
     const type=button.dataset.gxInternalAgendaType,id=button.dataset.gxInternalAgendaId,eventId=button.dataset.gxInternalAgendaEvent;
     if(type==='training'){
-      window.history.replaceState({page:'live-training'},'',window.location.pathname+window.location.search+'#live-training/'+encodeURIComponent(id));
-      nav('live-training');
+      if(button.dataset.busy==='1')return;
+      button.dataset.busy='1';
+      const {data:training,error}=await sb.from('live_trainings').select('id,status').eq('id',id).maybeSingle();
+      button.dataset.busy='0';
+      if(error){toast('No se pudo consultar el entrenamiento: '+error.message);return;}
+      if(!training){toast('Este entrenamiento ya no está disponible.');return;}
+      if(training.status==='live'){
+        pendingLiveTrainingAutoStart={id:training.id};
+        window.history.replaceState({page:'live-training'},'',window.location.pathname+window.location.search+'#live-training/'+encodeURIComponent(id));
+        nav('live-training');
+      }else if(profile?.role==='admin'){
+        adminView='live_trainings';
+        nav('admin');
+      }else if(profile?.role==='manager'){
+        window.grayxonPendingManagerView='training';
+        nav('manager');
+      }else{
+        nav('live-training');
+      }
     }else if(type==='event'){
       gxPendingEventTarget=id;gxPendingEventTab='overview';gxPendingEventMatchTarget=null;gxEventsSelectedId=null;nav('events');
     }else if(type==='battle'){
