@@ -1627,10 +1627,8 @@ function gxInternalTasksMarkup(rows,emptyText,totalCount){
   return '<div class="gx-internal-agenda-layout gx-internal-task-layout"><div class="gx-internal-agenda-date-card gx-internal-task-count-card"><p>Por completar</p><strong>'+count+'</strong><span><b>'+count+'</b> tareas pendientes</span></div><div class="gx-internal-agenda-items gx-internal-task-items" aria-label="Tareas pendientes">'+list+'</div></div>';
 }
 function ensureInternalDashboardStyles(){
-  // Rehidrata siempre el CSS: la SPA puede conservar un nodo de estilos de una versión anterior.
-  // No salir solo porque exista el ID; su contenido también puede estar obsoleto.
-  let style=document.getElementById('gx-internal-dashboard-data-styles');
-  if(!style){style=document.createElement('style');style.id='gx-internal-dashboard-data-styles';}
+  if(document.getElementById('gx-internal-dashboard-data-styles'))return;
+  const style=document.createElement('style');style.id='gx-internal-dashboard-data-styles';
   style.textContent=`
     .gx-internal-dashboard{display:grid;gap:20px;width:100%;max-width:1240px;margin:0 auto}
     .gx-internal-dashboard-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:8px 2px 0}
@@ -1727,7 +1725,6 @@ function ensureInternalDashboardStyles(){
     @media(max-width:900px){.gx-internal-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:620px){.gx-internal-dashboard{gap:14px}.gx-internal-stat-card{min-height:108px;padding:14px}.gx-internal-stat-card strong{font-size:28px}.gx-internal-dashboard-columns{grid-template-columns:1fr}.gx-internal-activity-card{padding:15px}}
   `;
-  // Colócalo al final del head para que los estilos del dashboard prevalezcan sobre reglas antiguas.
   document.head.appendChild(style);
 }
 
