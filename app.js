@@ -2675,10 +2675,17 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   const missionsCard=`<button type="button" class="gx-progress-card" style="--gx-progress-accent:#ff3265" data-gx-progress-action="missions" data-gx-has-pending="${pendingMissions.length>0?'true':'false'}" aria-label="Misiones: ${completedMissions} de ${visibleMissions.length} completadas"><span class="gx-progress-card-top"><span class="gx-progress-card-icon">🎯</span><span class="gx-progress-card-copy"><strong>Misiones</strong><small>${completedMissions} de ${visibleMissions.length} completadas</small></span></span><span class="gx-progress-card-top"><span class="gx-progress-track" style="flex:1"><span class="gx-progress-fill" style="width:${missionCompletion??0}%"></span></span><span class="gx-progress-value">${missionCompletion??0}%</span></span></button>`;
   const paymentsCard=``;
 
+  // Conservar el bloque vivo de comunicados del montaje rápido. Así el render
+  // definitivo del dashboard no lo hace desaparecer ni pierde su contenido/listeners.
+  const liveAnnouncementsSection=$('#space')?.querySelector('.gx-recent-announcements')||null;
   $('#space').innerHTML=`<div class="creator-dashboard">
     ${gxCreatorUpcomingActivitiesMarkup()}
     ${gxCreatorRecentAnnouncementsMarkup()}
   </div>`;
+  const freshAnnouncementsSection=$('#space')?.querySelector('.gx-recent-announcements');
+  if(liveAnnouncementsSection&&freshAnnouncementsSection&&liveAnnouncementsSection!==freshAnnouncementsSection){
+    freshAnnouncementsSection.replaceWith(liveAnnouncementsSection);
+  }
   bind();
   // Montar explícitamente el widget después de pintar el dashboard del creador.
   // Así no depende de que el observador detecte el momento exacto del render.
@@ -8970,6 +8977,19 @@ function gxCreatorRecentAnnouncementsStyles(){if(document.getElementById('gx-cre
 }
 `;document.head.appendChild(style);}
 let gxCreatorRecentAnnouncementsRequestId=0;
+// La navegación del centro no depende de que el bloque del dashboard conserve sus listeners
+// cuando el dashboard rápido es sustituido por el render definitivo.
+if(!window.__gxCreatorAnnouncementsNavigationBound){
+  window.__gxCreatorAnnouncementsNavigationBound=true;
+  document.addEventListener('click',event=>{
+    const trigger=event.target?.closest?.('[data-gx-announcements-all],[data-gx-announcement-open]');
+    if(!trigger)return;
+    if(!trigger.closest('.gx-recent-announcements'))return;
+    event.preventDefault();
+    event.stopPropagation();
+    nav('announcements');
+  },true);
+}
 async function gxLoadCreatorRecentAnnouncements(){
   const requestId=++gxCreatorRecentAnnouncementsRequestId;
   const getLiveHost=()=>document.getElementById('gxCreatorRecentAnnouncements');
