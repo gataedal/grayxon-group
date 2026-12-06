@@ -2694,7 +2694,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   // durante el cambio de DOM, reintentar solo cuando el bloque siga mostrando el spinner.
   const finalAnnouncementsHost=$('#gxCreatorRecentAnnouncements');
   if(finalAnnouncementsHost?.querySelector('.gx-recent-announcements-loading')){
-    gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements final mount failed:',error));
+    gxEnsureCreatorRecentAnnouncementsLoaded().catch(error=>console.warn('Creator recent announcements final mount failed:',error));
   }
 
   refreshLiveTrainingCard();
@@ -9105,6 +9105,24 @@ function gxLoadCreatorRecentAnnouncements(){
   const task=load().finally(()=>{if(gxCreatorRecentAnnouncementsPromise===task)gxCreatorRecentAnnouncementsPromise=null;});
   gxCreatorRecentAnnouncementsPromise=task;
   return task;
+}
+// Si el montaje final detecta que el bloque sigue en carga, esperar a que termine
+// cualquier petición compartida y volver a intentar solo si el spinner continúa.
+// Esto evita que la deduplicación convierta el reintento final en otra espera de la misma promesa.
+function gxEnsureCreatorRecentAnnouncementsLoaded(){
+  const isStillLoading=()=>{
+    const host=document.getElementById('gxCreatorRecentAnnouncements');
+    return !!(host?.isConnected&&host.querySelector('.gx-recent-announcements-loading'));
+  };
+  const retryIfNeeded=()=>{
+    if(current!=='space'||!isCreatorSession()||!isStillLoading())return Promise.resolve();
+    return gxLoadCreatorRecentAnnouncements();
+  };
+  if(!isStillLoading())return Promise.resolve();
+  const activeRequest=gxCreatorRecentAnnouncementsPromise;
+  return activeRequest
+    ? activeRequest.then(retryIfNeeded,retryIfNeeded)
+    : retryIfNeeded();
 }
 // Exponer explícitamente el cargador para los montajes del inicio del creador.
 window.gxLoadCreatorRecentAnnouncements=gxLoadCreatorRecentAnnouncements;
