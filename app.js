@@ -6285,7 +6285,7 @@ async function adminTpl(c) {
     ['payments','💸','Pagos','Registra pagos para usuarios y beneficiarios externos.'],
     ['contracts','📄','Contratos','Genera y administra contratos desde plantillas.']
   ];
-  const accessSource='<div class="gx-internal-access-source" hidden>'+adminSections.map(([id,icon,title])=>'<button type="button" data-admin="'+id+'"><span class="admin-dashboard-card-icon">'+icon+'</span><span class="admin-dashboard-card-copy"><strong>'+esc(title)+'</strong></span></button>').join('')<button type="button" data-page="announcements"><span class="admin-dashboard-card-icon">📣</span><span class="admin-dashboard-card-copy"><strong>Centro de comunicados</strong></span></button><button type="button" data-page="events"><span class="admin-dashboard-card-icon">🎉</span><span class="admin-dashboard-card-copy"><strong>Eventos Matrix</strong></span></button></div>';
+  const accessSource='<div class="gx-internal-access-source" hidden>'+adminSections.map(([id,icon,title])=>'<button type="button" data-admin="'+id+'"><span class="admin-dashboard-card-icon">'+icon+'</span><span class="admin-dashboard-card-copy"><strong>'+esc(title)+'</strong></span></button>').join('')+'<button type="button" data-page="announcements"><span class="admin-dashboard-card-icon">📣</span><span class="admin-dashboard-card-copy"><strong>Centro de comunicados</strong></span></button><button type="button" data-page="events"><span class="admin-dashboard-card-icon">🎉</span><span class="admin-dashboard-card-copy"><strong>Eventos Matrix</strong></span></button></div>';
   let body = '';
   if (adminView === 'dashboard') {
     body = await gxAdminDashboardSummary();
