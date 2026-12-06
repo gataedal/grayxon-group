@@ -6160,15 +6160,6 @@ async function deleteLiveTraining(id){
 async function openLiveTrainingHistory(id){
   const {data:t,error}=await sb.from('live_trainings').select('id,title,description,instructor_name,created_by,created_at,scheduled_at,started_at,ended_at,status').eq('id',id).maybeSingle();if(error||!t)return toast(error?.message||'No se encontró el entrenamiento.');const [{data:rows,error:pe},{data:audience,error:ae}]=await Promise.all([sb.from('live_training_participants').select('id,user_id,joined_at,left_at,duration_seconds').eq('training_id',id).order('joined_at',{ascending:true}),sb.from('live_training_audience').select('target_type,target_id').eq('training_id',id)]);if(pe)return toast(pe.message);if(ae)return toast(ae.message);const ids=[...new Set((rows||[]).map(x=>x.user_id))];const {data:ps}=ids.length?await sb.from('profiles').select('id,username,full_name').in('id',ids):{data:[]};const pm=new Map((ps||[]).map(p=>[p.id,p]));const attendees=[...new Map((rows||[]).filter(x=>x.user_id!==t.created_by).map(x=>[x.user_id,x])).values()];const el=document.createElement('div');el.className='modal-backdrop';el.innerHTML=`<div class="card modal" style="max-width:780px"><div class="row"><div><div class="eyebrow">HISTORIAL</div><h2>${esc(t.title)}</h2></div><button class="secondary" id="closeLiveHistory">Cerrar</button></div><div class="hr"></div><div class="grid"><div class="item"><b>Fecha</b><div class="muted small">${formatDateTime(t.started_at||t.scheduled_at||t.created_at)}</div></div><div class="item"><b>Instructor</b><div class="muted small">${esc(t.instructor_name)}</div></div><div class="item"><b>Duración</b><div class="muted small">${liveTrainingDuration(t.started_at,t.ended_at)}</div></div><div class="item"><b>Participantes</b><div class="muted small">${attendees.length}</div></div><div class="item"><b>Público</b><div class="muted small">${(audience.some(x=>x.target_type==='all_creators')&&audience.some(x=>x.target_type==='all_managers'))?'Todos los usuarios':audience.some(x=>x.target_type==='all_creators')?'Todos los creadores':audience.some(x=>x.target_type==='all_managers')?'Todos los managers':`${audience.length} segmentación${audience.length===1?'':'es'}`}</div></div></div><h3 style="margin-top:20px">Participantes</h3><div class="list">${attendees.length?attendees.map(x=>{const p=pm.get(x.user_id)||{};return `<div class="live-training-participant"><span><b>${esc(p.full_name||p.username||'Usuario')}</b><span class="muted"> · @${esc(p.username||'—')}</span></span><span class="muted">${liveTrainingDuration(x.joined_at,x.left_at)}</span></div>`}).join(''):'<div class="item"><p class="muted small" style="margin:0">No hay participantes registrados.</p></div>'}</div></div>`;document.body.appendChild(el);$('#closeLiveHistory').onclick=()=>el.remove();
 }
-async function managerCanManageAssignedTraining(id){
-  if(profile?.role!=='manager'||!session?.user?.id)return false;
-  const [{data:me},{data:aud}]=await Promise.all([
-    sb.from('managers').select('id').eq('user_id',session.user.id).eq('active',true).maybeSingle(),
-    sb.from('live_training_audience').select('target_type,target_id').eq('training_id',id)
-  ]);
-  if(!me)return false;
-  return (aud||[]).some(a=>a.target_type==='all_managers'||(a.target_type==='manager'&&a.target_id===me.id));
-}
 async function rescheduleLiveTraining(id){
   if(!id)return;
   const t=(await sb.from('live_trainings').select('id,title,scheduled_at,status,created_by').eq('id',id).maybeSingle()).data;
@@ -6278,7 +6269,6 @@ async function liveTrainingManagementTpl(role='manager',collapsible=false){
   const countParticipants=t=>new Set(participants.filter(p=>p.training_id===t.id&&p.user_id!==t.created_by).map(p=>p.user_id)).size;
   const audienceFor=t=>audience.filter(a=>a.training_id===t.id);
   const audienceLabel=t=>{const a=audienceFor(t);if(!a.length)return 'Sin público definido';if(a.some(x=>x.target_type==='all_creators')&&a.some(x=>x.target_type==='all_managers'))return 'Todos los usuarios';if(a.some(x=>x.target_type==='all_creators'))return 'Todos los creadores';if(a.some(x=>x.target_type==='all_managers'))return 'Todos los managers';return `${a.length} segmentación${a.length===1?'':'es'} configurada${a.length===1?'':'s'}`;};
-  const managerIdForCurrentUser=role==='manager' ? (await sb.from('managers').select('id').eq('user_id',session?.user?.id).maybeSingle()).data?.id : null;
   const canOwn=t=>role==='admin'||(role==='manager'&&t.created_by===session?.user?.id);
   const canManageScheduled=t=>role==='admin'||(role==='manager'&&t.created_by===session?.user?.id);
   const canViewAssigned=t=>role==='manager' && !canOwn(t);
