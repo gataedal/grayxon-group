@@ -2613,7 +2613,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
 
   // Ejecutar el widget tan pronto existe su contenedor, antes de las consultas
   // de perfil que pueden invalidar el render asíncrono del dashboard.
-  gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
+  gxRequestCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
 
   const safe=async(promise,fallback,ms=2200)=>{
     try{
@@ -2919,7 +2919,7 @@ function renderCreatorSpaceImmediate(){
   el.innerHTML=`<div class="creator-dashboard creator-dashboard-fast">${gxCreatorUpcomingActivitiesMarkup()}${gxCreatorRecentAnnouncementsMarkup()}</div>`;
   bind();
   if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities immediate mount failed:',error));
-  gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
+  gxRequestCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
   gxMissionsRefreshUnreadBadge().catch(()=>{});
 }
 
@@ -8995,7 +8995,7 @@ if(!window.__gxCreatorAnnouncementsNavigationBound){
     nav('announcements');
   },true);
 }
-function gxLoadCreatorRecentAnnouncements(){
+function gxLoadCreatorRecentAnnouncementsLegacy(){
   // Si el dashboard dispara el mismo montaje más de una vez, reutilizar la consulta activa.
   if(gxCreatorRecentAnnouncementsPromise)return gxCreatorRecentAnnouncementsPromise;
   const getLiveHost=()=>document.getElementById('gxCreatorRecentAnnouncements');
@@ -9116,7 +9116,7 @@ function gxEnsureCreatorRecentAnnouncementsLoaded(){
   };
   const retryIfNeeded=()=>{
     if(current!=='space'||!isCreatorSession()||!isStillLoading())return Promise.resolve();
-    return gxLoadCreatorRecentAnnouncements();
+    return gxRequestCreatorRecentAnnouncements();
   };
   if(!isStillLoading())return Promise.resolve();
   const activeRequest=gxCreatorRecentAnnouncementsPromise;
@@ -9124,8 +9124,31 @@ function gxEnsureCreatorRecentAnnouncementsLoaded(){
     ? activeRequest.then(retryIfNeeded,retryIfNeeded)
     : retryIfNeeded();
 }
-// Exponer explícitamente el cargador para los montajes del inicio del creador.
-window.gxLoadCreatorRecentAnnouncements=gxLoadCreatorRecentAnnouncements;
+// El cargador real vive en creator-home-agenda.js. No publicar aquí el cargador legado
+// para evitar que una segunda definición global vuelva a sobrescribir el activo.
+function gxRequestCreatorRecentAnnouncements(){
+  const run=()=>{
+    try{return Promise.resolve(window.gxLoadCreatorRecentAnnouncements?.());}
+    catch(error){return Promise.reject(error);}
+  };
+  if(typeof window.gxLoadCreatorRecentAnnouncements==='function')return run();
+  return new Promise((resolve,reject)=>{
+    let settled=false;
+    const finish=()=>{
+      if(settled)return;
+      settled=true;
+      window.removeEventListener('gx:creator-announcements-loader-ready',finish);
+      run().then(resolve,reject);
+    };
+    window.addEventListener('gx:creator-announcements-loader-ready',finish,{once:true});
+    setTimeout(()=>{
+      if(settled)return;
+      settled=true;
+      window.removeEventListener('gx:creator-announcements-loader-ready',finish);
+      gxLoadCreatorRecentAnnouncementsLegacy().then(resolve,reject);
+    },5000);
+  });
+}
 
 function gxAnnouncementDashboardCard(creatorCard=false){
   const cls=creatorCard?'creator-dashboard-card gx-ann-dashboard-card':'dashboard-announcement-card gx-ann-dashboard-card';
