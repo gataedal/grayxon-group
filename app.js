@@ -8999,6 +8999,29 @@ function gxLoadCreatorRecentAnnouncements(){
   // Si el dashboard dispara el mismo montaje más de una vez, reutilizar la consulta activa.
   if(gxCreatorRecentAnnouncementsPromise)return gxCreatorRecentAnnouncementsPromise;
   const getLiveHost=()=>document.getElementById('gxCreatorRecentAnnouncements');
+  // El dashboard reemplaza su DOM mientras terminan las consultas del perfil.
+  // Si la respuesta coincide con ese intervalo, esperar al host definitivo en vez
+  // de resolver la promesa sin pintar nada (el siguiente montaje comparte esta promesa).
+  const waitForConnectedHost=(ms=10000)=>new Promise(resolve=>{
+    const current=getLiveHost();
+    if(current?.isConnected){resolve(current);return;}
+    const root=document.documentElement;
+    if(!root){resolve(null);return;}
+    let settled=false;
+    const finish=host=>{
+      if(settled)return;
+      settled=true;
+      observer.disconnect();
+      clearTimeout(timeout);
+      resolve(host?.isConnected?host:null);
+    };
+    const observer=new MutationObserver(()=>{
+      const host=getLiveHost();
+      if(host?.isConnected)finish(host);
+    });
+    observer.observe(root,{childList:true,subtree:true});
+    const timeout=setTimeout(()=>finish(getLiveHost()),ms);
+  });
   const bindHost=host=>{
     if(!host)return;
     const section=host.closest('.gx-recent-announcements');
@@ -9040,8 +9063,8 @@ function gxLoadCreatorRecentAnnouncements(){
         a.target_type==='agency'||
         (a.target_type==='teams'&&creatorTeamId&&(a.announcement_teams||[]).some(t=>t.team_id===creatorTeamId))
       ).slice(0,3);
-      let host=getLiveHost();
-      if(!host?.isConnected)return;
+      let host=await waitForConnectedHost();
+      if(!host)return;
       bindHost(host);
       if(!visible.length){
         host.innerHTML='<div class="gx-recent-announcements-empty">Aquí aparecerán las novedades importantes de Grayxon.</div>';
