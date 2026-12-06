@@ -1400,6 +1400,12 @@ function nav(p, push = true) {
     return;
   }
   if (session && p === 'space' && profile?.role === 'manager') p = 'manager';
+  let redirectedInternalLiveTraining = false;
+  if (session && p === 'live-training' && ['admin','manager'].includes(profile?.role) && !pendingLiveTrainingAutoStart?.id) {
+    if (profile.role === 'admin') { adminView = 'live_trainings'; p = 'admin'; }
+    else { window.grayxonPendingManagerView = 'training'; p = 'manager'; }
+    redirectedInternalLiveTraining = true;
+  }
   if (p === 'manager') { managerView = window.grayxonPendingManagerView || 'dashboard'; window.grayxonPendingManagerView = null; }
   if (p === 'live-training') ensureLiveTrainingPage();
   if (p === 'payments') { ensurePaymentsPage(); if(!session) p='auth'; }
@@ -1411,7 +1417,9 @@ function nav(p, push = true) {
   // reconstruirlo aquí y volver a reemplazarlo al entrar en el template.
   if (p === 'live-training') { const se=$('#space'); if(se){se.hidden=true;se.classList.add('hidden');se.style.setProperty('display','none','important');} document.body.classList.add('grayxon-live-training-active'); }
   const closingCreatorDeliveries = window.grayxonPrepareCreatorDeliveriesNavigation?.() === true;
-  if (closingCreatorDeliveries) {
+  if (redirectedInternalLiveTraining) {
+    history.replaceState({page:p, gxPortalNav:true, from:'live-training'}, '', `${window.location.pathname}${window.location.search}#${p}`);
+  } else if (closingCreatorDeliveries) {
     const url = p === 'home'
       ? `${window.location.pathname}${window.location.search}`
       : `${window.location.pathname}${window.location.search}#${p}`;
@@ -1580,17 +1588,8 @@ if(!window.__gxInternalAgendaItemBound){
     if(!button)return;
     const type=button.dataset.gxInternalAgendaType,id=button.dataset.gxInternalAgendaId,eventId=button.dataset.gxInternalAgendaEvent;
     if(type==='training'){
-      if(button.dataset.busy==='1')return;
-      button.dataset.busy='1';
-      const {data:training,error}=await sb.from('live_trainings').select('id,status').eq('id',id).maybeSingle();
-      button.dataset.busy='0';
-      if(error){toast('No se pudo consultar el entrenamiento: '+error.message);return;}
-      if(!training){toast('Este entrenamiento ya no está disponible.');return;}
-      if(training.status==='live'){
-        pendingLiveTrainingAutoStart={id:training.id};
-        window.history.replaceState({page:'live-training'},'',window.location.pathname+window.location.search+'#live-training/'+encodeURIComponent(id));
-        nav('live-training');
-      }else if(profile?.role==='admin'){
+      // La agenda interna siempre abre la gestión; desde allí se ingresa a la sala LIVE.
+      if(profile?.role==='admin'){
         adminView='live_trainings';
         nav('admin');
       }else if(profile?.role==='manager'){
@@ -8427,6 +8426,7 @@ setInterval(() => { if (!document.hidden && session) { loadNotifications(); if(p
 window.addEventListener('popstate', () => {
   const hashPage = window.location.hash.replace(/^#/, '');
   const page = history.state?.page || hashPage || 'home';
+  if (page === 'live-training' && session && ['admin','manager'].includes(profile?.role) && !pendingLiveTrainingAutoStart?.id) { nav('live-training', false); return; }
   const validPages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','my-team','force-password'];
   current = validPages.includes(page) ? page : 'home';
   if (current === 'live-training') ensureLiveTrainingPage();
@@ -8602,6 +8602,7 @@ window.addEventListener('message', async (event) => {
 
 window.addEventListener('hashchange', async () => {
   const page = window.location.hash.replace(/^#/, '') || 'home';
+  if (page === 'live-training' && session && ['admin','manager'].includes(profile?.role) && !pendingLiveTrainingAutoStart?.id) { nav('live-training', false); return; }
   const deepLiveMatch = page.match(/^live-training\/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i);
 
   // Deep-link LIVE: también debe funcionar cuando Grayxon ya está abierto.
