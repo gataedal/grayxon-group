@@ -1040,6 +1040,17 @@ function ensureGrayxonPaymentStyles(){if($('#gx-payment-styles'))return;const st
 @media(max-width:900px){.gx-payment-item-row{grid-template-columns:1fr 1fr}.gx-payment-item-row .field:first-child{grid-column:1/-1}}@media(max-width:640px){.gx-payment-item-row{grid-template-columns:1fr}.gx-payment-item-row .field:first-child{grid-column:auto}.gx-payments-wrap{padding:14px 12px 40px}.gx-payment-form-grid,.gx-payment-details{grid-template-columns:1fr}.gx-payment-wide,.gx-payment-notes,.gx-payment-actions{grid-column:auto}.gx-payment-form-head,.gx-payment-history-head{align-items:flex-start;flex-direction:column}.gx-payment-history-head input{max-width:none}.gx-payment-row summary{padding:13px}.gx-payment-summary-right>b{font-size:14px}}
 `;document.head.appendChild(st);}
 
+function ensureLiveTrainingManagementPage(){
+  let el=$('#entrenamientos');
+  if(el)return el;
+  el=document.createElement('section');
+  el.id='entrenamientos';
+  el.className='page hidden page-section';
+  const pageContainer=$('#home')?.parentElement||document.body;
+  pageContainer.appendChild(el);
+  return el;
+}
+
 function ensureLiveTrainingPage() {
   let el = $('#live-training');
   if (el) return el;
@@ -1389,7 +1400,7 @@ function nav(p, push = true) {
     window.grayxonAuthBackgroundPage = null;
   }
   const thisNav = ++navGeneration;
-  const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','my-team','force-password'];
+  const pages = ['home','benefits','auth','space','manager','training','live-training','entrenamientos','missions','profile','admin','announcements','payments','events','my-team','force-password'];
   if (!pages.includes(p)) p = 'home';
   if (p === 'events' && typeof ensureEventsPage === 'function') ensureEventsPage();
   if (p === 'force-password' && !session) p = 'auth';
@@ -1400,11 +1411,11 @@ function nav(p, push = true) {
     return;
   }
   if (session && p === 'space' && profile?.role === 'manager') p = 'manager';
-  let redirectedInternalLiveTraining = false;
-  if (session && p === 'live-training' && ['admin','manager'].includes(profile?.role) && !pendingLiveTrainingAutoStart?.id) {
-    if (profile.role === 'admin') { adminView = 'live_trainings'; p = 'admin'; }
-    else { window.grayxonPendingManagerView = 'training'; p = 'manager'; }
-    redirectedInternalLiveTraining = true;
+  if (session && p === 'live-training' && ['admin','manager'].includes(profile?.role) && !pendingLiveTrainingAutoStart?.id) p = 'entrenamientos';
+  if (p === 'entrenamientos') {
+    if(!session) p='auth';
+    else if(!['admin','manager'].includes(profile?.role)) p='space';
+    else ensureLiveTrainingManagementPage();
   }
   if (p === 'manager') { managerView = window.grayxonPendingManagerView || 'dashboard'; window.grayxonPendingManagerView = null; }
   if (p === 'live-training') ensureLiveTrainingPage();
@@ -1417,9 +1428,7 @@ function nav(p, push = true) {
   // reconstruirlo aquí y volver a reemplazarlo al entrar en el template.
   if (p === 'live-training') { const se=$('#space'); if(se){se.hidden=true;se.classList.add('hidden');se.style.setProperty('display','none','important');} document.body.classList.add('grayxon-live-training-active'); }
   const closingCreatorDeliveries = window.grayxonPrepareCreatorDeliveriesNavigation?.() === true;
-  if (redirectedInternalLiveTraining) {
-    history.replaceState({page:p, gxPortalNav:true, from:'live-training'}, '', `${window.location.pathname}${window.location.search}#${p}`);
-  } else if (closingCreatorDeliveries) {
+  if (closingCreatorDeliveries) {
     const url = p === 'home'
       ? `${window.location.pathname}${window.location.search}`
       : `${window.location.pathname}${window.location.search}#${p}`;
@@ -1589,12 +1598,8 @@ if(!window.__gxInternalAgendaItemBound){
     const type=button.dataset.gxInternalAgendaType,id=button.dataset.gxInternalAgendaId,eventId=button.dataset.gxInternalAgendaEvent;
     if(type==='training'){
       // La agenda interna siempre abre la gestión; desde allí se ingresa a la sala LIVE.
-      if(profile?.role==='admin'){
-        adminView='live_trainings';
-        nav('admin');
-      }else if(profile?.role==='manager'){
-        window.grayxonPendingManagerView='training';
-        nav('manager');
+      if(profile?.role==='admin'||profile?.role==='manager'){
+        nav('entrenamientos');
       }else{
         nav('live-training');
       }
@@ -1739,6 +1744,10 @@ async function render(){
   if(current==='manager')await managerTpl();
   if(current==='training')await trainingTpl();
   if(current==='live-training')await liveTrainingTpl();
+  if(current==='entrenamientos'){
+    const page=ensureLiveTrainingManagementPage();
+    page.innerHTML=await liveTrainingManagementTpl(profile?.role||'manager',false);
+  }
   if(current==='missions')await missionsTpl();
   if(current==='profile'){ $('#profile').innerHTML=await profileTpl(); }
   if(current==='my-team' && typeof window.grayxonRenderMyTeam==='function') await window.grayxonRenderMyTeam();
@@ -5462,7 +5471,7 @@ async function managerTpl(){
   else if(managerView==='training') managerContent=`${pageHeader('Entrenamientos en vivo','Consulta y gestiona las sesiones LIVE de la agencia.')}<section class="manager-training-fullpage">${trainingManagement}</section>`;
   else managerContent=dashboardMarkup;
   $('#manager').innerHTML=`<div class="manager-page">${managerContent}${managerAccessSource}</div>`;
-  $$('[data-manager-view]').forEach(b=>b.onclick=async()=>{if(b.dataset.busy==='1')return;b.dataset.busy='1';const next=b.dataset.managerView;if(next==='announcements'){nav('announcements');return;}managerView=next;await managerTpl();window.scrollTo(0,0);});
+  $('[data-manager-view]').forEach(b=>b.onclick=async()=>{if(b.dataset.busy==='1')return;b.dataset.busy='1';const next=b.dataset.managerView;if(next==='announcements'){nav('announcements');return;}if(next==='training'){nav('entrenamientos');return;}managerView=next;await managerTpl();window.scrollTo(0,0);});
   $('#managerCreatorSearch')?.addEventListener('input',e=>{
     const q=(e.target.value||'').trim().toLowerCase();
     let visible=0;
@@ -6272,12 +6281,11 @@ async function adminTpl(c) {
     ['users','👥','Todos los usuarios','Administra todas las cuentas, incluidos creadores, managers y administradores.'],
     ['teams','🧩','Equipos y managers','Gestiona equipos y responsables.'],
     ['manager_tasks','📋','Asignar tareas','Organiza las tareas de los managers.'],
-    ['live_trainings','📡','Entrenamientos en vivo','Gestiona las sesiones LIVE de la agencia.'],
     ['formation','🎓','Formación','Administra módulos, lecciones y videos.'],
     ['payments','💸','Pagos','Registra pagos para usuarios y beneficiarios externos.'],
     ['contracts','📄','Contratos','Genera y administra contratos desde plantillas.']
   ];
-  const accessSource='<div class="gx-internal-access-source" hidden>'+adminSections.map(([id,icon,title])=>'<button type="button" data-admin="'+id+'"><span class="admin-dashboard-card-icon">'+icon+'</span><span class="admin-dashboard-card-copy"><strong>'+esc(title)+'</strong></span></button>').join('')+'<button type="button" data-page="announcements"><span class="admin-dashboard-card-icon">📣</span><span class="admin-dashboard-card-copy"><strong>Centro de comunicados</strong></span></button><button type="button" data-page="events"><span class="admin-dashboard-card-icon">🎉</span><span class="admin-dashboard-card-copy"><strong>Eventos Matrix</strong></span></button></div>';
+  const accessSource='<div class="gx-internal-access-source" hidden>'+adminSections.map(([id,icon,title])=>'<button type="button" data-admin="'+id+'"><span class="admin-dashboard-card-icon">'+icon+'</span><span class="admin-dashboard-card-copy"><strong>'+esc(title)+'</strong></span></button>').join('')+'<button type="button" data-page="entrenamientos"><span class="admin-dashboard-card-icon">🎥</span><span class="admin-dashboard-card-copy"><strong>Entrenamientos en vivo</strong></span></button><button type="button" data-page="announcements"><span class="admin-dashboard-card-icon">📣</span><span class="admin-dashboard-card-copy"><strong>Centro de comunicados</strong></span></button><button type="button" data-page="events"><span class="admin-dashboard-card-icon">🎉</span><span class="admin-dashboard-card-copy"><strong>Eventos Matrix</strong></span></button></div>';
   let body = '';
   if (adminView === 'dashboard') {
     body = await gxAdminDashboardSummary();
@@ -7403,7 +7411,7 @@ function updateHeaderAccessUI(){
   const backBar=document.getElementById('gxInternalBackBar'),backButton=document.getElementById('gxInternalBackButton'),backTitle=document.getElementById('gxInternalBackTitle');
   const isDashboard=profile?.role==='admin'?(current==='admin'&&adminView==='dashboard'):profile?.role==='manager'?(current==='manager'&&managerView==='dashboard'):true;
   if(backBar)backBar.hidden=true;
-  if(backTitle)backTitle.textContent=current==='admin'?(adminView==='users'?'Usuarios':adminView==='teams'?'Equipos y managers':adminView==='manager_tasks'?'Tareas de managers':adminView==='live_trainings'?'Entrenamientos en vivo':adminView==='formation'?'Formación':adminView==='payments'?'Pagos':adminView==='benefits'?'Beneficios y requisitos':adminView==='app_identity'?'Identidad de la app':'Contenido del sitio'):current==='manager'?(managerView==='creators'?'Mis creadores':managerView==='tasks'?'Tareas asignadas':managerView==='training'?'Entrenamientos en vivo':'Centro de comunicados'):current==='announcements'?'Centro de comunicados':current==='payments'?'Pagos':current==='events'?'Eventos':current==='profile'?'Perfil':current==='training'?'Formación':current==='missions'?'Misiones':current==='live-training'?'Entrenamiento en vivo':'';
+  if(backTitle)backTitle.textContent=current==='entrenamientos'?'Entrenamientos en vivo':current==='admin'?(adminView==='users'?'Usuarios':adminView==='teams'?'Equipos y managers':adminView==='manager_tasks'?'Tareas de managers':adminView==='live_trainings'?'Entrenamientos en vivo':adminView==='formation'?'Formación':adminView==='payments'?'Pagos':adminView==='benefits'?'Beneficios y requisitos':adminView==='app_identity'?'Identidad de la app':'Contenido del sitio'):current==='manager'?(managerView==='creators'?'Mis creadores':managerView==='tasks'?'Tareas asignadas':managerView==='training'?'Entrenamientos en vivo':'Centro de comunicados'):current==='announcements'?'Centro de comunicados':current==='payments'?'Pagos':current==='events'?'Eventos':current==='profile'?'Perfil':current==='training'?'Formación':current==='missions'?'Misiones':current==='live-training'?'Entrenamiento en vivo':'';
   if(backButton&&!backButton.dataset.bound){backButton.dataset.bound='1';backButton.addEventListener('click',()=>{if(typeof window.grayxonInternalBackAction==='function')window.grayxonInternalBackAction();else if(typeof window.grayxonNavigateToDashboard==='function')window.grayxonNavigateToDashboard();});}
   window.grayxonRefreshInternalChrome=updateHeaderAccessUI;
   if(isInternalSession&&typeof window.grayxonSyncInternalMenu==='function')window.grayxonSyncInternalMenu(profile.role);
