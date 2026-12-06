@@ -9048,7 +9048,7 @@ function gxLoadCreatorRecentAnnouncements(){
       };
       host.innerHTML=visible.map((a,i)=>{
         const tag=String(a.label||'').trim();
-        const body=String(a.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
+        const body=String(a.body||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
         const category=/formaci|capacit|aprend/i.test(tag)?'gx-tag-training':/evento|battle|liga/i.test(tag)?'gx-tag-event':/recordatorio|urgente|aviso/i.test(tag)?'gx-tag-reminder':'gx-tag-general';
         const layout=i===0?'gx-announcement-featured':'gx-announcement-compact';
         return `<button type="button" class="gx-recent-announcement-card ${layout} ${category}" data-gx-announcement-open="${gxAnnouncementEsc(a.id)}"><span class="gx-recent-announcement-meta">${tag?`<span class="gx-recent-announcement-tag">${gxAnnouncementEsc(tag)}</span>`:''}<span class="gx-recent-announcement-age">${age(a.created_at)}</span></span><h3>${gxAnnouncementEsc(a.title||'Comunicado Grayxon')}</h3><p>${gxAnnouncementEsc(body||'Conoce las novedades y avisos de Grayxon.')}</p></button>`;
