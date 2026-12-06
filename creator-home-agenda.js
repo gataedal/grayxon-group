@@ -221,8 +221,20 @@ function renderAnnouncements(host,items){
 }
 let announcementRequest=null;
 window.gxLoadCreatorRecentAnnouncements=async function(){
- const host=document.getElementById('gxCreatorRecentAnnouncements'),uid=session?.user?.id;
- if(!host||!uid||profile?.role!=='creator')return;
+ const uid=session?.user?.id;
+ if(!uid||profile?.role!=='creator')return;
+ const getHost=()=>document.getElementById('gxCreatorRecentAnnouncements');
+ const waitForHost=(ms=8000)=>new Promise(resolve=>{
+  const current=getHost();if(current?.isConnected){resolve(current);return;}
+  const root=document.documentElement;if(!root){resolve(null);return;}
+  let settled=false,timer=null;
+  const observer=new MutationObserver(()=>{const live=getHost();if(live?.isConnected)finish(live);});
+  const finish=live=>{if(settled)return;settled=true;observer.disconnect();if(timer)clearTimeout(timer);resolve(live?.isConnected?live:null);};
+  observer.observe(root,{childList:true,subtree:true});
+  timer=setTimeout(()=>finish(getHost()),ms);
+ });
+ let host=await waitForHost();
+ if(!host)return;
  if(typeof gxCreatorRecentAnnouncementsStyles==='function')gxCreatorRecentAnnouncementsStyles();
  if(!document.getElementById('gx-creator-announcement-two-style')){const st=document.createElement('style');st.id='gx-creator-announcement-two-style';st.textContent=`.gx-recent-announcements-track{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)!important;grid-template-rows:repeat(2,minmax(108px,1fr))!important}.gx-recent-announcement-card.gx-announcement-featured{grid-column:1!important;grid-row:1/span 2!important}.gx-recent-announcement-card.gx-announcement-compact{grid-column:2!important}#space .gx-recent-announcements h2.gx-announcement-section-heading,#space .gx-recent-announcements h3.gx-announcement-section-heading{box-sizing:border-box!important;margin:0!important;padding:0!important;font-family:inherit!important;font-size:18px!important;font-weight:850!important;line-height:1.25!important;letter-spacing:-.025em!important;text-align:left!important;text-transform:none!important;white-space:normal!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:0!important;max-width:100%!important;width:auto!important;min-width:0!important;transform:none!important;rotate:none!important;position:static!important;top:auto!important;left:auto!important;float:none!important}#space .gx-recent-announcements .gx-announcement-section-heading>span{box-sizing:border-box!important;position:static!important;inset:auto!important;display:inline!important;float:none!important;width:auto!important;height:auto!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;transform:none!important;writing-mode:horizontal-tb!important;text-orientation:mixed!important;white-space:normal!important;text-align:left!important;font-family:inherit!important;font-size:inherit!important;font-weight:inherit!important;line-height:inherit!important;letter-spacing:inherit!important;text-transform:none!important}.gx-recent-announcements .gx-announcement-section-heading:before,.gx-recent-announcements .gx-announcement-section-heading:after{content:none!important;display:none!important}.gx-announcement-megaphone{color:#c5c9d0!important}
 #space .gx-recent-announcements h2.gx-announcement-section-heading{white-space:nowrap!important;flex-wrap:nowrap!important;gap:9px!important}
@@ -253,7 +265,9 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
    if(error)throw error;
    const visible=(data||[]).filter(a=>a.target_type==='agency'?true:a.target_type==='managers'?false:(a.announcement_teams||[]).some(t=>t.team_id===profile?.team_id)).slice(0,3);
    const items=visible.map(a=>{const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));return {id:a.id,title:a.title,body:a.body,target_type:a.target_type,created_at:a.created_at,label:a.label,imagePath:file?.storage_path||null,imageUrl:null,imageExpiresAt:0};});
-   if(!host.isConnected||session?.user?.id!==uid)return;
+   host=getHost();
+   if(!host?.isConnected)host=await waitForHost();
+   if(!host?.isConnected||session?.user?.id!==uid)return;
    const prior=readAnnouncementCache(uid);
    items.forEach(item=>{const old=prior?.items?.find(x=>String(x.id)===String(item.id));if(old&&old.imagePath===item.imagePath&&old.imageExpiresAt>Date.now()+15000){item.imageUrl=old.imageUrl;item.imageExpiresAt=old.imageExpiresAt;}});
    writeAnnouncementCache(uid,items);
@@ -264,16 +278,18 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
      const {data:urlData,error:urlError}=await sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(item.imagePath,3600,{download:false});
      if(urlError||!urlData?.signedUrl)return;
      item.imageUrl=urlData.signedUrl;item.imageExpiresAt=Date.now()+3480000;
-     const card=host.querySelector('[data-gx-announcement-open="'+CSS.escape(String(item.id))+'"]');
+     const liveHost=getHost();
+     const card=liveHost?.isConnected?liveHost.querySelector('[data-gx-announcement-open="'+CSS.escape(String(item.id))+'"]'):null;
      if(card&&!card.querySelector('img')){const img=document.createElement('img');img.src=item.imageUrl;img.alt='';img.loading='eager';img.fetchPriority='high';img.decoding='async';card.prepend(img);}
     }catch(imageError){console.warn('Imagen de comunicado:',imageError?.message||imageError);}
    }));
    writeAnnouncementCache(uid,items);
-  }catch(error){console.warn('Comunicados recientes del dashboard:',error);if(!cached?.items?.length&&host.isConnected)host.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora.</div>';}
+  }catch(error){console.warn('Comunicados recientes del dashboard:',error);const liveHost=getHost();if(!cached?.items?.length&&liveHost?.isConnected)liveHost.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora.</div>';}
   finally{announcementRequest=null;}
  })();
  return announcementRequest;
 };
+window.dispatchEvent(new Event('gx:creator-announcements-loader-ready'));
 
 const start=()=>{ensureStyles();bindAgendaRealtime();const space=document.getElementById('space');if(space){const observer=new MutationObserver(()=>refreshAgenda());observer.observe(space,{childList:true});}refreshAgenda();};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
