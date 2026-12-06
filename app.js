@@ -7693,7 +7693,7 @@ function bind() {
     if(error){toast(error.message);liveHistoryDeleteSelected.disabled=false;return;}
     toast(ids.length+' entrenamientos eliminados ✓');render();
   });
-  $('[data-view-scheduled-training]').forEach(b=>b.onclick=()=>openScheduledLiveTraining(b.dataset.viewScheduledTraining));
+  $$('[data-view-scheduled-training]').forEach(b=>b.onclick=()=>openScheduledLiveTraining(b.dataset.viewScheduledTraining));
   $$('[data-open-live-training]').forEach(b=>b.onclick=()=>{pendingLiveTrainingAutoStart={id:b.dataset.openLiveTraining};nav('live-training');});
   // Account menu is wired once globally below. Do not bind it here on every render.
   const saveProfileBtn = $('#saveProfile');
