@@ -1725,6 +1725,62 @@ function ensureInternalDashboardStyles(){
     @media(max-width:900px){.gx-internal-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:620px){.gx-internal-dashboard{gap:14px}.gx-internal-stat-card{min-height:108px;padding:14px}.gx-internal-stat-card strong{font-size:28px}.gx-internal-dashboard-columns{grid-template-columns:1fr}.gx-internal-activity-card{padding:15px}}
   `;
+  style.textContent += `
+  /* Restauración visual aprobada para gestión de entrenamientos LIVE */
+  .live-training-management{width:100%;max-width:none;gap:18px;padding:0;background:transparent;border:0;box-shadow:none}
+  .live-training-management-head{align-items:center;padding:0 0 8px;border:0}
+  .gx-live-training-section-kicker{font-size:12px;font-weight:750;letter-spacing:.16em;color:#aeb7c4;text-transform:uppercase}
+  .live-training-management-head h2,.live-training-management-head p{display:none}
+  .live-training-management-actions{margin-left:auto}
+  .live-training-management-actions #newLiveTraining{min-height:44px;padding:0 20px;border:1px solid rgba(37,244,238,.55);border-radius:12px;background:linear-gradient(135deg,#25c9c5,#168f98);color:#041316;font-weight:800;box-shadow:0 8px 22px rgba(37,244,238,.12)}
+  .live-training-management-grid{gap:14px}
+  .live-training-stat{min-height:100px;border-radius:17px;background:linear-gradient(145deg,#171a1e,#111317);border-color:rgba(255,255,255,.11)}
+  .live-training-stat span{color:#aab3bf}
+  .live-training-section{margin-top:2px}
+  .live-training-history{border-color:rgba(37,201,197,.28);border-radius:16px;background:linear-gradient(145deg,rgba(25,30,34,.96),rgba(15,18,22,.96))}
+  .live-training-upcoming{border-color:rgba(37,201,197,.42)}
+  .live-training-history>summary{min-height:64px;padding:17px 19px}
+  .live-training-history-title{font-size:14px}
+  .live-training-history-meta{color:#aeb8c4}
+  .live-training-history[open]>summary{border-bottom:1px solid rgba(255,255,255,.07)}
+  .live-training-history-panel{padding:14px 16px 17px}
+  .live-training-history-panel>.list{gap:12px}
+  .live-training-row{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:17px;border:1px solid rgba(255,255,255,.1);border-left:3px solid var(--history-accent,#25c9c5);border-radius:15px;background:linear-gradient(135deg,#191d22,#111419)}
+  .live-training-row-main b{font-size:15px}
+  .live-training-row-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;width:100%;justify-content:stretch}
+  .live-training-row-actions button{min-height:40px;border-radius:10px;font-weight:750}
+  .live-training-row-actions button[data-start-live-training]{grid-column:1/-1;background:#25c9c5;border-color:#25c9c5;color:#061719}
+  .live-training-row-actions button[data-reschedule-live-training]{background:rgba(185,154,239,.15);border-color:rgba(185,154,239,.55);color:#d8c5ff}
+  .live-training-row-actions button[data-cancel-live-training]{background:rgba(242,155,87,.14);border-color:rgba(242,155,87,.48);color:#ffc18f}
+  .live-training-row-actions button[data-delete-live-training]{background:rgba(239,91,103,.13);border-color:rgba(239,91,103,.5);color:#ff9da5}
+  .live-training-history-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding:12px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.025)}
+  .live-training-history-toolbar button{margin-left:auto;border:1px solid rgba(239,91,103,.45);background:rgba(239,91,103,.13);color:#ff9da5;border-radius:10px;padding:9px 13px}
+  .live-training-history-toolbar button:disabled{opacity:.4;cursor:not-allowed}
+  .live-training-create-modal{width:min(760px,calc(100vw - 28px));padding:clamp(18px,3vw,30px);border:1px solid rgba(37,201,197,.28);background:#101317}
+  .live-training-create-header{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:4px}
+  .live-training-create-header button{min-width:112px;min-height:42px;border-radius:11px;font-weight:800}
+  .live-training-close-button{background:#242a31;border:1px solid rgba(255,255,255,.18);color:#e9edf2}
+  .live-training-save-button{background:linear-gradient(135deg,#25c9c5,#168f98);border:1px solid #25c9c5;color:#041316}
+  .live-training-audience-field{position:relative}
+  .live-training-audience-control{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:48px;padding:9px 11px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:#171b20}
+  .live-training-audience-control:focus-within{border-color:rgba(37,201,197,.7);box-shadow:0 0 0 3px rgba(37,201,197,.09)}
+  .live-training-audience-chips{display:flex;flex-wrap:wrap;gap:7px}
+  .live-training-audience-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid rgba(37,201,197,.3);border-radius:9px;background:rgba(37,201,197,.1);color:#d9f7f5;font-size:12px}
+  .live-training-audience-chip small{color:#9daab5}
+  .live-training-audience-chip button{border:0;background:transparent;color:inherit;font-size:17px;line-height:1;cursor:pointer}
+  .live-training-audience-chip.is-team{border-color:rgba(185,154,239,.4);background:rgba(185,154,239,.12)}
+  .live-training-audience-chip.is-all{border-color:rgba(37,201,197,.5)}
+  .live-training-audience-control>input{flex:1;min-width:150px;width:auto;border:0!important;outline:0!important;background:transparent!important;box-shadow:none!important;color:#f2f5f7}
+  .live-training-audience-options{position:absolute;z-index:30;top:calc(100% + 7px);left:0;right:0;max-height:300px;overflow:auto;padding:8px;border:1px solid rgba(255,255,255,.13);border-radius:13px;background:#171b20;box-shadow:0 18px 45px rgba(0,0,0,.45)}
+  .live-training-audience-options[hidden]{display:none!important}
+  .live-training-audience-section{padding:10px 9px 6px;color:#8f9ba8;font-size:10px;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+  .live-training-audience-option{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:11px 10px;border:0;border-radius:9px;background:transparent;color:#edf1f5;text-align:left;cursor:pointer}
+  .live-training-audience-option:hover{background:rgba(37,201,197,.09)}
+  .live-training-audience-option small{display:block;margin-top:3px;color:#8f9ba8;font-size:11px}
+  .live-training-audience-option-mark{color:#25c9c5;font-size:18px;font-weight:800}
+  .live-training-audience-empty{padding:16px;color:#9ba5b1;text-align:center;font-size:12px}
+  @media(max-width:640px){.live-training-management-grid{gap:8px}.live-training-stat{min-height:82px;padding:13px 10px}.live-training-row-actions{grid-template-columns:1fr 1fr}.live-training-row-actions button[data-start-live-training]{grid-column:1/-1}.live-training-history-panel{padding:12px}.live-training-create-header button{flex:1}.live-training-audience-options{max-height:240px}}
+  `;
   if(!style.isConnected)document.head.appendChild(style);
 }
 
@@ -6191,8 +6247,8 @@ async function liveTrainingManagementTpl(role='manager',collapsible=false){
   const activeHtml=active?`<div class="live-training-row"><div class="live-training-row-main"><b>${esc(active.title)}</b><div class="muted small">EN VIVO · ${esc(active.instructor_name)} · Inició ${formatDateTime(active.started_at)} · ${countParticipants(active)} participantes · ${esc(audienceLabel(active))}${canViewAssigned(active)?' · ASIGNADO A TI':''}</div></div><div class="live-training-row-actions"><button class="primary small" data-open-live-training="${active.id}">🎥 Abrir entrenamiento</button>${canOwn(active)?`<button class="secondary small danger" data-finish-live-training="${active.id}">■ Finalizar</button>`:''}</div></div>`:'<div class="item"><p class="muted small" style="margin:0">No hay ningún entrenamiento EN VIVO.</p></div>';
   const cancelledHtml=cancelled.length?cancelled.slice(0,20).map(t=>`<div class="live-training-row"><div class="live-training-row-main"><b>${esc(t.title)}</b><div class="muted small">CANCELADO · ${formatDateTime(t.scheduled_at||t.created_at)} · ${esc(t.instructor_name)}</div></div><div class="live-training-row-actions">${role==='admin'?`<button class="secondary small danger" data-delete-live-training="${t.id}">Eliminar</button>`:''}</div></div>`).join(''):'';
   const upcomingCount=(active?1:0)+scheduled.length;
-  const content=`<div class="live-training-management"><div class="live-training-management-head"><div><div class="eyebrow">GRAYXON · ENTRENAMIENTOS</div><h2>Entrenamientos en vivo</h2><p class="muted small">Aquí se gestionan únicamente los entrenamientos LIVE. La Formación contiene los módulos y lecciones.</p></div><div class="live-training-management-actions"><button class="primary" id="newLiveTraining">+ Crear entrenamiento</button></div></div><div class="live-training-management-grid"><div class="live-training-stat"><strong>${active?'1':'0'}</strong><span>EN VIVO</span></div><div class="live-training-stat"><strong>${scheduled.length}</strong><span>PROGRAMADOS</span></div><div class="live-training-stat"><strong>${finished.length}</strong><span>FINALIZADOS</span></div></div><section class="live-training-section live-training-upcoming-section"><details class="live-training-history live-training-upcoming"><summary><span class="live-training-history-title">Entrenamiento actual / próximos</span><span class="live-training-history-meta">${upcomingCount} sesiones <span class="live-training-history-chevron">›</span></span></summary><div class="live-training-history-panel"><div class="list">${activeHtml}${scheduledHtml}</div></div></details></section><section class="live-training-section live-training-history-section"><details class="live-training-history"><summary><span class="live-training-history-title">Historial de entrenamientos</span><span class="live-training-history-meta">${finished.length} sesiones <span class="live-training-history-chevron">›</span></span></summary><div class="live-training-history-panel">${role==='admin'&&finished.length?`<div class="live-training-history-toolbar"><label class="live-training-history-select-all"><input type="checkbox" id="selectAllLiveHistory"> Seleccionar todos</label><span class="live-training-history-selected-count" id="liveHistorySelectedCount">0 seleccionados</span><button type="button" id="deleteSelectedLiveHistory" disabled>Eliminar seleccionados</button></div>`:''}<div class="list">${historyHtml}</div></div></details></section>${cancelledHtml?`<section class="live-training-section live-training-cancelled-section"><div class="live-training-section-heading"><div><span class="live-training-section-kicker">SESIONES ANULADAS</span><h3>Cancelados</h3></div></div><div class="list">${cancelledHtml}</div></section>`:''}</div>`;
-  if(!collapsible)return `<div class="card live-training-management">${content}</div>`;
+  const content=`<div class="live-training-management"><div class="live-training-management-head"><div><div class="gx-live-training-section-kicker">GRAYXON - ENTRENAMIENTOS EN VIVO</div></div><div class="live-training-management-actions"><button class="primary" id="newLiveTraining">+ Crear entrenamiento</button></div></div><div class="live-training-management-grid"><div class="live-training-stat"><strong>${active?'1':'0'}</strong><span>EN VIVO</span></div><div class="live-training-stat"><strong>${scheduled.length}</strong><span>PROGRAMADOS</span></div><div class="live-training-stat"><strong>${finished.length}</strong><span>FINALIZADOS</span></div></div><section class="live-training-section live-training-upcoming-section"><details class="live-training-history live-training-upcoming" open><summary><span class="live-training-history-title">Entrenamiento actual / próximos</span><span class="live-training-history-meta">${upcomingCount} sesiones <span class="live-training-history-chevron">›</span></span></summary><div class="live-training-history-panel"><div class="list">${activeHtml}${scheduledHtml}</div></div></details></section><section class="live-training-section live-training-history-section"><details class="live-training-history"><summary><span class="live-training-history-title">Historial de entrenamientos</span><span class="live-training-history-meta">${finished.length} sesiones <span class="live-training-history-chevron">›</span></span></summary><div class="live-training-history-panel">${role==='admin'&&finished.length?`<div class="live-training-history-toolbar"><label class="live-training-history-select-all"><input type="checkbox" id="selectAllLiveHistory"> Seleccionar todos</label><span class="live-training-history-selected-count" id="liveHistorySelectedCount">0 seleccionados</span><button type="button" id="deleteSelectedLiveHistory" disabled>Eliminar seleccionados</button></div>`:''}<div class="list">${historyHtml}</div></div></details></section>${cancelledHtml?`<section class="live-training-section live-training-cancelled-section"><div class="live-training-section-heading"><div><span class="live-training-section-kicker">SESIONES ANULADAS</span><h3>Cancelados</h3></div></div><div class="list">${cancelledHtml}</div></section>`:''}</div>`;
+  if(!collapsible)return `<div class="live-training-management">${content}</div>`;
   return `<div class="card grayxon-manager-accordion"><button type="button" class="grayxon-manager-accordion-toggle" id="toggleManagerTraining" aria-expanded="false"><span class="grayxon-manager-accordion-toggle-main"><span class="grayxon-manager-accordion-icon">🎥</span><span class="grayxon-manager-accordion-copy"><strong>Entrenamientos en vivo</strong><small>Crea, consulta y gestiona entrenamientos LIVE de tu equipo.</small></span></span><span class="grayxon-manager-accordion-meta"><b>${active?'EN VIVO':`${scheduled.length} programados`}</b><span class="grayxon-manager-accordion-chevron"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></span></button><div id="managerTrainingPanel" class="grayxon-manager-accordion-panel hidden">${content}</div></div>`;
 }
 function gxInternalTodayRange(){
