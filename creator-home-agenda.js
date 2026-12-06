@@ -221,10 +221,23 @@ function renderAnnouncements(host,items){
 }
 let announcementRequest=null;
 window.gxLoadCreatorRecentAnnouncements=async function(){
+ const debugAnnouncements=new URLSearchParams(window.location.search).get('gxAnnouncementsDebug')==='1';
+ const diag=(phase,detail='')=>{
+  const message='[Grayxon announcements] '+phase+(detail?' · '+detail:'');
+  console.info(message);
+  if(!debugAnnouncements)return;
+  const target=document.getElementById('gxCreatorRecentAnnouncements');
+  if(!target)return;
+  let status=target.querySelector('[data-gx-announcement-debug]');
+  if(!status){status=document.createElement('div');status.dataset.gxAnnouncementDebug='1';status.style.cssText='margin-top:10px;padding:8px 10px;border:1px dashed #36b9c5;border-radius:9px;color:#9cecf0;font:11px/1.4 monospace;overflow-wrap:anywhere;';target.appendChild(status);}
+  status.textContent='Diagnóstico comunicados: '+phase+(detail?' · '+detail:'');
+ };
+ try{
  const uid=session?.user?.id;
  const creatorContext=profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session');
- if(!uid||!creatorContext)return;
  const getHost=()=>document.getElementById('gxCreatorRecentAnnouncements');
+ diag('invocado','sesión='+Boolean(uid)+'; perfil='+String(profile?.role||'sin perfil')+'; clase='+document.body.classList.contains('grayxon-creator-session'));
+ if(!uid||!creatorContext){diag('salida inicial',!uid?'no hay uid de sesión':'no se reconoce contexto creador');return;}
  const waitForHost=(ms=8000)=>new Promise(resolve=>{
   const current=getHost();if(current?.isConnected){resolve(current);return;}
   const root=document.documentElement;if(!root){resolve(null);return;}
@@ -234,8 +247,10 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
   observer.observe(root,{childList:true,subtree:true});
   timer=setTimeout(()=>finish(getHost()),ms);
  });
+ diag('esperando contenedor');
  let host=await waitForHost();
- if(!host)return;
+ if(!host){diag('salida','el contenedor no apareció en 8 segundos');return;}
+ diag('contenedor encontrado');
  if(typeof gxCreatorRecentAnnouncementsStyles==='function')gxCreatorRecentAnnouncementsStyles();
  if(!document.getElementById('gx-creator-announcement-two-style')){const st=document.createElement('style');st.id='gx-creator-announcement-two-style';st.textContent=`.gx-recent-announcements-track{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr)!important;grid-template-rows:repeat(2,minmax(108px,1fr))!important}.gx-recent-announcement-card.gx-announcement-featured{grid-column:1!important;grid-row:1/span 2!important}.gx-recent-announcement-card.gx-announcement-compact{grid-column:2!important}#space .gx-recent-announcements h2.gx-announcement-section-heading,#space .gx-recent-announcements h3.gx-announcement-section-heading{box-sizing:border-box!important;margin:0!important;padding:0!important;font-family:inherit!important;font-size:18px!important;font-weight:850!important;line-height:1.25!important;letter-spacing:-.025em!important;text-align:left!important;text-transform:none!important;white-space:normal!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;gap:0!important;max-width:100%!important;width:auto!important;min-width:0!important;transform:none!important;rotate:none!important;position:static!important;top:auto!important;left:auto!important;float:none!important}#space .gx-recent-announcements .gx-announcement-section-heading>span{box-sizing:border-box!important;position:static!important;inset:auto!important;display:inline!important;float:none!important;width:auto!important;height:auto!important;min-width:0!important;max-width:100%!important;margin:0!important;padding:0!important;transform:none!important;writing-mode:horizontal-tb!important;text-orientation:mixed!important;white-space:normal!important;text-align:left!important;font-family:inherit!important;font-size:inherit!important;font-weight:inherit!important;line-height:inherit!important;letter-spacing:inherit!important;text-transform:none!important}.gx-recent-announcements .gx-announcement-section-heading:before,.gx-recent-announcements .gx-announcement-section-heading:after{content:none!important;display:none!important}.gx-announcement-megaphone{color:#c5c9d0!important}
 #space .gx-recent-announcements h2.gx-announcement-section-heading{white-space:nowrap!important;flex-wrap:nowrap!important;gap:9px!important}
@@ -254,26 +269,31 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
   if(!section.dataset.gxBound){section.dataset.gxBound='1';section.addEventListener('click',e=>{if(e.target.closest('[data-gx-announcements-all]')||e.target.closest('[data-gx-announcement-open]'))nav('announcements');});}
  }
  const cached=readAnnouncementCache(uid);
+ diag('caché',cached?'items='+cached.items.length+'; edad='+Math.max(0,Math.round((Date.now()-Number(cached.savedAt||0))/1000))+'s':'sin caché');
  if(cached?.items?.length)renderAnnouncements(host,cached.items);
  const cacheFresh=!!cached&&Date.now()-cached.savedAt<ANNOUNCEMENT_CACHE_TTL;
  const cachedImagesReady=!!cached?.items?.every(item=>Object.prototype.hasOwnProperty.call(item,'imagePath')&&(!item.imagePath||(item.imageUrl&&Number(item.imageExpiresAt||0)>Date.now()+15000)));
  // Un caché antiguo sin metadatos de imagen no puede impedir que consultemos los adjuntos actuales.
- if(cacheFresh&&cached?.items?.length>=3&&cachedImagesReady)return;
- if(announcementRequest)return announcementRequest;
+ if(cacheFresh&&cached?.items?.length>=3&&cachedImagesReady){diag('finalizado','caché vigente; tarjetas='+cached.items.length);return;}
+ if(announcementRequest){diag('esperando solicitud compartida','hay una consulta en curso');return announcementRequest;}
  announcementRequest=(async()=>{
   try{
+   diag('consultando Supabase','tabla announcements');
    const query=sb.from('announcements').select('id,title,body,target_type,created_at,label,announcement_teams(team_id),announcement_attachments(id,file_name,mime_type,storage_path)').order('created_at',{ascending:false}).limit(60);
    const {data,error}=await Promise.race([query,new Promise((_,reject)=>setTimeout(()=>reject(new Error('La consulta de comunicados tardó más de 12 segundos.')),12000))]);
    if(error)throw error;
+   diag('consulta completada','filas='+((data||[]).length));
    const visible=(data||[]).filter(a=>a.target_type==='agency'?true:a.target_type==='managers'?false:(a.announcement_teams||[]).some(t=>t.team_id===profile?.team_id)).slice(0,3);
+   diag('filtro aplicado','visibles='+visible.length+'; team_id='+String(profile?.team_id||'sin team_id'));
    const items=visible.map(a=>{const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));return {id:a.id,title:a.title,body:a.body,target_type:a.target_type,created_at:a.created_at,label:a.label,imagePath:file?.storage_path||null,imageUrl:null,imageExpiresAt:0};});
    host=getHost();
    if(!host?.isConnected)host=await waitForHost();
-   if(!host?.isConnected||session?.user?.id!==uid)return;
+   if(!host?.isConnected||session?.user?.id!==uid){diag('salida antes de renderizar',!host?.isConnected?'el contenedor no está conectado tras la consulta':'la sesión cambió durante la consulta');return;}
    const prior=readAnnouncementCache(uid);
    items.forEach(item=>{const old=prior?.items?.find(x=>String(x.id)===String(item.id));if(old&&old.imagePath===item.imagePath&&old.imageExpiresAt>Date.now()+15000){item.imageUrl=old.imageUrl;item.imageExpiresAt=old.imageExpiresAt;}});
    writeAnnouncementCache(uid,items);
    renderAnnouncements(host,items);
+   diag('renderizado','tarjetas='+items.length);
    const pendingImages=items.filter(item=>item.imagePath&&!(item.imageUrl&&item.imageExpiresAt>Date.now()+15000));
    await Promise.all(pendingImages.map(async item=>{
     try{
@@ -286,10 +306,11 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
     }catch(imageError){console.warn('Imagen de comunicado:',imageError?.message||imageError);}
    }));
    writeAnnouncementCache(uid,items);
-  }catch(error){console.warn('Comunicados recientes del dashboard:',error);const liveHost=getHost();if(!cached?.items?.length&&liveHost?.isConnected)liveHost.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora.</div>';}
-  finally{announcementRequest=null;}
+  }catch(error){diag('error',error?.message||String(error));console.warn('Comunicados recientes del dashboard:',error);const liveHost=getHost();if(!cached?.items?.length&&liveHost?.isConnected)liveHost.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora.</div>';diag('fin con error',error?.message||String(error));}
+  finally{announcementRequest=null;diag('solicitud finalizada');}
  })();
  return announcementRequest;
+ }catch(error){diag('error fuera de consulta',error?.message||String(error));console.warn('Preparación de comunicados recientes:',error);}
 };
 window.dispatchEvent(new Event('gx:creator-announcements-loader-ready'));
 
