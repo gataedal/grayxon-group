@@ -8984,7 +8984,7 @@ if(!window.__gxCreatorAnnouncementsNavigationBound){
   document.addEventListener('click',event=>{
     const trigger=event.target?.closest?.('[data-gx-announcements-all],[data-gx-announcement-open]');
     if(!trigger)return;
-    if(!document.getElementById('gxCreatorRecentAnnouncements')?.contains(trigger))return;
+    if(!trigger.closest('.gx-recent-announcements'))return;
     event.preventDefault();
     event.stopPropagation();
     nav('announcements');
