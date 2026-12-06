@@ -7516,8 +7516,8 @@ function bind() {
   $$('[data-cancel-live-training]').forEach(b=>b.onclick=()=>cancelLiveTraining(b.dataset.cancelLiveTraining));
   $$('[data-finish-live-training]').forEach(b=>b.onclick=()=>finishLiveTraining(b.dataset.finishLiveTraining));
   $$('[data-delete-live-training]').forEach(b=>b.onclick=()=>deleteLiveTraining(b.dataset.deleteLiveTraining));
-  $('[data-view-live-history]').forEach(b=>b.onclick=()=>openLiveTrainingHistory(b.dataset.viewLiveHistory));
-  const liveHistoryChecks=$('[data-select-live-history]');
+  $$('[data-view-live-history]').forEach(b=>b.onclick=()=>openLiveTrainingHistory(b.dataset.viewLiveHistory));
+  const liveHistoryChecks=$$('[data-select-live-history]');
   const liveHistorySelectAll=$('#selectAllLiveHistory');
   const liveHistoryDeleteSelected=$('#deleteSelectedLiveHistory');
   const syncLiveHistorySelection=()=>{
