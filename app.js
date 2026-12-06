@@ -5759,6 +5759,11 @@ async function createLiveTrainingModal(){
       ...(managerResult.data||[]).map(m=>({id:m.id,name:m.name||m.username||'Manager',username:m.username||'',role:'manager'})),
       ...(creatorResult.data||[]).map(c=>({id:c.id,name:c.full_name||c.username||'Creador',username:c.username||'',role:'creator'}))
     ];
+    audienceState.creatorsByTeam={};
+    (creatorResult.data||[]).forEach(c=>{
+      if(!audienceState.creatorsByTeam[c.team_id])audienceState.creatorsByTeam[c.team_id]=[];
+      audienceState.creatorsByTeam[c.team_id].push(c.id);
+    });
     audienceHtml='<div class="field live-training-audience-field"><label>¿Quién puede asistir?</label>'+
       '<div class="live-training-audience-control" id="ltAudienceControl">'+
         '<div class="live-training-audience-chips" id="ltAudienceChips"></div>'+
@@ -5827,14 +5832,6 @@ async function createLiveTrainingModal(){
   };
 
   if(isAdmin){
-    const creatorIdsByTeam={};
-    const creatorsForTeams=await sb.from('profiles').select('id,team_id').eq('role','creator').eq('active',true);
-    if(creatorsForTeams.error)throw creatorsForTeams.error;
-    (creatorsForTeams.data||[]).forEach(c=>{
-      if(!creatorIdsByTeam[c.team_id])creatorIdsByTeam[c.team_id]=[];
-      creatorIdsByTeam[c.team_id].push(c.id);
-    });
-    audienceState.creatorsByTeam=creatorIdsByTeam;
     const control=$('#ltAudienceControl');
     const search=$('#ltAudienceSearch');
     control.addEventListener('focusin',()=>{audienceState.open=true;renderAudiencePicker();});
