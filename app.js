@@ -1040,6 +1040,17 @@ function ensureGrayxonPaymentStyles(){if($('#gx-payment-styles'))return;const st
 @media(max-width:900px){.gx-payment-item-row{grid-template-columns:1fr 1fr}.gx-payment-item-row .field:first-child{grid-column:1/-1}}@media(max-width:640px){.gx-payment-item-row{grid-template-columns:1fr}.gx-payment-item-row .field:first-child{grid-column:auto}.gx-payments-wrap{padding:14px 12px 40px}.gx-payment-form-grid,.gx-payment-details{grid-template-columns:1fr}.gx-payment-wide,.gx-payment-notes,.gx-payment-actions{grid-column:auto}.gx-payment-form-head,.gx-payment-history-head{align-items:flex-start;flex-direction:column}.gx-payment-history-head input{max-width:none}.gx-payment-row summary{padding:13px}.gx-payment-summary-right>b{font-size:14px}}
 `;document.head.appendChild(st);}
 
+function ensureLiveTrainingManagementPage(){
+  let el=$('#entrenamientos');
+  if(el)return el;
+  el=document.createElement('section');
+  el.id='entrenamientos';
+  el.className='page hidden page-section';
+  const pageContainer=$('#home')?.parentElement||document.body;
+  pageContainer.appendChild(el);
+  return el;
+}
+
 function ensureLiveTrainingPage() {
   let el = $('#live-training');
   if (el) return el;
@@ -1389,7 +1400,7 @@ function nav(p, push = true) {
     window.grayxonAuthBackgroundPage = null;
   }
   const thisNav = ++navGeneration;
-  const pages = ['home','benefits','auth','space','manager','training','live-training','missions','profile','admin','announcements','payments','events','my-team','force-password'];
+  const pages = ['home','benefits','auth','space','manager','training','live-training','entrenamientos','missions','profile','admin','announcements','payments','events','my-team','force-password'];
   if (!pages.includes(p)) p = 'home';
   if (p === 'events' && typeof ensureEventsPage === 'function') ensureEventsPage();
   if (p === 'force-password' && !session) p = 'auth';
@@ -1400,11 +1411,11 @@ function nav(p, push = true) {
     return;
   }
   if (session && p === 'space' && profile?.role === 'manager') p = 'manager';
-  let redirectedInternalLiveTraining = false;
-  if (session && p === 'live-training' && ['admin','manager'].includes(profile?.role) && !pendingLiveTrainingAutoStart?.id) {
-    if (profile.role === 'admin') { adminView = 'live_trainings'; p = 'admin'; }
-    else { window.grayxonPendingManagerView = 'training'; p = 'manager'; }
-    redirectedInternalLiveTraining = true;
+  if (session && p === 'live-training' && ['admin','manager'].includes(profile?.role) && !pendingLiveTrainingAutoStart?.id) p = 'entrenamientos';
+  if (p === 'entrenamientos') {
+    if(!session) p='auth';
+    else if(!['admin','manager'].includes(profile?.role)) p='space';
+    else ensureLiveTrainingManagementPage();
   }
   if (p === 'manager') { managerView = window.grayxonPendingManagerView || 'dashboard'; window.grayxonPendingManagerView = null; }
   if (p === 'live-training') ensureLiveTrainingPage();
@@ -1417,9 +1428,7 @@ function nav(p, push = true) {
   // reconstruirlo aquí y volver a reemplazarlo al entrar en el template.
   if (p === 'live-training') { const se=$('#space'); if(se){se.hidden=true;se.classList.add('hidden');se.style.setProperty('display','none','important');} document.body.classList.add('grayxon-live-training-active'); }
   const closingCreatorDeliveries = window.grayxonPrepareCreatorDeliveriesNavigation?.() === true;
-  if (redirectedInternalLiveTraining) {
-    history.replaceState({page:p, gxPortalNav:true, from:'live-training'}, '', `${window.location.pathname}${window.location.search}#${p}`);
-  } else if (closingCreatorDeliveries) {
+  if (closingCreatorDeliveries) {
     const url = p === 'home'
       ? `${window.location.pathname}${window.location.search}`
       : `${window.location.pathname}${window.location.search}#${p}`;
@@ -1589,12 +1598,8 @@ if(!window.__gxInternalAgendaItemBound){
     const type=button.dataset.gxInternalAgendaType,id=button.dataset.gxInternalAgendaId,eventId=button.dataset.gxInternalAgendaEvent;
     if(type==='training'){
       // La agenda interna siempre abre la gestión; desde allí se ingresa a la sala LIVE.
-      if(profile?.role==='admin'){
-        adminView='live_trainings';
-        nav('admin');
-      }else if(profile?.role==='manager'){
-        window.grayxonPendingManagerView='training';
-        nav('manager');
+      if(profile?.role==='admin'||profile?.role==='manager'){
+        nav('entrenamientos');
       }else{
         nav('live-training');
       }
@@ -1739,6 +1744,10 @@ async function render(){
   if(current==='manager')await managerTpl();
   if(current==='training')await trainingTpl();
   if(current==='live-training')await liveTrainingTpl();
+  if(current==='entrenamientos'){
+    const page=ensureLiveTrainingManagementPage();
+    page.innerHTML=await liveTrainingManagementTpl(profile?.role||'manager',false);
+  }
   if(current==='missions')await missionsTpl();
   if(current==='profile'){ $('#profile').innerHTML=await profileTpl(); }
   if(current==='my-team' && typeof window.grayxonRenderMyTeam==='function') await window.grayxonRenderMyTeam();
@@ -5453,7 +5462,7 @@ async function managerTpl(){
   const activityList=gxInternalAgendaMarkup(agendaItems,'No tienes actividades próximas programadas para tu equipo.');
   const pendingList=gxInternalTasksMarkup(tasks.filter(x=>!x.completed).slice(0,4).map(x=>({title:x.title,due:x.due_at,status:'Pendiente'})),'No tienes tareas pendientes.',pendingManagerTasks);
   const dashboardMarkup='<section class="gx-internal-dashboard"><header class="gx-internal-dashboard-heading gx-internal-home-heading"><p class="gx-internal-home-date">'+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long'}).format(new Date())+'</p><div class="gx-internal-creator-count"><span>Mis creadores</span><strong>'+(creators||[]).length+'</strong></div></header><div class="gx-internal-dashboard-columns"><section class="gx-internal-activity-card gx-internal-agenda-card"><div class="gx-internal-agenda-top"><div class="gx-internal-agenda-title"><span aria-hidden="true">👥</span><h2>Agenda del día</h2></div><button type="button" class="gx-internal-agenda-open" data-gx-open-calendar>Ver calendario <svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button></div><div class="gx-internal-agenda-layout">'+activityList+'</div></section><section class="gx-internal-activity-card gx-internal-agenda-card gx-internal-task-card"><div class="gx-internal-agenda-top"><div class="gx-internal-agenda-title"><span aria-hidden="true">✓</span><h2>Tareas pendientes</h2></div><a class="gx-internal-agenda-open gx-internal-task-open" href="./grayxon-trabajo.html?tab=tasks">Ver tareas <span aria-hidden="true">›</span></a></div>'+pendingList+'</section></div><a class="gx-internal-followup-card" href="./grayxon-trabajo.html?tab=followup"><div><span class="gx-internal-followup-eyebrow">SEGUIMIENTO DE CREADORES</span><h2>Seguimiento</h2><p>'+(followup?.available?followup.attention+' requieren atención · '+followup.missing+' sin evaluación del mes':'No se pudo consultar el estado del seguimiento')+'</p></div><div class="gx-internal-followup-metrics"><strong>'+(followup?.available?(followup.attention+followup.missing):'—')+'</strong><span>por revisar</span><small>'+(followup?.available?followup.evaluated+'/'+followup.total+' evaluados':'Datos no disponibles')+'</small></div><span class="gx-internal-menu-item-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></a></section>';
-  const managerAccessSource='<div class="gx-internal-access-source" hidden>'+managerCard('announcements','📣','Centro de comunicados','Novedades y avisos importantes.')+managerCard('training','🎥','Entrenamientos en vivo','Consulta y gestiona sesiones.')+managerCard('creators','👥','Mis creadores','Consulta los creadores asignados.')+managerCard('tasks','📋','Tareas asignadas','Consulta tus tareas.')+'<button type="button" data-page="payments"><span class="manager-dashboard-card-icon">💸</span><span class="manager-dashboard-card-copy"><strong>Mis pagos</strong></span></button><button type="button" data-page="events"><span class="manager-dashboard-card-icon">🎉</span><span class="manager-dashboard-card-copy"><strong>Eventos</strong></span></button></div>';
+  const managerAccessSource='<div class="gx-internal-access-source" hidden>'+managerCard('announcements','📣','Centro de comunicados','Novedades y avisos importantes.')+managerCard('creators','👥','Mis creadores','Consulta los creadores asignados.')+managerCard('tasks','📋','Tareas asignadas','Consulta tus tareas.')+'<button type="button" data-page="payments"><span class="manager-dashboard-card-icon">💸</span><span class="manager-dashboard-card-copy"><strong>Mis pagos</strong></span></button><button type="button" data-page="events"><span class="manager-dashboard-card-icon">🎉</span><span class="manager-dashboard-card-copy"><strong>Eventos</strong></span></button></div>';
   const pageHeader=(title,desc)=>managerView==='training'?'<div class="manager-subpage-header"><div><div class="gx-creator-section-kicker">GRAYXON · ENTRENAMIENTOS EN VIVO</div><h2 class="gx-live-training-hidden-title">Entrenamientos en vivo</h2></div></div>':`<div class="manager-subpage-header"><div><h2>${title}</h2><p class="muted small">${desc}</p></div></div>`;
   let managerContent='';
   if(managerView==='dashboard') managerContent=dashboardMarkup;
@@ -5462,7 +5471,7 @@ async function managerTpl(){
   else if(managerView==='training') managerContent=`${pageHeader('Entrenamientos en vivo','Consulta y gestiona las sesiones LIVE de la agencia.')}<section class="manager-training-fullpage">${trainingManagement}</section>`;
   else managerContent=dashboardMarkup;
   $('#manager').innerHTML=`<div class="manager-page">${managerContent}${managerAccessSource}</div>`;
-  $$('[data-manager-view]').forEach(b=>b.onclick=async()=>{if(b.dataset.busy==='1')return;b.dataset.busy='1';const next=b.dataset.managerView;if(next==='announcements'){nav('announcements');return;}managerView=next;await managerTpl();window.scrollTo(0,0);});
+  $('[data-manager-view]').forEach(b=>b.onclick=async()=>{if(b.dataset.busy==='1')return;b.dataset.busy='1';const next=b.dataset.managerView;if(next==='announcements'){nav('announcements');return;}if(next==='training'){nav('entrenamientos');return;}managerView=next;await managerTpl();window.scrollTo(0,0);});
   $('#managerCreatorSearch')?.addEventListener('input',e=>{
     const q=(e.target.value||'').trim().toLowerCase();
     let visible=0;
@@ -5713,7 +5722,7 @@ function managerTaskModal(){
 
 
 function ensureLiveTrainingManagementStyles(){
-  if($('#grayxon-live-training-management-styles'))return;const style=document.createElement('style');style.id='grayxon-live-training-management-styles';style.textContent=`.live-training-management{display:grid;gap:22px;padding:4px 0 8px}.live-training-management-head{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:4px 0 8px}.live-training-management-head h2{font-size:clamp(25px,3vw,32px);letter-spacing:-.035em;margin:7px 0 8px}.live-training-management-head p{max-width:650px;line-height:1.6;margin:0}.live-training-management-actions{display:flex;gap:9px;flex-wrap:wrap}.live-training-management-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0}.live-training-stat{position:relative;overflow:hidden;min-height:94px;padding:20px;border:1px solid rgba(255,255,255,.09);border-radius:17px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));box-shadow:0 8px 24px rgba(0,0,0,.12);transition:border-color .18s,transform .18s}.live-training-stat:hover{border-color:rgba(37,244,238,.24);transform:translateY(-1px)}.live-training-stat strong{display:block;font-size:30px;line-height:1.1;color:#fff;font-weight:850;letter-spacing:-.04em}.live-training-stat span{display:block;margin-top:9px;color:#9ba3af;font-size:10px;letter-spacing:.12em;font-weight:850}.live-training-management>div>h3{font-size:17px;letter-spacing:-.02em;margin:2px 0 12px}.live-training-row{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:19px 18px;border:1px solid rgba(255,255,255,.085);border-radius:16px;background:linear-gradient(115deg,rgba(255,255,255,.032),rgba(255,255,255,.012));transition:border-color .18s,background .18s}.live-training-row:hover{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.035)}.live-training-row-main{min-width:0;flex:1}.live-training-row-main b{display:block;color:#fff;font-size:14px;line-height:1.45}.live-training-row-main .muted{margin-top:6px;line-height:1.55;font-size:12px}.live-training-row-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}.live-training-row-actions button{white-space:nowrap;min-height:38px;border-radius:10px}.live-training-management .list{display:grid;gap:9px}.live-training-management .item{border-radius:14px}.live-training-participant{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px}.live-training-participant:last-child{border-bottom:0}.live-training-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:300px;overflow:auto;padding:2px;scrollbar-width:thin;scrollbar-color:#424750 transparent}.live-training-check{position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:72px;padding:13px 43px 13px 14px;border:1px solid rgba(255,255,255,.085);border-radius:13px;background:rgba(255,255,255,.025);cursor:pointer;transition:border-color .16s,background .16s,transform .16s}.live-training-check:hover{border-color:rgba(37,244,238,.28);background:rgba(37,244,238,.035)}.live-training-check:has(input:checked){border-color:rgba(37,244,238,.55);background:linear-gradient(120deg,rgba(37,244,238,.085),rgba(255,255,255,.025));box-shadow:inset 0 0 0 1px rgba(37,244,238,.08)}.live-training-check[hidden]{display:none!important}.live-training-check input{position:absolute;right:14px;top:14px;width:17px;height:17px;margin:0;accent-color:#25f4ee;cursor:pointer}.live-training-check span{display:block;min-width:0;font-size:12px;line-height:1.45;color:#edf0f4;overflow-wrap:anywhere}.live-training-check small{display:block;color:#8e96a3;margin-top:4px;font-size:10px}.live-training-search-empty{grid-column:1/-1;padding:18px 14px;border:1px dashed rgba(255,255,255,.12);border-radius:12px;text-align:center;color:#969eaa;font-size:12px}.live-training-search-empty[hidden]{display:none!important}.live-training-audience-help{margin-top:10px;line-height:1.55;font-size:12px;color:#969eaa}.live-training-manager-audience{margin-top:12px}.live-training-idle-icon{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.12);border-radius:50%;color:#8d929c;font-size:24px}.live-training-empty-state{padding:46px 28px;text-align:center}.live-training-empty-state h2{margin:16px 0 8px;color:#fff}.live-training-empty-state p{max-width:680px;margin:0 auto;color:#9298a3;line-height:1.6}.live-training-create-modal{width:min(760px,calc(100vw - 28px));max-height:min(88vh,900px);overflow:auto;padding:clamp(18px,3vw,30px);border:1px solid rgba(255,255,255,.12);border-radius:22px;background:#0d0f13;box-shadow:0 30px 100px rgba(0,0,0,.55)}.live-training-create-modal .field{margin-top:15px}.live-training-create-modal #ltAudienceSearch{margin-bottom:9px;min-height:44px;border-radius:12px}.live-training-create-modal #ltAudienceType{min-height:46px;border-radius:12px}.live-training-create-modal .inline{gap:9px;flex-wrap:wrap}.grayxon-manager-accordion{margin-top:16px;overflow:hidden}.grayxon-manager-accordion-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;border:0;background:transparent;color:#fff;padding:18px 20px;cursor:pointer}.grayxon-manager-accordion-toggle:hover{background:rgba(255,255,255,.025)}.grayxon-manager-accordion-toggle-main{display:flex;align-items:center;gap:12px;min-width:0}.grayxon-manager-accordion-icon{width:40px;height:40px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.035);font-size:19px;flex:0 0 40px}.grayxon-manager-accordion-copy strong{display:block;font-size:15px}.grayxon-manager-accordion-copy small{display:block;margin-top:4px;color:#858c98;font-size:11px;line-height:1.4}.grayxon-manager-accordion-meta{display:flex;align-items:center;gap:10px;color:#9da4af}.grayxon-manager-accordion-chevron{font-size:23px;line-height:1;transition:transform .18s ease}.grayxon-manager-accordion-toggle.is-open .grayxon-manager-accordion-chevron{transform:rotate(90deg)}.grayxon-manager-accordion-panel{border-top:1px solid rgba(255,255,255,.07);padding:0 20px 20px}.grayxon-manager-accordion-panel.hidden{display:none!important}.manager-task-accordion{margin-top:16px}.manager-task-accordion .manager-tasks-list{padding-top:2px}@media(max-width:800px){.live-training-management-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.live-training-stat{padding:14px 12px;min-height:82px;border-radius:13px}.live-training-stat strong{font-size:25px}.live-training-stat span{font-size:9px;letter-spacing:.07em}.live-training-row{display:block;padding:15px}.live-training-row-actions{justify-content:flex-start;margin-top:13px}.live-training-management-actions{width:100%}.live-training-management-actions button{flex:1;min-width:150px}.live-training-check-grid{grid-template-columns:1fr;max-height:280px}.live-training-create-modal{max-height:90vh}.live-training-management-head{align-items:flex-start}.live-training-management{gap:18px}}`;document.head.appendChild(style);
+  if($('#grayxon-live-training-management-styles'))return;const style=document.createElement('style');style.id='grayxon-live-training-management-styles';style.textContent=`.live-training-management{display:grid;gap:22px;padding:4px 0 8px}.live-training-management-head{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:4px 0 8px}.live-training-management-head h2{font-size:clamp(25px,3vw,32px);letter-spacing:-.035em;margin:7px 0 8px}.live-training-management-head p{max-width:650px;line-height:1.6;margin:0}.live-training-management-actions{display:flex;gap:9px;flex-wrap:wrap}.live-training-management-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0}.live-training-stat{position:relative;overflow:hidden;min-height:94px;padding:20px;border:1px solid rgba(255,255,255,.09);border-radius:17px;background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));box-shadow:0 8px 24px rgba(0,0,0,.12);transition:border-color .18s,transform .18s}.live-training-stat:hover{border-color:rgba(37,244,238,.24);transform:translateY(-1px)}.live-training-stat strong{display:block;font-size:30px;line-height:1.1;color:#fff;font-weight:850;letter-spacing:-.04em}.live-training-stat span{display:block;margin-top:9px;color:#9ba3af;font-size:10px;letter-spacing:.12em;font-weight:850}.live-training-management>div>h3{font-size:17px;letter-spacing:-.02em;margin:2px 0 12px}.live-training-row{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:19px 18px;border:1px solid rgba(255,255,255,.085);border-radius:16px;background:linear-gradient(115deg,rgba(255,255,255,.032),rgba(255,255,255,.012));transition:border-color .18s,background .18s}.live-training-row:hover{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.035)}.live-training-row-main{min-width:0;flex:1}.live-training-row-main b{display:block;color:#fff;font-size:14px;line-height:1.45}.live-training-row-main .muted{margin-top:6px;line-height:1.55;font-size:12px}.live-training-row-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}.live-training-row-actions button{white-space:nowrap;min-height:38px;border-radius:10px}.live-training-management .list{display:grid;gap:9px}.live-training-management .item{border-radius:14px}.live-training-participant{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:13px}.live-training-participant:last-child{border-bottom:0}.live-training-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:300px;overflow:auto;padding:2px;scrollbar-width:thin;scrollbar-color:#424750 transparent}.live-training-check{position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:72px;padding:13px 43px 13px 14px;border:1px solid rgba(255,255,255,.085);border-radius:13px;background:rgba(255,255,255,.025);cursor:pointer;transition:border-color .16s,background .16s,transform .16s}.live-training-check:hover{border-color:rgba(37,244,238,.28);background:rgba(37,244,238,.035)}.live-training-check:has(input:checked){border-color:rgba(37,244,238,.55);background:linear-gradient(120deg,rgba(37,244,238,.085),rgba(255,255,255,.025));box-shadow:inset 0 0 0 1px rgba(37,244,238,.08)}.live-training-check[hidden]{display:none!important}.live-training-check input{position:absolute;right:14px;top:14px;width:17px;height:17px;margin:0;accent-color:#25f4ee;cursor:pointer}.live-training-check span{display:block;min-width:0;font-size:12px;line-height:1.45;color:#edf0f4;overflow-wrap:anywhere}.live-training-check small{display:block;color:#8e96a3;margin-top:4px;font-size:10px}.live-training-search-empty{grid-column:1/-1;padding:18px 14px;border:1px dashed rgba(255,255,255,.12);border-radius:12px;text-align:center;color:#969eaa;font-size:12px}.live-training-search-empty[hidden]{display:none!important}.live-training-audience-help{margin-top:10px;line-height:1.55;font-size:12px;color:#969eaa}.live-training-manager-audience{margin-top:12px}.live-training-idle-icon{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.12);border-radius:50%;color:#8d929c;font-size:24px}.live-training-empty-state{padding:46px 28px;text-align:center}.live-training-empty-state h2{margin:16px 0 8px;color:#fff}.live-training-empty-state p{max-width:680px;margin:0 auto;color:#9298a3;line-height:1.6}.live-training-create-modal{width:min(760px,calc(100vw - 28px));max-height:min(88vh,900px);overflow:auto;padding:clamp(18px,3vw,30px);border:1px solid rgba(255,255,255,.12);border-radius:22px;background:#0d0f13;box-shadow:0 30px 100px rgba(0,0,0,.55)}.live-training-create-modal .field{margin-top:15px}.live-training-create-modal #ltAudienceSearch{margin-bottom:9px;min-height:44px;border-radius:12px}.live-training-create-modal #ltAudienceType{min-height:46px;border-radius:12px}{margin-top:16px;overflow:hidden}.grayxon-manager-accordion-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;border:0;background:transparent;color:#fff;padding:18px 20px;cursor:pointer}.grayxon-manager-accordion-toggle:hover{background:rgba(255,255,255,.025)}.grayxon-manager-accordion-toggle-main{display:flex;align-items:center;gap:12px;min-width:0}.grayxon-manager-accordion-icon{width:40px;height:40px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(255,255,255,.035);font-size:19px;flex:0 0 40px}.grayxon-manager-accordion-copy strong{display:block;font-size:15px}.grayxon-manager-accordion-copy small{display:block;margin-top:4px;color:#858c98;font-size:11px;line-height:1.4}.grayxon-manager-accordion-meta{display:flex;align-items:center;gap:10px;color:#9da4af}.grayxon-manager-accordion-chevron{font-size:23px;line-height:1;transition:transform .18s ease}.grayxon-manager-accordion-toggle.is-open .grayxon-manager-accordion-chevron{transform:rotate(90deg)}.grayxon-manager-accordion-panel{border-top:1px solid rgba(255,255,255,.07);padding:0 20px 20px}.grayxon-manager-accordion-panel.hidden{display:none!important}.manager-task-accordion{margin-top:16px}.manager-task-accordion .manager-tasks-list{padding-top:2px}@media(max-width:800px){.live-training-management-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.live-training-stat{padding:14px 12px;min-height:82px;border-radius:13px}.live-training-stat strong{font-size:25px}.live-training-stat span{font-size:9px;letter-spacing:.07em}.live-training-row{display:block;padding:15px}.live-training-row-actions{justify-content:flex-start;margin-top:13px}.live-training-management-actions{width:100%}.live-training-management-actions button{flex:1;min-width:150px}.live-training-check-grid{grid-template-columns:1fr;max-height:280px}.live-training-create-modal{max-height:90vh}.live-training-management-head{align-items:flex-start}.live-training-management{gap:18px}}`;document.head.appendChild(style);
   if(!$('#grayxon-formation-group-styles')){const fs=document.createElement('style');fs.id='grayxon-formation-group-styles';fs.textContent=`
     .formation-page{display:grid;gap:0}.formation-groups{display:grid;gap:22px}.formation-group{display:grid;gap:10px}.formation-group-head{display:flex;align-items:end;justify-content:space-between;gap:12px}.formation-group-head h2{margin:4px 0 0;font-size:22px}.formation-group-count{min-width:32px;height:32px;padding:0 9px;border-radius:999px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.035);font-size:12px;font-weight:900}.formation-group-list{display:grid;gap:9px}.formation-module-accordion{overflow:hidden;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(255,255,255,.02)}.formation-module-toggle{width:100%;display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;border:0;background:transparent;color:#fff;padding:15px 16px;cursor:pointer}.formation-module-toggle:hover{background:rgba(255,255,255,.025)}.formation-module-number{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;border:1px solid rgba(37,244,238,.18);background:rgba(37,244,238,.04);font-size:11px;font-weight:900;color:#b9c0ca}.formation-module-copy{min-width:0}.formation-module-copy strong{display:block;font-size:15px}.formation-module-copy small{display:block;margin-top:4px;color:#858c98;line-height:1.4}.formation-module-meta{display:flex;align-items:center;gap:10px;color:#aeb5bf}.formation-module-chevron{font-size:22px;transition:transform .18s ease}.formation-module-toggle.is-open .formation-module-chevron{transform:rotate(90deg)}.formation-module-panel{border-top:1px solid rgba(255,255,255,.07);padding:14px 16px 16px}.formation-module-panel.hidden{display:none!important}.formation-module-progress{height:5px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}.formation-module-progress span{display:block;height:100%;background:linear-gradient(90deg,#25f4ee,#fe2c55)}.formation-module-progress-label{margin-top:7px;color:#858c98;font-size:11px}.formation-lessons-list{display:grid;gap:7px;margin-top:12px}.formation-lessons-list .lesson{display:flex;align-items:center;gap:8px}.formation-lessons-list .lesson button{flex:1;min-width:0}.formation-empty-group{padding:16px;border:1px dashed rgba(255,255,255,.10);border-radius:14px;color:#858c98;font-size:13px}.lesson-view.hidden{display:none!important}.lesson-view{margin-top:22px}.formation-module-complete .formation-module-number{border-color:rgba(110,231,183,.25);color:#6ee7b7}@media(max-width:800px){.formation-module-toggle{grid-template-columns:36px minmax(0,1fr) auto;padding:13px}.formation-module-number{width:34px;height:34px}.formation-module-copy strong{font-size:14px}.formation-module-copy small{font-size:11px}}`;document.head.appendChild(fs);}
 }
@@ -5738,103 +5747,148 @@ async function liveTrainingManagementData(){
 }
 async function createLiveTrainingModal(){
   const isAdmin = profile?.role === 'admin';
+  const isManager = profile?.role === 'manager';
   const el=document.createElement('div');el.className='modal-backdrop';
   const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());
   const defaultDate=now.toISOString().slice(0,16);
+  const audienceState={teams:[],people:[],selectedTeams:[],selectedPeople:[],allAgency:false,query:'',open:false};
   let audienceHtml='';
+
   if(isAdmin){
-    const [{data:teams},{data:managers},{data:creators}]=await Promise.all([
+    const [teamResult,managerResult,creatorResult]=await Promise.all([
       sb.from('teams').select('id,name').order('name'),
       sb.from('managers').select('id,name,username,active').eq('active',true).order('name'),
       sb.from('profiles').select('id,username,full_name,active,team_id,manager_id').eq('role','creator').eq('active',true).order('full_name')
     ]);
-    audienceHtml=`<div class="field"><label>¿Quién puede asistir?</label><select id="ltAudienceType">
-      <option value="all_users">Todos los usuarios (creadores y managers)</option>
-      <option value="all_managers">Managers</option>
-      <option value="all_creators">Todos los creadores</option>
-      <option value="teams">Equipo específico</option>
-      <option value="people">Personas específicas (una o varias)</option>
-    </select></div>
-    <div id="ltAudiencePicker" class="field live-training-audience-picker"></div>
-    <div class="muted small live-training-audience-help">Busca por nombre o usuario y selecciona una o varias personas. Asignar un entrenamiento no cambia el equipo ni el manager de nadie.</div>`;
-    setTimeout(()=>{
-      const picker=$('#ltAudiencePicker'),type=$('#ltAudienceType');
-      const renderPicker=()=>{
-        if(!picker||!type)return;
-        const v=type.value;
-        if(v==='all_users') {picker.innerHTML='<div class="item">👥 Todos los creadores y 👨‍💼 todos los managers activos de Grayxon podrán asistir.</div>';return;}
-        if(v==='all_creators') {picker.innerHTML='<div class="item">👥 Todos los creadores de Grayxon podrán asistir.</div>';return;}
-        if(v==='all_managers') {picker.innerHTML='<div class="item">👨‍💼 Todos los managers activos de Grayxon podrán asistir.</div>';return;}
-        if(v==='teams') {
-          picker.innerHTML=`<input id="ltAudienceSearch" type="search" class="input" placeholder="Buscar equipo..." autocomplete="off"><div class="live-training-check-grid">${(teams||[]).map(t=>`<label class="live-training-check" data-lt-search-item><input type="checkbox" value="${t.id}" data-lt-team><span>${esc(t.name)}</span></label>`).join('')||'<div class="item">No hay equipos disponibles.</div>'}</div>`;
-        }
-        if(v==='people') {
-          const managerItems=(managers||[]).map(m=>`<label class="live-training-check" data-lt-search-item><input type="checkbox" value="${m.id}" data-lt-person-manager><span>👨‍💼 ${esc(m.name)} <small>@${esc(m.username||'')} · Manager</small></span></label>`).join('');
-          const creatorItems=(creators||[]).map(c=>`<label class="live-training-check" data-lt-search-item><input type="checkbox" value="${c.id}" data-lt-person-creator><span>👤 ${esc(c.full_name||c.username)} <small>@${esc(c.username||'')} · Creador</small></span></label>`).join('');
-          picker.innerHTML=`<input id="ltAudienceSearch" type="search" class="input" placeholder="Buscar por nombre o usuario..." autocomplete="off"><div class="live-training-check-grid live-training-check-grid-creators">${managerItems}${creatorItems}${(!managerItems&&!creatorItems)?'<div class="item">No hay personas disponibles.</div>':''}</div><div class="muted small" id="ltAudienceSelectedCount" style="margin-top:8px">0 personas seleccionadas</div>`;
-        }
-        const search=$('#ltAudienceSearch');
-        const normalizeSearch=value=>String(value||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase().trim();
-        const filterAudience=()=>{
-          const q=normalizeSearch(search?.value);
-          let visible=0;
-          picker.querySelectorAll('[data-lt-search-item]').forEach(item=>{
-            const match=!q||normalizeSearch(item.textContent).includes(q);
-            item.hidden=!match;
-            item.style.display=match?'':'none';
-            if(match)visible++;
-          });
-          let empty=picker.querySelector('#ltAudienceNoResults');
-          if(!empty){
-            empty=document.createElement('div');
-            empty.id='ltAudienceNoResults';
-            empty.className='live-training-search-empty';
-            empty.textContent='No encontramos personas con ese nombre o usuario.';
-            empty.hidden=true;
-            picker.querySelector('.live-training-check-grid')?.appendChild(empty);
-          }
-          if(empty)empty.hidden=!(q&&visible===0);
-        };
-        search?.addEventListener('input',filterAudience);
-        filterAudience();
-        picker.querySelectorAll('input[type="checkbox"]').forEach(box=>box.addEventListener('change',()=>{
-          const count=picker.querySelectorAll('[data-lt-person-manager]:checked,[data-lt-person-creator]:checked').length;
-          const counter=$('#ltAudienceSelectedCount');
-          if(counter)counter.textContent=`${count} persona${count===1?'':'s'} seleccionada${count===1?'':'s'}`;
-        }));
-      };
-      type?.addEventListener('change',renderPicker);renderPicker();
-    },0);
-  } else {
-    audienceHtml=`<div class="item live-training-manager-audience"><b>Público</b><div class="muted small">Solo podrán asistir los creadores que pertenecen a tu equipo.</div></div>`;
+    if(teamResult.error)throw teamResult.error;
+    if(managerResult.error)throw managerResult.error;
+    if(creatorResult.error)throw creatorResult.error;
+    audienceState.teams=teamResult.data||[];
+    audienceState.people=[
+      ...(managerResult.data||[]).map(m=>({id:m.id,name:m.name||m.username||'Manager',username:m.username||'',role:'manager'})),
+      ...(creatorResult.data||[]).map(c=>({id:c.id,name:c.full_name||c.username||'Creador',username:c.username||'',role:'creator'}))
+    ];
+    audienceState.creatorsByTeam={};
+    (creatorResult.data||[]).forEach(c=>{
+      if(!audienceState.creatorsByTeam[c.team_id])audienceState.creatorsByTeam[c.team_id]=[];
+      audienceState.creatorsByTeam[c.team_id].push(c.id);
+    });
+    audienceHtml='<div class="field live-training-audience-field"><label>¿Quién puede asistir?</label>'+
+      '<div class="live-training-audience-control" id="ltAudienceControl">'+
+        '<div class="live-training-audience-chips" id="ltAudienceChips"></div>'+
+        '<input id="ltAudienceSearch" type="search" autocomplete="off" placeholder="Busca equipos o creadores…">'+
+        '<div class="live-training-audience-options" id="ltAudienceOptions" hidden></div>'+
+      '</div>'+
+      '<div class="muted small live-training-audience-help">Puedes seleccionar toda la agencia, uno o varios equipos, o buscar personas. Puedes combinar equipos y personas.</div>'+
+    '</div>';
+  } else if(isManager){
+    audienceHtml='<div class="item live-training-manager-audience"><b>Público</b><div class="muted small">Solo podrán asistir los creadores activos que tienes asignados. La audiencia se configura automáticamente según tus permisos.</div></div>';
   }
-  el.innerHTML=`<div class="card modal live-training-create-modal"><div class="row"><div><div class="eyebrow">GRAYXON · ENTRENAMIENTOS</div><h2>Crear entrenamiento</h2><p class="muted small">El instructor se asignará automáticamente con tu nombre de perfil.</p></div><button class="secondary" id="cancelLiveTraining">Cerrar</button></div><div class="hr"></div>${field('ltTitle','Nombre del entrenamiento','')}${field('ltDescription','Descripción','',true)}<div class="field"><label>Fecha y hora programada (opcional)</label><input id="ltScheduledAt" type="datetime-local" value="${defaultDate}"></div><div class="item" style="margin-top:10px"><b>Instructor</b><div class="muted small">${esc(profile?.full_name||profile?.username||'Tu perfil')}</div></div>${audienceHtml}<div id="ltErr" class="error"></div><div class="inline" style="margin-top:18px"><button class="primary" id="saveLiveTraining">Crear entrenamiento</button><button class="secondary" id="cancelLiveTraining2">Cancelar</button></div></div>`;
+
+  el.innerHTML='<div class="card modal live-training-create-modal">'+
+    '<div class="live-training-create-header">'+
+      '<button class="secondary live-training-close-button" id="cancelLiveTraining" type="button">Cerrar</button>'+
+      '<button class="primary live-training-save-button" id="saveLiveTraining" type="button">Crear</button>'+
+    '</div>'+
+    '<div class="hr"></div>'+
+    field('ltTitle','Nombre del entrenamiento','')+
+    field('ltDescription','Descripción','',true)+
+    '<div class="field"><label>Fecha y hora programada (opcional)</label><input id="ltScheduledAt" type="datetime-local" value="'+defaultDate+'"></div>'+
+    '<div class="item" style="margin-top:10px"><b>Instructor</b><div class="muted small">'+esc(profile?.full_name||profile?.username||'Tu perfil')+'</div></div>'+
+    audienceHtml+
+    '<div id="ltErr" class="error" role="alert"></div>'+
+  '</div>';
   document.body.appendChild(el);
-  const close=()=>el.remove();$('#cancelLiveTraining').onclick=close;$('#cancelLiveTraining2').onclick=close;
+
+  const close=()=>el.remove();
+  $('#cancelLiveTraining').onclick=close;
+
+  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es').trim();
+  const renderAudiencePicker=()=>{
+    const chips=$('#ltAudienceChips'),options=$('#ltAudienceOptions'),search=$('#ltAudienceSearch');
+    if(!chips||!options||!search)return;
+    const allChip=audienceState.allAgency?'<span class="live-training-audience-chip is-all">Toda la agencia<button type="button" data-lt-remove-all aria-label="Quitar toda la agencia">×</button></span>':'';
+    const teamChips=audienceState.teams.filter(t=>audienceState.selectedTeams.includes(t.id)).map(t=>
+      '<span class="live-training-audience-chip is-team">'+esc(t.name)+'<button type="button" data-lt-remove-team="'+esc(t.id)+'" aria-label="Quitar equipo">×</button></span>').join('');
+    const personChips=audienceState.people.filter(p=>audienceState.selectedPeople.some(x=>x.id===p.id&&x.type===p.role)).map(p=>
+      '<span class="live-training-audience-chip">'+esc(p.name)+'<small>'+ (p.role==='manager'?'Manager':'Creador') +'</small><button type="button" data-lt-remove-person="'+esc(p.id)+'" data-lt-person-type="'+p.role+'" aria-label="Quitar persona">×</button></span>').join('');
+    chips.innerHTML=allChip+teamChips+personChips;
+    const q=normalize(audienceState.query);
+    let html='';
+    if(!q&&!audienceState.allAgency){
+      html+='<button type="button" class="live-training-audience-option is-agency" data-lt-all-agency><span><strong>Toda la agencia</strong><small>Todos los creadores y managers activos</small></span><span class="live-training-audience-option-mark">＋</span></button>';
+    }
+    const teams=audienceState.teams.filter(t=>!q||normalize(t.name).includes(q));
+    if(teams.length){
+      html+='<div class="live-training-audience-section">Equipos</div>';
+      html+=teams.map(t=>{
+        const count=audienceState.people.filter(p=>p.role==='creator'&&audienceState.creatorsByTeam?.[t.id]?.includes(p.id)).length;
+        const selected=audienceState.selectedTeams.includes(t.id);
+        return '<button type="button" class="live-training-audience-option" data-lt-team="'+esc(t.id)+'"><span><strong>'+esc(t.name)+'</strong><small>Equipo · '+(count||audienceState.creatorsByTeam?.[t.id]?.length||0)+' creadores activos</small></span><span class="live-training-audience-option-mark">'+(selected?'✓':'＋')+'</span></button>';
+      }).join('');
+    }
+    const people=audienceState.people.filter(p=>!q||normalize([p.name,p.username,p.role].join(' ')).includes(q)).slice(0,60);
+    if(people.length){
+      html+='<div class="live-training-audience-section">Personas</div>';
+      html+=people.map(p=>{
+        const selected=audienceState.selectedPeople.some(x=>x.id===p.id&&x.type===p.role);
+        return '<button type="button" class="live-training-audience-option" data-lt-person="'+esc(p.id)+'" data-lt-person-type="'+p.role+'"><span><strong>'+esc(p.name)+'</strong><small>@'+esc(p.username||'sin_usuario')+' · '+(p.role==='manager'?'Manager':'Creador')+'</small></span><span class="live-training-audience-option-mark">'+(selected?'✓':'＋')+'</span></button>';
+      }).join('');
+    }
+    if(!html)html='<div class="live-training-audience-empty">No encontramos coincidencias.</div>';
+    options.innerHTML=html;
+    options.hidden=!audienceState.open;
+  };
+
+  if(isAdmin){
+    const control=$('#ltAudienceControl');
+    const search=$('#ltAudienceSearch');
+    control.addEventListener('focusin',()=>{audienceState.open=true;renderAudiencePicker();});
+    search.addEventListener('input',()=>{audienceState.query=search.value;audienceState.open=true;renderAudiencePicker();});
+    control.addEventListener('click',e=>{
+      const removeAll=e.target.closest('[data-lt-remove-all]');
+      if(removeAll){audienceState.allAgency=false;renderAudiencePicker();return;}
+      const removeTeam=e.target.closest('[data-lt-remove-team]');
+      if(removeTeam){audienceState.selectedTeams=audienceState.selectedTeams.filter(id=>id!==removeTeam.dataset.ltRemoveTeam);renderAudiencePicker();return;}
+      const removePerson=e.target.closest('[data-lt-remove-person]');
+      if(removePerson){audienceState.selectedPeople=audienceState.selectedPeople.filter(x=>!(x.id===removePerson.dataset.ltRemovePerson&&x.type===removePerson.dataset.ltPersonType));renderAudiencePicker();return;}
+      const all=e.target.closest('[data-lt-all-agency]');
+      if(all){audienceState.allAgency=true;audienceState.selectedTeams=[];audienceState.selectedPeople=[];audienceState.open=false;search.value='';audienceState.query='';renderAudiencePicker();return;}
+      const team=e.target.closest('[data-lt-team]');
+      if(team){audienceState.allAgency=false;const id=team.dataset.ltTeam;audienceState.selectedTeams=audienceState.selectedTeams.includes(id)?audienceState.selectedTeams.filter(x=>x!==id):[...audienceState.selectedTeams,id];renderAudiencePicker();return;}
+      const person=e.target.closest('[data-lt-person]');
+      if(person){audienceState.allAgency=false;const item={id:person.dataset.ltPerson,type:person.dataset.ltPersonType};const exists=audienceState.selectedPeople.some(x=>x.id===item.id&&x.type===item.type);audienceState.selectedPeople=exists?audienceState.selectedPeople.filter(x=>!(x.id===item.id&&x.type===item.type)):[...audienceState.selectedPeople,item];renderAudiencePicker();return;}
+    });
+    el.addEventListener('click',e=>{
+      if(!control.contains(e.target)&&audienceState.open){audienceState.open=false;renderAudiencePicker();}
+    });
+    renderAudiencePicker();
+  }
+
   $('#saveLiveTraining').onclick=async()=>{
-    const btn=$('#saveLiveTraining');btn.disabled=true;
+    const btn=$('#saveLiveTraining'),errorBox=$('#ltErr');btn.disabled=true;
     try{
       const title=$('#ltTitle').value.trim(),description=$('#ltDescription').value.trim()||null,scheduled=$('#ltScheduledAt').value?new Date($('#ltScheduledAt').value).toISOString():null;
-      if(!title){$('#ltErr').textContent='Escribe el nombre del entrenamiento.';btn.disabled=false;return;}
+      if(!title)throw new Error('Escribe el nombre del entrenamiento.');
+      let audienceTargets=[];
+      if(isAdmin){
+        if(audienceState.allAgency)audienceTargets=[
+          {target_type:'all_creators',target_id:null},
+          {target_type:'all_managers',target_id:null}
+        ];
+        else audienceTargets=[
+          ...audienceState.selectedTeams.map(id=>({target_type:'team',target_id:id})),
+          ...audienceState.selectedPeople.map(p=>({target_type:p.type,target_id:p.id}))
+        ];
+        if(!audienceTargets.length)throw new Error('Selecciona toda la agencia, uno o varios equipos, o al menos una persona.');
+      }
       const {data:created,error}=await sb.from('live_trainings').insert({title,description,scheduled_at:scheduled}).select('id').single();
       if(error)throw error;
       if(isAdmin){
-        const type=$('#ltAudienceType')?.value||'all_creators';let rows=[];
-        if(type==='all_users') rows=[
-          {training_id:created.id,target_type:'all_creators',target_id:null},
-          {training_id:created.id,target_type:'all_managers',target_id:null}
-        ];
-        if(type==='all_creators'||type==='all_managers') rows=[{training_id:created.id,target_type:type,target_id:null}];
-        if(type==='teams') rows=[...document.querySelectorAll('[data-lt-team]:checked')].map(x=>({training_id:created.id,target_type:'team',target_id:x.value}));
-        if(type==='people') rows=[
-          ...document.querySelectorAll('[data-lt-person-manager]:checked')].map(x=>({training_id:created.id,target_type:'manager',target_id:x.value})).concat(
-          [...document.querySelectorAll('[data-lt-person-creator]:checked')].map(x=>({training_id:created.id,target_type:'creator',target_id:x.value}))
-        );
-        if(type==='managers') rows=[...document.querySelectorAll('[data-lt-manager]:checked')].map(x=>({training_id:created.id,target_type:'manager',target_id:x.value}));
-        if(type==='creators') rows=[...document.querySelectorAll('[data-lt-creator]:checked')].map(x=>({training_id:created.id,target_type:'creator',target_id:x.value}));
-        if(!rows.length)throw new Error('Selecciona al menos un equipo, manager o creador para este entrenamiento.');
-        const {error:ae}=await sb.from('live_training_audience').insert(rows);if(ae){await sb.from('live_trainings').delete().eq('id',created.id);throw ae;}
-      } else if(profile?.role==='manager'){
+        const rows=audienceTargets.map(x=>({training_id:created.id,...x}));
+        const {error:ae}=await sb.from('live_training_audience').insert(rows);
+        if(ae){await sb.from('live_trainings').delete().eq('id',created.id);throw ae;}
+      } else if(isManager){
         // El trigger SQL asigna la audiencia del manager. No insertamos
         // directamente en live_training_audience porque RLS lo reserva al admin.
         const {data:managerAudience,error:audienceError}=await ensureManagerTrainingAudience(created.id);
@@ -5849,7 +5903,7 @@ async function createLiveTrainingModal(){
       }
       close();toast('Entrenamiento creado ✓');render();
     }catch(e){
-      $('#ltErr').textContent=e?.message||'No se pudo crear el entrenamiento.';btn.disabled=false;
+      errorBox.textContent=e?.message||'No se pudo crear el entrenamiento.';btn.disabled=false;
     }
   };
 }
@@ -6228,8 +6282,7 @@ async function adminTpl(c) {
     ['users','👥','Todos los usuarios','Administra todas las cuentas, incluidos creadores, managers y administradores.'],
     ['teams','🧩','Equipos y managers','Gestiona equipos y responsables.'],
     ['manager_tasks','📋','Asignar tareas','Organiza las tareas de los managers.'],
-    ['live_trainings','📡','Entrenamientos en vivo','Gestiona las sesiones LIVE de la agencia.'],
-    ['formation','🎓','Formación','Administra módulos, lecciones y videos.'],
+    ['formation','🎓','Formación','Administra módulos, lecciones y videos.']
     ['payments','💸','Pagos','Registra pagos para usuarios y beneficiarios externos.'],
     ['contracts','📄','Contratos','Genera y administra contratos desde plantillas.']
   ];
@@ -7359,7 +7412,7 @@ function updateHeaderAccessUI(){
   const backBar=document.getElementById('gxInternalBackBar'),backButton=document.getElementById('gxInternalBackButton'),backTitle=document.getElementById('gxInternalBackTitle');
   const isDashboard=profile?.role==='admin'?(current==='admin'&&adminView==='dashboard'):profile?.role==='manager'?(current==='manager'&&managerView==='dashboard'):true;
   if(backBar)backBar.hidden=true;
-  if(backTitle)backTitle.textContent=current==='admin'?(adminView==='users'?'Usuarios':adminView==='teams'?'Equipos y managers':adminView==='manager_tasks'?'Tareas de managers':adminView==='live_trainings'?'Entrenamientos en vivo':adminView==='formation'?'Formación':adminView==='payments'?'Pagos':adminView==='benefits'?'Beneficios y requisitos':adminView==='app_identity'?'Identidad de la app':'Contenido del sitio'):current==='manager'?(managerView==='creators'?'Mis creadores':managerView==='tasks'?'Tareas asignadas':managerView==='training'?'Entrenamientos en vivo':'Centro de comunicados'):current==='announcements'?'Centro de comunicados':current==='payments'?'Pagos':current==='events'?'Eventos':current==='profile'?'Perfil':current==='training'?'Formación':current==='missions'?'Misiones':current==='live-training'?'Entrenamiento en vivo':'';
+  if(backTitle)backTitle.textContent=current==='entrenamientos'?'Entrenamientos en vivo':current==='admin'?(adminView==='users'?'Usuarios':adminView==='teams'?'Equipos y managers':adminView==='manager_tasks'?'Tareas de managers':adminView==='live_trainings'?'Entrenamientos en vivo':adminView==='formation'?'Formación':adminView==='payments'?'Pagos':adminView==='benefits'?'Beneficios y requisitos':adminView==='app_identity'?'Identidad de la app':'Contenido del sitio'):current==='manager'?(managerView==='creators'?'Mis creadores':managerView==='tasks'?'Tareas asignadas':managerView==='training'?'Entrenamientos en vivo':'Centro de comunicados'):current==='announcements'?'Centro de comunicados':current==='payments'?'Pagos':current==='events'?'Eventos':current==='profile'?'Perfil':current==='training'?'Formación':current==='missions'?'Misiones':current==='live-training'?'Entrenamiento en vivo':'';
   if(backButton&&!backButton.dataset.bound){backButton.dataset.bound='1';backButton.addEventListener('click',()=>{if(typeof window.grayxonInternalBackAction==='function')window.grayxonInternalBackAction();else if(typeof window.grayxonNavigateToDashboard==='function')window.grayxonNavigateToDashboard();});}
   window.grayxonRefreshInternalChrome=updateHeaderAccessUI;
   if(isInternalSession&&typeof window.grayxonSyncInternalMenu==='function')window.grayxonSyncInternalMenu(profile.role);
