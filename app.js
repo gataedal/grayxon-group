@@ -6282,7 +6282,7 @@ async function adminTpl(c) {
     ['users','👥','Todos los usuarios','Administra todas las cuentas, incluidos creadores, managers y administradores.'],
     ['teams','🧩','Equipos y managers','Gestiona equipos y responsables.'],
     ['manager_tasks','📋','Asignar tareas','Organiza las tareas de los managers.'],
-    ['formation','🎓','Formación','Administra módulos, lecciones y videos.']
+    ['formation','🎓','Formación','Administra módulos, lecciones y videos.'],
     ['payments','💸','Pagos','Registra pagos para usuarios y beneficiarios externos.'],
     ['contracts','📄','Contratos','Genera y administra contratos desde plantillas.']
   ];
