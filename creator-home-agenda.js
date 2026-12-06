@@ -232,6 +232,7 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
   if(!status){status=document.createElement('div');status.dataset.gxAnnouncementDebug='1';status.style.cssText='margin-top:10px;padding:8px 10px;border:1px dashed #36b9c5;border-radius:9px;color:#9cecf0;font:11px/1.4 monospace;overflow-wrap:anywhere;';target.appendChild(status);}
   status.textContent='Diagnóstico comunicados: '+phase+(detail?' · '+detail:'');
  };
+ try{
  const uid=session?.user?.id;
  const creatorContext=profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session');
  const getHost=()=>document.getElementById('gxCreatorRecentAnnouncements');
@@ -273,8 +274,8 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
  const cacheFresh=!!cached&&Date.now()-cached.savedAt<ANNOUNCEMENT_CACHE_TTL;
  const cachedImagesReady=!!cached?.items?.every(item=>Object.prototype.hasOwnProperty.call(item,'imagePath')&&(!item.imagePath||(item.imageUrl&&Number(item.imageExpiresAt||0)>Date.now()+15000)));
  // Un caché antiguo sin metadatos de imagen no puede impedir que consultemos los adjuntos actuales.
- if(cacheFresh&&cached?.items?.length>=3&&cachedImagesReady)return;
- if(announcementRequest){diag('esperando solicitud compartida');return announcementRequest;}
+ if(cacheFresh&&cached?.items?.length>=3&&cachedImagesReady){diag('finalizado','caché vigente; tarjetas='+cached.items.length);return;}
+ if(announcementRequest){diag('esperando solicitud compartida','hay una consulta en curso');return announcementRequest;}
  announcementRequest=(async()=>{
   try{
    diag('consultando Supabase','tabla announcements');
@@ -287,7 +288,7 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
    const items=visible.map(a=>{const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));return {id:a.id,title:a.title,body:a.body,target_type:a.target_type,created_at:a.created_at,label:a.label,imagePath:file?.storage_path||null,imageUrl:null,imageExpiresAt:0};});
    host=getHost();
    if(!host?.isConnected)host=await waitForHost();
-   if(!host?.isConnected||session?.user?.id!==uid)return;
+   if(!host?.isConnected||session?.user?.id!==uid){diag('salida antes de renderizar',!host?.isConnected?'el contenedor no está conectado tras la consulta':'la sesión cambió durante la consulta');return;}
    const prior=readAnnouncementCache(uid);
    items.forEach(item=>{const old=prior?.items?.find(x=>String(x.id)===String(item.id));if(old&&old.imagePath===item.imagePath&&old.imageExpiresAt>Date.now()+15000){item.imageUrl=old.imageUrl;item.imageExpiresAt=old.imageExpiresAt;}});
    writeAnnouncementCache(uid,items);
@@ -309,6 +310,7 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
   finally{announcementRequest=null;diag('solicitud finalizada');}
  })();
  return announcementRequest;
+ }catch(error){diag('error fuera de consulta',error?.message||String(error));console.warn('Preparación de comunicados recientes:',error);}
 };
 window.dispatchEvent(new Event('gx:creator-announcements-loader-ready'));
 
