@@ -2690,8 +2690,8 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   // Montar explícitamente el widget después de pintar el dashboard del creador.
   // Así no depende de que el observador detecte el momento exacto del render.
   if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities failed:',error));
-  // El render definitivo reemplaza el contenedor rápido; cargar también el host nuevo.
-  gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements final render failed:',error));
+  // El bloque de comunicados del montaje rápido se conserva arriba; no repetir la consulta aquí.
+
   refreshLiveTrainingCard();
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },300);
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },1500);
