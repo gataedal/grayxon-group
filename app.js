@@ -2607,7 +2607,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
     bind();
     // Montar Próximas actividades en el primer render rápido; no depender de que termine el resto de consultas del dashboard.
     if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities fast mount failed:',error));
-    if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
+    gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
     gxMissionsRefreshUnreadBadge().catch(()=>{});
   }
 
@@ -2679,7 +2679,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   // Montar explícitamente el widget después de pintar el dashboard del creador.
   // Así no depende de que el observador detecte el momento exacto del render.
   if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities failed:',error));
-  if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
+  gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
   refreshLiveTrainingCard();
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },300);
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },1500);
@@ -2902,7 +2902,7 @@ function renderCreatorSpaceImmediate(){
   el.innerHTML=`<div class="creator-dashboard creator-dashboard-fast">${gxCreatorUpcomingActivitiesMarkup()}${gxCreatorRecentAnnouncementsMarkup()}</div>`;
   bind();
   if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities immediate mount failed:',error));
-  if(typeof window.gxLoadCreatorRecentAnnouncements==='function')window.gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
+  gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
   gxMissionsRefreshUnreadBadge().catch(()=>{});
 }
 
@@ -8966,10 +8966,8 @@ function gxCreatorRecentAnnouncementsStyles(){if(document.getElementById('gx-cre
 `;document.head.appendChild(style);}
 async function gxLoadCreatorRecentAnnouncements(){
   const host=document.getElementById('gxCreatorRecentAnnouncements');
-  if(!host||!session?.user?.id)return;
-  // El dashboard puede montarse antes de que profile termine de hidratarse.
-  // La clase de sesión se establece al autenticar y evita dejar el widget sin estilos.
-  if(!isCreatorSession()&&profile?.role!=='creator')return;
+  if(!host)return;
+  // El widget debe quedar estilizado incluso si la sesión o el perfil aún se hidratan.
   gxCreatorRecentAnnouncementsStyles();
   const section=host.closest('.gx-recent-announcements');
   if(section&&!section.dataset.gxBound){
@@ -8983,9 +8981,15 @@ async function gxLoadCreatorRecentAnnouncements(){
     new Promise((_,reject)=>setTimeout(()=>reject(new Error('La consulta de comunicados tardó demasiado.')),ms))
   ]);
   try{
+    let creatorUserId=session?.user?.id||null;
+    if(!creatorUserId){
+      const authResult=await withTimeout(sb.auth.getSession());
+      creatorUserId=authResult.data?.session?.user?.id||null;
+    }
+    if(!creatorUserId)throw new Error('No se encontró una sesión activa para cargar los comunicados.');
     let creatorTeamId=profile?.team_id||null;
     if(!creatorTeamId){
-      const profileResult=await withTimeout(sb.from('profiles').select('id,role,team_id').eq('id',session.user.id).maybeSingle());
+      const profileResult=await withTimeout(sb.from('profiles').select('id,role,team_id').eq('id',creatorUserId).maybeSingle());
       if(profileResult.error)throw profileResult.error;
       if(profileResult.data?.role==='creator')creatorTeamId=profileResult.data.team_id||null;
     }
@@ -9028,6 +9032,9 @@ async function gxLoadCreatorRecentAnnouncements(){
     host.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora. Intenta nuevamente más tarde.</div>';
   }
 }
+// Exponer explícitamente el cargador para los montajes del inicio del creador.
+window.gxLoadCreatorRecentAnnouncements=gxLoadCreatorRecentAnnouncements;
+
 function gxAnnouncementDashboardCard(creatorCard=false){
   const cls=creatorCard?'creator-dashboard-card gx-ann-dashboard-card':'dashboard-announcement-card gx-ann-dashboard-card';
   return `<button type="button" class="${cls}" data-page="announcements"><span class="gx-ann-dashboard-icon">📣</span><span class="gx-ann-dashboard-copy"><strong>Centro de comunicados</strong><small>Novedades, avisos importantes y recursos de tu equipo.</small><span class="gx-ann-unread-badge hidden" data-gx-ann-unread-badge aria-live="polite"><b>0</b> pendientes por leer</span></span><span class="gx-ann-dashboard-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></button>`;
