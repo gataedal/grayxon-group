@@ -8976,7 +8976,7 @@ function gxCreatorRecentAnnouncementsStyles(){if(document.getElementById('gx-cre
 .gx-recent-announcement-card.gx-announcement-featured p{font-size:9px;max-width:100%}
 }
 `;document.head.appendChild(style);}
-let gxCreatorRecentAnnouncementsRequestId=0;
+let gxCreatorRecentAnnouncementsPromise=null;
 // La navegación del centro no depende de que el bloque del dashboard conserve sus listeners
 // cuando el dashboard rápido es sustituido por el render definitivo.
 if(!window.__gxCreatorAnnouncementsNavigationBound){
@@ -8990,10 +8990,10 @@ if(!window.__gxCreatorAnnouncementsNavigationBound){
     nav('announcements');
   },true);
 }
-async function gxLoadCreatorRecentAnnouncements(){
-  const requestId=++gxCreatorRecentAnnouncementsRequestId;
+function gxLoadCreatorRecentAnnouncements(){
+  // Si el dashboard dispara el mismo montaje más de una vez, reutilizar la consulta activa.
+  if(gxCreatorRecentAnnouncementsPromise)return gxCreatorRecentAnnouncementsPromise;
   const getLiveHost=()=>document.getElementById('gxCreatorRecentAnnouncements');
-  const isCurrent=()=>requestId===gxCreatorRecentAnnouncementsRequestId;
   const bindHost=host=>{
     if(!host)return;
     const section=host.closest('.gx-recent-announcements');
@@ -9004,80 +9004,79 @@ async function gxLoadCreatorRecentAnnouncements(){
       });
     }
   };
-  let host=getLiveHost();
-  if(!host)return;
+  const initialHost=getLiveHost();
+  if(!initialHost)return Promise.resolve();
   gxCreatorRecentAnnouncementsStyles();
-  bindHost(host);
+  bindHost(initialHost);
   const withTimeout=(promise,ms=8000)=>Promise.race([
     promise,
     new Promise((_,reject)=>setTimeout(()=>reject(new Error('La consulta de comunicados tardó demasiado.')),ms))
   ]);
-  try{
-    let creatorUserId=session?.user?.id||null;
-    if(!creatorUserId){
-      const authResult=await withTimeout(sb.auth.getSession());
-      creatorUserId=authResult.data?.session?.user?.id||null;
-    }
-    if(!isCurrent())return;
-    if(!creatorUserId)throw new Error('No se encontró una sesión activa para cargar los comunicados.');
-    let creatorTeamId=profile?.team_id||null;
-    if(!creatorTeamId){
-      const profileResult=await withTimeout(sb.from('profiles').select('id,role,team_id').eq('id',creatorUserId).maybeSingle());
-      if(profileResult.error)throw profileResult.error;
-      if(profileResult.data?.role==='creator')creatorTeamId=profileResult.data.team_id||null;
-    }
-    if(!isCurrent())return;
-    const {data,error}=await withTimeout(sb.from('announcements')
-      .select('id,title,body,target_type,created_at,label,announcement_teams(team_id),announcement_attachments(id,file_name,mime_type,storage_path)')
-      .order('created_at',{ascending:false}).limit(60));
-    if(error)throw error;
-    if(!isCurrent())return;
-    const now=Date.now();
-    const visible=(data||[]).filter(a=>
-      a.target_type==='agency'||
-      (a.target_type==='teams'&&creatorTeamId&&(a.announcement_teams||[]).some(t=>t.team_id===creatorTeamId))
-    ).slice(0,3);
-    host=getLiveHost();
-    if(!host?.isConnected)return;
-    bindHost(host);
-    if(!visible.length){
-      host.innerHTML='<div class="gx-recent-announcements-empty">Aquí aparecerán las novedades importantes de Grayxon.</div>';
-      return;
-    }
-    const age=d=>{
-      const h=Math.max(0,Math.floor((now-new Date(d).getTime())/3600000));
-      return h<1?'Ahora':h<24?'Hace '+h+' h':h<48?'Hace 1 día':'Hace '+Math.floor(h/24)+' días';
-    };
-    host.innerHTML=visible.map((a,i)=>{
-      const tag=String(a.label||'').trim();
-      const body=String(a.body||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
-      const category=/formaci|capacit|aprend/i.test(tag)?'gx-tag-training':/evento|battle|liga/i.test(tag)?'gx-tag-event':/recordatorio|urgente|aviso/i.test(tag)?'gx-tag-reminder':'gx-tag-general';
-      const layout=i===0?'gx-announcement-featured':'gx-announcement-compact';
-      return `<button type="button" class="gx-recent-announcement-card ${layout} ${category}" data-gx-announcement-open="${gxAnnouncementEsc(a.id)}"><span class="gx-recent-announcement-meta">${tag?`<span class="gx-recent-announcement-tag">${gxAnnouncementEsc(tag)}</span>`:''}<span class="gx-recent-announcement-age">${age(a.created_at)}</span></span><h3>${gxAnnouncementEsc(a.title||'Comunicado Grayxon')}</h3><p>${gxAnnouncementEsc(body||'Conoce las novedades y avisos de Grayxon.')}</p></button>`;
-    }).join('');
-    for(const a of visible){
-      if(!isCurrent())return;
-      const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));
-      if(!file)continue;
-      const {data:urlData}=await withTimeout(sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(file.storage_path,300,{download:false}),8000);
-      if(!isCurrent())return;
-      if(!urlData?.signedUrl)continue;
-      const liveHost=getLiveHost();
-      if(!liveHost?.isConnected)continue;
-      const card=liveHost.querySelector('[data-gx-announcement-open="'+a.id+'"]');
-      if(card){
-        const img=document.createElement('img');img.src=urlData.signedUrl;img.alt='';img.loading='lazy';card.prepend(img);
+  const load=async()=>{
+    try{
+      let creatorUserId=session?.user?.id||null;
+      if(!creatorUserId){
+        const authResult=await withTimeout(sb.auth.getSession());
+        creatorUserId=authResult.data?.session?.user?.id||null;
+      }
+      if(!creatorUserId)throw new Error('No se encontró una sesión activa para cargar los comunicados.');
+      let creatorTeamId=profile?.team_id||null;
+      if(!creatorTeamId){
+        const profileResult=await withTimeout(sb.from('profiles').select('id,role,team_id').eq('id',creatorUserId).maybeSingle());
+        if(profileResult.error)throw profileResult.error;
+        if(profileResult.data?.role==='creator')creatorTeamId=profileResult.data.team_id||null;
+      }
+      const {data,error}=await withTimeout(sb.from('announcements')
+        .select('id,title,body,target_type,created_at,label,announcement_teams(team_id),announcement_attachments(id,file_name,mime_type,storage_path)')
+        .order('created_at',{ascending:false}).limit(60));
+      if(error)throw error;
+      const now=Date.now();
+      const visible=(data||[]).filter(a=>
+        a.target_type==='agency'||
+        (a.target_type==='teams'&&creatorTeamId&&(a.announcement_teams||[]).some(t=>t.team_id===creatorTeamId))
+      ).slice(0,3);
+      let host=getLiveHost();
+      if(!host?.isConnected)return;
+      bindHost(host);
+      if(!visible.length){
+        host.innerHTML='<div class="gx-recent-announcements-empty">Aquí aparecerán las novedades importantes de Grayxon.</div>';
+        return;
+      }
+      const age=d=>{
+        const h=Math.max(0,Math.floor((now-new Date(d).getTime())/3600000));
+        return h<1?'Ahora':h<24?'Hace '+h+' h':h<48?'Hace 1 día':'Hace '+Math.floor(h/24)+' días';
+      };
+      host.innerHTML=visible.map((a,i)=>{
+        const tag=String(a.label||'').trim();
+        const body=String(a.body||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+        const category=/formaci|capacit|aprend/i.test(tag)?'gx-tag-training':/evento|battle|liga/i.test(tag)?'gx-tag-event':/recordatorio|urgente|aviso/i.test(tag)?'gx-tag-reminder':'gx-tag-general';
+        const layout=i===0?'gx-announcement-featured':'gx-announcement-compact';
+        return `<button type="button" class="gx-recent-announcement-card ${layout} ${category}" data-gx-announcement-open="${gxAnnouncementEsc(a.id)}"><span class="gx-recent-announcement-meta">${tag?`<span class="gx-recent-announcement-tag">${gxAnnouncementEsc(tag)}</span>`:''}<span class="gx-recent-announcement-age">${age(a.created_at)}</span></span><h3>${gxAnnouncementEsc(a.title||'Comunicado Grayxon')}</h3><p>${gxAnnouncementEsc(body||'Conoce las novedades y avisos de Grayxon.')}</p></button>`;
+      }).join('');
+      for(const a of visible){
+        const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));
+        if(!file)continue;
+        const {data:urlData}=await withTimeout(sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(file.storage_path,300,{download:false}),8000);
+        if(!urlData?.signedUrl)continue;
+        host=getLiveHost();
+        if(!host?.isConnected)continue;
+        const card=host.querySelector('[data-gx-announcement-open="'+a.id+'"]');
+        if(card){
+          const img=document.createElement('img');img.src=urlData.signedUrl;img.alt='';img.loading='lazy';card.prepend(img);
+        }
+      }
+    }catch(error){
+      console.warn('Comunicados recientes del dashboard:',error);
+      const host=getLiveHost();
+      if(host?.isConnected){
+        bindHost(host);
+        host.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora. Intenta nuevamente más tarde.</div>';
       }
     }
-  }catch(error){
-    if(!isCurrent())return;
-    console.warn('Comunicados recientes del dashboard:',error);
-    const liveHost=getLiveHost();
-    if(liveHost?.isConnected){
-      bindHost(liveHost);
-      liveHost.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora. Intenta nuevamente más tarde.</div>';
-    }
-  }
+  };
+  const task=load().finally(()=>{if(gxCreatorRecentAnnouncementsPromise===task)gxCreatorRecentAnnouncementsPromise=null;});
+  gxCreatorRecentAnnouncementsPromise=task;
+  return task;
 }
 // Exponer explícitamente el cargador para los montajes del inicio del creador.
 window.gxLoadCreatorRecentAnnouncements=gxLoadCreatorRecentAnnouncements;
