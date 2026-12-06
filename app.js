@@ -2690,12 +2690,10 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   // Montar explícitamente el widget después de pintar el dashboard del creador.
   // Así no depende de que el observador detecte el momento exacto del render.
   if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities failed:',error));
-  // Comprobar el host definitivo. Si la carga temprana quedó sin un contenedor conectado
-  // durante el cambio de DOM, reintentar solo cuando el bloque siga mostrando el spinner.
-  const finalAnnouncementsHost=$('#gxCreatorRecentAnnouncements');
-  if(finalAnnouncementsHost?.querySelector('.gx-recent-announcements-loading')){
-    gxEnsureCreatorRecentAnnouncementsLoaded().catch(error=>console.warn('Creator recent announcements final mount failed:',error));
-  }
+  // El primer intento puede ejecutarse antes de que el perfil esté hidratado.
+  // Reintentar siempre después del render definitivo: el cargador activo deduplica
+  // solicitudes y sirve el caché cuando está vigente.
+  gxRequestCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements final mount failed:',error));
 
   refreshLiveTrainingCard();
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },300);
