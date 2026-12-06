@@ -1727,7 +1727,8 @@ function ensureInternalDashboardStyles(){
     @media(max-width:900px){.gx-internal-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:620px){.gx-internal-dashboard{gap:14px}.gx-internal-stat-card{min-height:108px;padding:14px}.gx-internal-stat-card strong{font-size:28px}.gx-internal-dashboard-columns{grid-template-columns:1fr}.gx-internal-activity-card{padding:15px}}
   `;
-  if(style.parentNode!==document.head) document.head.appendChild(style);
+  // Colócalo al final del head para que los estilos del dashboard prevalezcan sobre reglas antiguas.
+  document.head.appendChild(style);
 }
 
 async function render(){
