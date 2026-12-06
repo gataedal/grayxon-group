@@ -222,7 +222,8 @@ function renderAnnouncements(host,items){
 let announcementRequest=null;
 window.gxLoadCreatorRecentAnnouncements=async function(){
  const uid=session?.user?.id;
- if(!uid||profile?.role!=='creator')return;
+ const creatorContext=profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session');
+ if(!uid||!creatorContext)return;
  const getHost=()=>document.getElementById('gxCreatorRecentAnnouncements');
  const waitForHost=(ms=8000)=>new Promise(resolve=>{
   const current=getHost();if(current?.isConnected){resolve(current);return;}
@@ -261,7 +262,8 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
  if(announcementRequest)return announcementRequest;
  announcementRequest=(async()=>{
   try{
-   const {data,error}=await sb.from('announcements').select('id,title,body,target_type,created_at,label,announcement_teams(team_id),announcement_attachments(id,file_name,mime_type,storage_path)').order('created_at',{ascending:false}).limit(60);
+   const query=sb.from('announcements').select('id,title,body,target_type,created_at,label,announcement_teams(team_id),announcement_attachments(id,file_name,mime_type,storage_path)').order('created_at',{ascending:false}).limit(60);
+   const {data,error}=await Promise.race([query,new Promise((_,reject)=>setTimeout(()=>reject(new Error('La consulta de comunicados tardó más de 12 segundos.')),12000))]);
    if(error)throw error;
    const visible=(data||[]).filter(a=>a.target_type==='agency'?true:a.target_type==='managers'?false:(a.announcement_teams||[]).some(t=>t.team_id===profile?.team_id)).slice(0,3);
    const items=visible.map(a=>{const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));return {id:a.id,title:a.title,body:a.body,target_type:a.target_type,created_at:a.created_at,label:a.label,imagePath:file?.storage_path||null,imageUrl:null,imageExpiresAt:0};});
