@@ -2607,9 +2607,13 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
     bind();
     // Montar Próximas actividades en el primer render rápido; no depender de que termine el resto de consultas del dashboard.
     if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities fast mount failed:',error));
-    gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
+    
     gxMissionsRefreshUnreadBadge().catch(()=>{});
   }
+
+  // Ejecutar el widget tan pronto existe su contenedor, antes de las consultas
+  // de perfil que pueden invalidar el render asíncrono del dashboard.
+  gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
 
   const safe=async(promise,fallback,ms=2200)=>{
     try{
@@ -2679,7 +2683,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   // Montar explícitamente el widget después de pintar el dashboard del creador.
   // Así no depende de que el observador detecte el momento exacto del render.
   if(typeof window.loadCreatorDashboardEventHighlights==='function')window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator upcoming activities failed:',error));
-  gxLoadCreatorRecentAnnouncements().catch(error=>console.warn('Creator recent announcements failed:',error));
+  
   refreshLiveTrainingCard();
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },300);
   setTimeout(()=>{ if(current==='space' && isCreatorSession()) refreshLiveTrainingCard(); },1500);
@@ -8916,7 +8920,7 @@ const GX_POLL_BUCKET = 'poll-media';
 function gxAnnouncementCanPublish(){ return !!session && ['admin','manager'].includes(profile?.role); }
 function gxAnnouncementEsc(v){ return esc(String(v ?? '')); }
 
-function gxCreatorRecentAnnouncementsMarkup(){return `<section class="gx-recent-announcements" aria-label="Comunicados recientes"><div class="gx-recent-announcements-head"><h2><span class="gx-announcement-megaphone" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 15.2 13 21l-3.5-1L7.7 14"/><path d="M21 9v6"/></svg></span> Comunicados recientes</h2><button type="button" data-gx-announcements-all>Ver todos <b aria-hidden="true"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></b></button></div><div class="gx-recent-announcements-track" id="gxCreatorRecentAnnouncements"><div class="gx-recent-announcements-loading">Cargando comunicados…</div></div></section>`;}
+function gxCreatorRecentAnnouncementsMarkup(){gxCreatorRecentAnnouncementsStyles();return `<section class="gx-recent-announcements" aria-label="Comunicados recientes"><div class="gx-recent-announcements-head"><h2><span class="gx-announcement-megaphone" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2Z"/><path d="M11.6 15.2 13 21l-3.5-1L7.7 14"/><path d="M21 9v6"/></svg></span> Comunicados recientes</h2><button type="button" data-gx-announcements-all>Ver todos <b aria-hidden="true"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></b></button></div><div class="gx-recent-announcements-track" id="gxCreatorRecentAnnouncements"><div class="gx-recent-announcements-loading">Cargando comunicados…</div></div></section>`;}
 function gxCreatorRecentAnnouncementsStyles(){if(document.getElementById('gx-creator-recent-announcements-styles'))return;const style=document.createElement('style');style.id='gx-creator-recent-announcements-styles';style.textContent=`
 .gx-recent-announcements{box-sizing:border-box;width:100%;min-width:0;margin:12px 0 16px;padding:14px;border:1px solid #3b3e45;border-radius:22px;background:linear-gradient(145deg,#14161a 0%,#0b0d10 72%);color:#f5f7fb;box-shadow:0 12px 30px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.025)}
 .gx-recent-announcements-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
