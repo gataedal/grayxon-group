@@ -5828,9 +5828,6 @@ async function createLiveTrainingModal(){
 
   if(isAdmin){
     const creatorIdsByTeam={};
-    audienceState.people.filter(p=>p.role==='creator').forEach(p=>{
-      const creator=(creatorResultSafe=>creatorResultSafe)(null);
-    });
     const creatorsForTeams=await sb.from('profiles').select('id,team_id').eq('role','creator').eq('active',true);
     if(creatorsForTeams.error)throw creatorsForTeams.error;
     (creatorsForTeams.data||[]).forEach(c=>{
@@ -5856,8 +5853,8 @@ async function createLiveTrainingModal(){
       const person=e.target.closest('[data-lt-person]');
       if(person){audienceState.allAgency=false;const item={id:person.dataset.ltPerson,type:person.dataset.ltPersonType};const exists=audienceState.selectedPeople.some(x=>x.id===item.id&&x.type===item.type);audienceState.selectedPeople=exists?audienceState.selectedPeople.filter(x=>!(x.id===item.id&&x.type===item.type)):[...audienceState.selectedPeople,item];renderAudiencePicker();return;}
     });
-    document.addEventListener('click',e=>{
-      if(el.isConnected&&!control.contains(e.target)&&audienceState.open){audienceState.open=false;renderAudiencePicker();}
+    el.addEventListener('click',e=>{
+      if(!control.contains(e.target)&&audienceState.open){audienceState.open=false;renderAudiencePicker();}
     });
     renderAudiencePicker();
   }
