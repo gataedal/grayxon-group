@@ -5848,8 +5848,8 @@ async function adminTeamModal(teamId){
   if(te||ce) return toast((te||ce)?.message||'No se pudo cargar el equipo.');
   const m=managerRow?.managers||null; const ids=(creators||[]).map(c=>c.id);
   const [mr,pr,tr,trainRes]=await Promise.all([
-    ids.length?sb.from('missions').select('id,title,description,type,target,week_start,week_end,assigned_to,published,created_at,created_by,created_by_role').in('assigned_to',ids).order('week_start',{ascending:false}).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null}),
-    ids.length?sb.from('mission_progress').select('mission_id,user_id,value,completed').in('user_id',ids):Promise.resolve({data:[],error:null}),
+    ids.length?sb.from('missions').select('id,title,description,type,target,week_start,week_end,assigned_to,published,created_at,created_by,created_by_role,mission_group_id,mission_data').in('assigned_to',ids).order('week_start',{ascending:false}).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null}),
+    ids.length?sb.from('mission_progress').select('mission_id,user_id,value,completed,metric_values,checklist_values').in('user_id',ids):Promise.resolve({data:[],error:null}),
     team?.manager_id?sb.from('manager_tasks').select('id,title,description,due_at,assigned_at,completed,completed_at').eq('manager_id',team.manager_id).order('assigned_at',{ascending:false}):Promise.resolve({data:[],error:null}),
     sb.from('live_trainings').select('id,title,description,instructor_name,created_by,created_at,scheduled_at,started_at,ended_at,status').order('created_at',{ascending:false})
   ]);
@@ -5862,7 +5862,7 @@ async function adminTeamModal(teamId){
   const audience=audRes.data||[], participants=partRes.data||[];
   const teamTrainings=allTrainings.filter(t=>audience.some(a=>a.training_id===t.id && a.target_type==='team' && a.target_id===teamId) || (m?.user_id===t.created_by));
   const prog=new Map(progress.map(x=>[`${x.user_id}:${x.mission_id}`,x]));
-  const pct=(mission,userId)=>{const x=prog.get(`${userId}:${mission.id}`);if(!x)return 0;if(mission.type==='checkbox')return x.completed?100:0;const target=Number(mission.target||0);return target>0?Math.min(100,Math.round(Number(x.value||0)/target*100)):0;};
+  const pct=(mission,userId)=>{const x=prog.get(`${userId}:${mission.id}`)||{value:0,completed:false,metric_values:{},checklist_values:{}};const md=mission.mission_data||{},metrics=Array.isArray(md.metrics)?md.metrics:[],checklist=Array.isArray(md.checklist)?md.checklist:[],values=x.metric_values||{},checks=x.checklist_values||{};const parts=[...metrics.map((metric,index)=>Number(metric.target)>0?Math.min(100,Math.round(Number(values[metric.id]??(index===0?x.value:0))/Number(metric.target)*100)):0),...checklist.map(item=>checks[item.id]===true?100:0)];if(parts.length)return Math.round(parts.reduce((sum,v)=>sum+v,0)/parts.length);if(mission.type==='checkbox')return x.completed?100:0;const target=Number(mission.target||0);return target>0?Math.min(100,Math.round(Number(x.value||0)/target*100)):0;};
   const monthKey=d=>{const dt=d?new Date(d):null;if(!dt||Number.isNaN(dt.getTime()))return 'Sin fecha';return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth()+1).padStart(2,'0')}`;};
   const monthLabel=k=>{if(k==='Sin fecha')return k;const [y,mo]=k.split('-');return new Date(Number(y),Number(mo)-1,1).toLocaleDateString('es-CO',{month:'long',year:'numeric'});};
   const monthMap={}; missions.forEach(x=>{(monthMap[monthKey(x.week_start||x.created_at)] ||= []).push(x);});
