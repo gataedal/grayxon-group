@@ -3374,7 +3374,7 @@ body.gx-internal-session header.top #gxInternalMenuTrigger svg{
 </style>
 
 <script src="grayxon-vault.js?v=13"></script>
-<script src="mailbox.js?v=14"></script>
+<script src="mailbox.js?v=15"></script>
 
 
 <style id="gx-creator-header-spacing-final-v1">
@@ -3433,5 +3433,51 @@ body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-sessio
 @media(max-width:650px){
   body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #gxHeaderDrawerTrigger{right:10px!important}
   body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-session) header.top #notificationsBtn{right:62px!important}
+}
+
+/* Grayxon structured missions — creator and manager views */
+.gx-mission-editor-card{display:grid;gap:14px;padding:16px;margin:14px 0;border:1px solid rgba(160,180,190,.2);border-radius:16px;background:linear-gradient(145deg,rgba(20,27,32,.96),rgba(10,14,18,.96))}
+.gx-mission-editor-section{display:grid;gap:10px;padding:13px;border:1px solid rgba(160,180,190,.16);border-radius:12px;background:rgba(255,255,255,.025)}
+.gx-mission-editor-section>.row{align-items:center;justify-content:space-between;gap:10px}
+.gx-mission-editor-section .muted{margin:0}
+.gx-mission-editor-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(90px,.7fr) minmax(90px,.6fr) 34px;gap:8px;align-items:center}
+.gx-mission-editor-row input,.gx-mission-battle-editor input,.gx-mission-battle-editor select{min-width:0;width:100%}
+.gx-mission-editor-row button{min-width:32px;padding:5px}
+.gx-mission-battle-editor{display:grid;gap:9px;padding:12px;border:1px solid rgba(160,180,190,.14);border-radius:10px;background:rgba(0,0,0,.16)}
+.gx-mission-recipient-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:240px;overflow:auto}
+.gx-mission-recipient-option{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid rgba(160,180,190,.16);border-radius:10px;cursor:pointer}
+.gx-mission-recipient-option input{accent-color:#20c5d0}
+.gx-mission-recipient-option span{display:grid;min-width:0}
+.gx-mission-recipient-option small{color:#91a3ad}
+.gx-mission-metric-expanded{padding:12px;margin-top:8px;border:1px solid rgba(32,197,208,.2);border-radius:12px;background:rgba(32,197,208,.035)}
+.gx-mission-metric-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.gx-mission-metric-progress{height:6px;margin:8px 0;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
+.gx-mission-metric-progress>span{display:block;height:100%;border-radius:99px;background:#20c5d0}
+.gx-mission-metric-value{display:block;margin:6px 0;color:#f1f6f8}
+.gx-mission-metric-facts{display:flex;flex-wrap:wrap;gap:6px 14px;color:#9aabb4;font-size:11px}
+.gx-mission-metric-facts b{color:#dce7eb}
+.gx-mission-checklist{display:grid;gap:8px;margin-top:8px}
+.gx-mission-check-item{display:flex;align-items:flex-start;gap:9px;padding:9px 10px;border:1px solid rgba(160,180,190,.14);border-radius:9px;background:rgba(255,255,255,.025)}
+.gx-mission-check-item input{margin-top:2px;accent-color:#20c5d0}
+.gx-mission-check-item .is-complete{text-decoration:line-through;color:#8b9ba4}
+.gx-mission-detail-item ul{margin:8px 0 0;padding-left:20px;color:#c3d0d5}
+.gx-mission-detail-item li{margin:5px 0}
+.gx-mission-battles{display:grid;gap:8px;margin-top:8px}
+.gx-mission-battle{display:grid;gap:5px;padding:11px;border-radius:10px;background:rgba(255,255,255,.035);color:#c4d1d6;font-size:12px}
+.gx-mission-battle>strong{color:#edf5f7}
+.gx-mission-battle a{color:#20c5d0;text-decoration:underline;text-underline-offset:2px}
+.gx-manager-mission-progress-editor{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px;padding:12px;border:1px solid rgba(32,197,208,.2);border-radius:12px;background:rgba(32,197,208,.035)}
+.gx-manager-mission-progress-editor .field{margin:0}
+.gx-manager-mission-progress-editor button{grid-column:1/-1;justify-self:start}
+.gx-manager-mission-history{margin-top:12px;border-top:1px solid rgba(160,180,190,.14);padding-top:10px}
+.gx-manager-mission-history summary{cursor:pointer;color:#aebdc4;font-size:12px}
+.gx-manager-mission-history-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:9px 0;border-bottom:1px solid rgba(160,180,190,.1);font-size:11px}
+.gx-manager-mission-history-row time{color:#8fa0a8}
+.gx-manager-mission-history-row small{grid-column:1/-1;color:#b5c3c9}
+@media(max-width:640px){
+ .gx-mission-editor-row{grid-template-columns:minmax(0,1fr) minmax(75px,.65fr) 32px}
+ .gx-mission-editor-row [data-metric-unit]{grid-column:1/3}
+ .gx-mission-recipient-list{grid-template-columns:1fr}
+ .gx-manager-mission-progress-editor{grid-template-columns:1fr}
 }
 </style>
