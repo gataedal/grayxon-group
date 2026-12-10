@@ -10,6 +10,7 @@ on:
       - 'portal.html'
       - 'grayxon-trabajo.js'
       - 'grayxon-trabajo.html'
+      - 'creator-home-agenda.js'
       - 'grayxon-mission-calculations.js'
       - 'supabase/migrations/**'
       - 'tests/creator-missions*.test.js'
@@ -23,6 +24,7 @@ on:
       - 'portal.html'
       - 'grayxon-trabajo.js'
       - 'grayxon-trabajo.html'
+      - 'creator-home-agenda.js'
       - 'grayxon-mission-calculations.js'
       - 'supabase/migrations/**'
       - 'tests/creator-missions*.test.js'
@@ -41,6 +43,7 @@ jobs:
           node --check app.js
           node --check mailbox.js
           node --check grayxon-trabajo.js
+          node --check creator-home-agenda.js
           node --check grayxon-mission-calculations.js
       - name: Run mission calculation and migration checks
         run: node --test tests/creator-missions.test.js tests/creator-missions-migration.test.js tests/creator-missions-ui.test.js
