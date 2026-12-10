@@ -212,6 +212,26 @@ create index if not exists gx_mailbox_messages_related_mission_idx
   on public.gx_mailbox_messages (related_mission_id)
   where related_mission_id is not null;
 
+-- A creator may still open a mission that was delivered and later archived.
+-- The creator sees it only when following its mailbox deep link; normal lists
+-- continue to filter out unpublished missions.
+drop policy if exists creators_select_delivered_missions on public.missions;
+create policy creators_select_delivered_missions
+  on public.missions
+  for select to authenticated
+  using (
+    assigned_to = (select auth.uid())
+    and exists (
+      select 1
+      from public.gx_mailbox_messages mm
+      join public.gx_mailbox_recipients mr on mr.message_id = mm.id
+      where mm.related_mission_id = missions.id
+        and mm.status = 'sent'
+        and mm.message_type = 'mission'
+        and mr.recipient_user_id = (select auth.uid())
+    )
+  );
+
 -- Preserve the existing mailbox notification trigger while giving mission
 -- deliveries an accurate title and message instead of calling them files.
 create or replace function public.gx_mailbox_notify_recipients_on_send()
