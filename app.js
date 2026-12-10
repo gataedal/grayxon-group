@@ -7211,7 +7211,7 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
       (type==='friendly'?'<label class="field"><span>Modalidad</span><select data-battle-mode><option value="scheduled" '+(!random?'selected':'')+'>Programada</option><option value="random" '+(random?'selected':'')+'>Al azar durante el LIVE</option></select></label>':'')+
       '<div class="grid"><label class="field"><span>Fecha</span><input type="date" data-battle-date value="'+esc(b.date||'')+'" '+(random?'disabled':'')+'></label><label class="field"><span>Hora Colombia</span><input type="time" data-battle-time value="'+esc(b.time||'')+'" '+(random?'disabled':'')+'></label></div>'+
       '<div class="grid"><label class="field"><span>Reto (opcional)</span><input type="text" maxlength="120" data-battle-challenge value="'+esc(b.challenge||'')+'" placeholder="Sin reto"></label><label class="field"><span>Número de rondas</span><input type="number" min="1" max="20" step="1" data-battle-rounds value="'+esc(b.rounds??3)+'"></label></div>'+
-      '<div class="grid"><label class="field"><span>Potenciadores</span><select data-battle-boosters><option value="false" '+(b.boosters?'':'selected')+'>No</option><option value="true" '+(b.boosters?'selected':'')+'>Sí</option></select></label><label class="field"><span>Contrincante</span><select data-battle-opponent><option value="">Por definir</option>'+opponentOptions+'</select></label></div>'+
+      '<div class="grid"><label class="field"><span>Potenciadores</span><select data-battle-boosters><option value="false" '+(b.boosters?'':'selected')+'>No</option><option value="true" '+(b.boosters?'selected':'')+'>Sí</option></select></label><label class="field"><span>Contrincante</span><select data-battle-opponent><option value="">Por definir</option>'+creatorOptions.map(c=>'<option value="'+esc(c.id)+'" '+(b.opponent_id===c.id?'selected':'')+'>'+esc('@'+(c.username||c.full_name||'creador'))+'</option>').join('')+'</select></label></div>'+
       '<button type="button" class="secondary small danger" data-remove-battle>× Quitar batalla</button></div>';
   };
   const missionFields=(i,data={})=>{
@@ -7319,6 +7319,11 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
       catch(e){err.textContent=e.message;btn.disabled=false;return;}
       const otherInstructions=item.querySelector('[data-mission-other]')?.value.trim()||'';
       const missionData={version:1,metrics,checklist,strategies,activators,official_battles:officialBattles,friendly_battles:friendlyBattles,other_instructions:otherInstructions};
+      if(!metrics.length&&item.querySelector('#cmType'+i)?.value==='numeric'){
+        const legacyTargetInput=Math.max(0,Number(item.querySelector('#cmTarget'+i)?.value||0));
+        if(legacyTargetInput<=0){err.textContent='Agrega una meta medible o indica una meta principal válida en la misión '+(pos+1)+'.';btn.disabled=false;return;}
+        metrics.push({id:crypto.randomUUID(),label:'Objetivo principal',target:legacyTargetInput,unit:'unidades',daily_target:Math.ceil(legacyTargetInput/totalDays)});
+      }
       const legacyType=metrics.length?'numeric':'checkbox';
       const legacyTarget=metrics[0]?.target||Math.max(1,Number(item.querySelector('#cmTarget'+i)?.value||1));
       drafts.push({
