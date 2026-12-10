@@ -3215,6 +3215,31 @@ async function saveMissionProgress(id){
 }
 
 
+async function saveMissionChecklistItem(missionId,itemId,checked){
+  if(!session?.user?.id||!missionId||!itemId)return;
+  const [{data:mission,error:missionError},{data:current,error:progressError}]=await Promise.all([
+    sb.from('missions').select('mission_data').eq('id',missionId).single(),
+    sb.from('mission_progress').select('value,completed,metric_values,checklist_values').eq('user_id',session.user.id).eq('mission_id',missionId).maybeSingle()
+  ]);
+  if(missionError)return toast(missionError.message);
+  if(progressError)return toast(progressError.message);
+  const md=mission?.mission_data||{};
+  const metricValues=current?.metric_values||{};
+  const checklistValues={...(current?.checklist_values||{}),[itemId]:!!checked};
+  const metrics=Array.isArray(md.metrics)?md.metrics:[];
+  const checklist=Array.isArray(md.checklist)?md.checklist:[];
+  const metricsComplete=metrics.every(metric=>Number(metricValues[metric.id]||0)>=Number(metric.target||0));
+  const checklistComplete=checklist.every(item=>checklistValues[item.id]===true);
+  const completed=(metrics.length||checklist.length)?metricsComplete&&checklistComplete:!!current?.completed;
+  const {error}=await sb.from('mission_progress').upsert({
+    user_id:session.user.id,mission_id:missionId,value:Number(current?.value||0),completed,
+    metric_values:metricValues,checklist_values:checklistValues,updated_at:new Date().toISOString()
+  },{onConflict:'user_id,mission_id'});
+  if(error)return toast(error.message);
+  toast(checked?'Actividad marcada como completada ✓':'Actividad actualizada');
+  await missionsTpl();bind();
+}
+
 async function fetchCreatorLiveTrainingFast(){
   if(!session?.user?.id) return null;
   const uid=session.user.id;
@@ -7841,7 +7866,8 @@ function bind() {
   $$('[data-formation-group-toggle]').forEach(b => b.onclick = () => { const panel=$('#'+b.dataset.formationGroupToggle); if(!panel)return; const open=panel.classList.contains('hidden'); panel.classList.toggle('hidden',!open); b.setAttribute('aria-expanded',open?'true':'false'); b.closest('.formation-group')?.classList.toggle('is-open',open); });
   $$('[data-lesson]').forEach(b => b.onclick = () => openLesson(b.dataset.lesson));
   $$('[data-complete-mission]').forEach(b => b.onclick = () => completeMission(b.dataset.completeMission));
-  $$('[data-save-mission]').forEach(b => b.onclick = () => saveMissionProgress(b.dataset.saveMission));
+  $('[data-save-mission]').forEach(b => b.onclick = () => saveMissionProgress(b.dataset.saveMission));
+  $('[data-mission-checklist-toggle]').forEach(input => input.onchange = () => saveMissionChecklistItem(input.dataset.missionChecklistToggle,input.dataset.checklistId,input.checked));
   $$('[data-mission-week]').forEach(b => b.onclick = () => { const id = b.dataset.missionWeek; const panel = $('#details-' + id); if (panel) panel.classList.toggle('hidden'); b.classList.toggle('open'); if(b.classList.contains('gx-mission-week-card')) b.setAttribute('aria-expanded',panel&&!panel.classList.contains('hidden')?'true':'false'); });
   $$('[data-creator-training-toggle]').forEach(b=>b.onclick=()=>{const id=b.dataset.creatorTrainingToggle;const panel=$('#creator-training-detail-'+id);if(!panel)return;const open=panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);b.classList.toggle('open',open);b.setAttribute('aria-expanded',open?'true':'false');});
   if (pendingNotificationTarget?.type === 'missions') {
