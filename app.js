@@ -3050,15 +3050,15 @@ async function missionsTpl() {
   const creatorView=profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session');
   if(creatorView){
     const descriptionBlocks=raw=>{
-      const parts=String(raw||'').replace(/\\r/g,'').split(/(?=(?:\\*{0,2})?(?:Diamantes\\s+(?:totales|faltantes)|Misión\\s*:|Estrategias\\b|Batalla\\s+oficial\\b|Batallas\\s+\\d|Juegos\\s+de\\s+concentración|Activadores\\b))/i).map(x=>x.trim()).filter(Boolean);
+      const parts=String(raw||'').replace(/\r/g,'').split(/(?=(?:\*{0,2})?(?:Diamantes\s+(?:totales|faltantes)|Misión\s*:|Estrategias\b|Batalla\s+oficial\b|Batallas\s+\d|Juegos\s+de\s+concentración|Activadores\b))/i).map(x=>x.trim()).filter(Boolean);
       return parts.map(part=>{
-        const clean=part.replace(/^\\*+|\\*+$/g,'').trim();
-        const match=clean.match(/^(Diamantes\\s+totales|Diamantes\\s+faltantes|Misión|Estrategias|Batalla\\s+oficial|Batallas\\s+\\d+|Juegos\\s+de\\s+concentración|Activadores)\\s*:?\\s*([\\s\\S]*)$/i);
+        const clean=part.replace(/^\*+|\*+$/g,'').trim();
+        const match=clean.match(/^(Diamantes\s+totales|Diamantes\s+faltantes|Misión|Estrategias|Batalla\s+oficial|Batallas\s+\d+|Juegos\s+de\s+concentración|Activadores)\s*:?\s*([\s\S]*)$/i);
         if(!match)return {icon:'📌',label:'Información',body:clean};
         const key=match[1].toLowerCase();
         const label=/^diamantes/.test(key)?(key.includes('faltantes')?'Diamantes faltantes':'Diamantes totales'):/^misión/.test(key)?'Objetivo diario':/^activadores/.test(key)?'Activadores':/^juegos/.test(key)?'Juegos de concentración':'Estrategias';
         const icon=/^diamantes/.test(key)?'💎':/^misión/.test(key)?'🎯':/^activadores/.test(key)?'🎭':/^juegos/.test(key)?'🎮':'⚔️';
-        return {icon,label,body:match[2].replace(/^\\*+|\\*+$/g,'').trim()};
+        return {icon,label,body:match[2].replace(/^\*+|\*+$/g,'').trim()};
       }).filter(x=>x.body);
     };
     const metric=(raw,label)=>{
@@ -3100,7 +3100,6 @@ async function missionsTpl() {
     const creatorSection=(title,icon,groups,type,emptyText,items)=>{
       return '<section class="mission-section gx-missions-section"><div class="gx-missions-section-head"><div><span class="gx-missions-section-icon">'+icon+'</span><div><h2>'+title+'</h2><p>'+(type==='assigned'?'Tus objetivos activos y el avance de cada semana.':'Consulta tus misiones anteriores y su resultado.')+'</p></div></div><span class="mission-count">'+items.length+'</span></div><div class="mission-weeks-list gx-mission-weeks-list">'+(creatorGroupDetails(groups,type)||'<div class="gx-missions-empty"><span>'+(type==='assigned'?'🎯':'🏆')+'</span><strong>'+emptyText+'</strong><p>'+(type==='assigned'?'Cuando Grayxon te asigne nuevas misiones aparecerán aquí.':'Cuando completes misiones o termine una semana, aparecerán aquí.')+'</p></div>')+'</div></section>';
     };
-    const assignedDone=assignedMissions.filter(m=>pct(m)>=100).length;
     const avgAssigned=assignedMissions.length?Math.round(assignedMissions.reduce((sum,m)=>sum+pct(m),0)/assignedMissions.length):0;
     $('#missions').innerHTML='<div class="gx-missions-page">'+
       '<header class="gx-missions-header"><div class="eyebrow">TUS MISIONES</div><h1 class="gx-missions-title">Tus objetivos</h1><p class="gx-missions-description">Organiza tus objetivos semanales, consulta los detalles y sigue tu progreso.</p></header>'+
