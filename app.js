@@ -3050,7 +3050,7 @@ async function missionsTpl() {
   const creatorView=profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session');
   if(creatorView){
     const descriptionBlocks=raw=>{
-      const parts=String(raw||'').replace(/\r/g,'').split(/(?=(?:\*{0,2})?(?:Días\s+en\s+la\s+agencia|Para\s+graduarte|Diamantes\s+(?:totales|faltantes)|Misión\s*:|Estrategias\s*[:*]|Batalla\s+oficial\s*:|Batallas\s+\d|Juegos\s+de\s+concentración|Activadores\s*:))/i).map(x=>x.trim()).filter(Boolean);
+      const parts=String(raw||'').replace(/\r/g,'').split(/(?=(?:\*{0,2})(?:Días\s+en\s+la\s+agencia|Para\s+graduarte|Diamantes\s+(?:totales|faltantes)|Misión\s*:|Estrategias\s*[:*]|Batalla\s+oficial\s*:|Batallas\s+\d|Juegos\s+de\s+concentración|Activadores\s*:))/i).map(x=>x.trim()).filter(Boolean);
       return parts.map(part=>{
         const clean=part.replace(/^\*+|\*+$/g,'').trim();
         const match=clean.match(/^(Días\s+en\s+la\s+agencia|Para\s+graduarte|Diamantes\s+totales|Diamantes\s+faltantes|Misión|Estrategias|Batalla\s+oficial|Batallas\s+\d+|Juegos\s+de\s+concentración|Activadores)\s*:?\s*([\s\S]*)$/i);
