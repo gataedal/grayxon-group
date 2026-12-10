@@ -3070,6 +3070,8 @@ async function missionsTpl() {
       const value=pct(m);
       const expired=!!m.week_end&&m.week_end<today&&value<100;
       const submitted=!!p.completed;
+      const statusText=submitted?'✓ Registrada por Grayxon':expired?'Semana finalizada':'En seguimiento por Grayxon';
+      const statusClass=submitted?'':expired?'expired':'mission-following';
       const blocks=descriptionBlocks(m.description);
       const totalDiamonds=metric(m.description,'Diamantes\\s+totales');
       const missingDiamonds=metric(m.description,'Diamantes\\s+faltantes');
@@ -3079,7 +3081,7 @@ async function missionsTpl() {
       return '<article class="mission-card gx-mission-card '+(submitted?'mission-complete':'')+' '+(expired?'mission-expired':'')+'" data-mission-card-id="'+esc(m.id)+'">'+
         '<div class="gx-mission-card-head"><div class="gx-mission-card-icon">'+(value>=100?'✓':'🎯')+'</div><div class="gx-mission-card-copy"><strong>'+esc(m.title)+'</strong><div class="gx-mission-card-meta"><span>📅 '+esc(weekLabel(m.week_start,m.week_end))+'</span>'+(expired?'<span>Semana finalizada</span>':'')+'</div>'+(unreadMissionIds.has(m.id)?'<span class="mission-new-badge">🔔 Nueva misión</span>':'')+'</div><div class="gx-mission-card-percent">'+value+'%</div></div>'+
         '<div class="gx-mission-progress"><span style="width:'+value+'%"></span></div>'+target+stats+detail+
-        '<div class="gx-mission-card-footer">'+(m.link_url?'<a class="mission-link" href="'+esc(m.link_url)+'" target="_blank" rel="noopener noreferrer">🔗 Abrir recurso</a>':'')+'<span class="mission-status-pill '+(submitted?'':'mission-following')+'">'+(submitted?'✓ Registrada por Grayxon':'En seguimiento por Grayxon')+'</span></div></article>';
+        '<div class="gx-mission-card-footer">'+(m.link_url?'<a class="mission-link" href="'+esc(m.link_url)+'" target="_blank" rel="noopener noreferrer">🔗 Abrir recurso</a>':'')+'<span class="mission-status-pill '+statusClass+'">'+statusText+'</span></div></article>';
     };
     const creatorWeekCard=(g,type)=>{
       const current=isCurrentWeek(g.start,g.end);
@@ -3103,7 +3105,7 @@ async function missionsTpl() {
     const avgAssigned=assignedMissions.length?Math.round(assignedMissions.reduce((sum,m)=>sum+pct(m),0)/assignedMissions.length):0;
     $('#missions').innerHTML='<div class="gx-missions-page">'+
       '<header class="gx-missions-header"><div class="eyebrow">TUS MISIONES</div><h1 class="gx-missions-title">Tus objetivos</h1><p class="gx-missions-description">Organiza tus objetivos semanales, consulta los detalles y sigue tu progreso.</p></header>'+
-      '<section class="gx-missions-overview"><div class="gx-missions-overview-card"><span>🎯 Misiones activas</span><strong>'+assignedMissions.length+'</strong><small>Asignadas actualmente</small></div><div class="gx-missions-overview-card"><span>🏆 Completadas</span><strong>'+completedMissions.length+'</strong><small>En tu historial</small></div><div class="gx-missions-overview-card"><span>📈 Avance promedio</span><strong>'+avgAssigned+'%</strong><small>De tus misiones activas</small></div></section>'+
+      '<section class="gx-missions-overview"><div class="gx-missions-overview-card"><span>🎯 Misiones activas</span><strong>'+assignedMissions.length+'</strong><small>Asignadas actualmente</small></div><div class="gx-missions-overview-card"><span>📚 En historial</span><strong>'+completedMissions.length+'</strong><small>Completadas o finalizadas</small></div><div class="gx-missions-overview-card"><span>📈 Avance promedio</span><strong>'+avgAssigned+'%</strong><small>De tus misiones activas</small></div></section>'+
       congratulations+
       creatorSection('Misiones asignadas','🎯',assignedGroups,'assigned','No tienes misiones asignadas',assignedMissions)+
       creatorSection('Historial de misiones','🏆',completedGroups,'completed','Aún no tienes historial de misiones',completedMissions)+
@@ -7655,7 +7657,7 @@ function bind() {
   $$('[data-lesson]').forEach(b => b.onclick = () => openLesson(b.dataset.lesson));
   $$('[data-complete-mission]').forEach(b => b.onclick = () => completeMission(b.dataset.completeMission));
   $$('[data-save-mission]').forEach(b => b.onclick = () => saveMissionProgress(b.dataset.saveMission));
-  $$('[data-mission-week]').forEach(b => b.onclick = () => { const id = b.dataset.missionWeek; const panel = $('#details-' + id); if (panel) panel.classList.toggle('hidden'); b.classList.toggle('open'); });
+  $('[data-mission-week]').forEach(b => b.onclick = () => { const id = b.dataset.missionWeek; const panel = $('#details-' + id); if (panel) panel.classList.toggle('hidden'); b.classList.toggle('open'); if(b.classList.contains('gx-mission-week-card')) b.setAttribute('aria-expanded',panel&&!panel.classList.contains('hidden')?'true':'false'); });
   $$('[data-creator-training-toggle]').forEach(b=>b.onclick=()=>{const id=b.dataset.creatorTrainingToggle;const panel=$('#creator-training-detail-'+id);if(!panel)return;const open=panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);b.classList.toggle('open',open);b.setAttribute('aria-expanded',open?'true':'false');});
   if (pendingNotificationTarget?.type === 'missions') {
     const target = pendingNotificationTarget;
