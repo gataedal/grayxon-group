@@ -5729,12 +5729,17 @@ async function managerMissionsModal(id){
     const metricEditor=metrics.length?'<div class="gx-manager-mission-metric-editor">'+metrics.map((metric,index)=>'<label class="field"><span>💎 '+esc(metric.label||'Meta')+' · '+esc(metric.unit||'unidades')+' / '+Number(metric.target||0).toLocaleString('es-CO')+'</span><input type="number" min="0" step="1" data-manager-metric-value="'+esc(metric.id)+'" value="'+esc(metricValues[metric.id]??(index===0?current.value:0))+'"></label>').join('')+'</div>':(m.type==='numeric'?'<label class="field"><span>Avance de la meta</span><input type="number" min="0" step="1" data-manager-legacy-value value="'+esc(current.value||0)+'"></label>':'');
     const checklistStatus=checklist.length?'<div class="muted small">Actividades: '+checklist.filter(item=>checklistValues[item.id]===true).length+'/'+checklist.length+' completadas</div>':'';
     const historyRows=progressHistory.filter(h=>h.mission_id===m.id).slice(0,8);
+    const metricLabels=new Map(metrics.map(metric=>[metric.id,metric.label||'Meta']));
+    const checklistLabels=new Map(checklist.map(item=>[item.id,item.title||'Actividad']));
     const historyMarkup=historyRows.length?'<details class="gx-manager-mission-history"><summary>Historial de avances ('+historyRows.length+')</summary>'+historyRows.map(h=>{
       const who=historyUserMap.get(h.changed_by);
       const when=new Date(h.created_at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'});
       const oldValues=h.old_metric_values||{},newValues=h.new_metric_values||{};
-      const changes=Object.keys(newValues).filter(key=>Number(oldValues[key]||0)!==Number(newValues[key]||0)).map(key=>esc(key)+': '+Number(oldValues[key]||0).toLocaleString('es-CO')+' → '+Number(newValues[key]||0).toLocaleString('es-CO')).join(' · ');
-      return '<div class="gx-manager-mission-history-row"><strong>'+esc(who?.full_name||who?.username||'Usuario')+'</strong><time>'+esc(when)+'</time><small>'+(changes||('Avance general: '+Number(h.old_value||0).toLocaleString('es-CO')+' → '+Number(h.new_value||0).toLocaleString('es-CO')) )+'</small></div>';
+      const oldChecks=h.old_checklist_values||{},newChecks=h.new_checklist_values||{};
+      const metricChanges=Object.keys(newValues).filter(key=>Number(oldValues[key]||0)!==Number(newValues[key]||0)).map(key=>esc(metricLabels.get(key)||'Meta')+': '+Number(oldValues[key]||0).toLocaleString('es-CO')+' → '+Number(newValues[key]||0).toLocaleString('es-CO')).join(' · ');
+      const checklistChanges=Object.keys(newChecks).filter(key=>(oldChecks[key]===true)!==(newChecks[key]===true)).map(key=>esc(checklistLabels.get(key)||'Actividad')+': '+(newChecks[key]===true?'completada':'pendiente')).join(' · ');
+      const changes=[metricChanges,checklistChanges].filter(Boolean).join(' · ')||((Number(h.old_value||0)!==Number(h.new_value||0))?('Avance general: '+Number(h.old_value||0).toLocaleString('es-CO')+' → '+Number(h.new_value||0).toLocaleString('es-CO')):'Actualización registrada');
+      return '<div class="gx-manager-mission-history-row"><strong>'+esc(who?.full_name||who?.username||'Usuario')+'</strong><time>'+esc(when)+'</time><small>'+changes+'</small></div>';
     }).join('')+'</details>':'<div class="muted small">Aún no hay actualizaciones registradas.</div>';
     return '<div class="item creator-mission-row '+(pct>=100?'creator-mission-done':'')+'" data-manager-mission-row="'+esc(m.id)+'">'+
       '<div class="row"><div style="min-width:0"><b>'+esc(m.title)+'</b>'+(m.description?'<div class="muted small">'+esc(m.description)+'</div>':'')+
