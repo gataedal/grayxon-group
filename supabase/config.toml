@@ -30,3 +30,7 @@ verify_jwt = true
 # Administrative PDF preview of the exact contract-page layout; requires an active admin session.
 [functions.grayxon-sign-preview]
 verify_jwt = true
+
+# Secure administrator-only editing of unsigned generated contracts.
+[functions.grayxon-sign-edit]
+verify_jwt = true
