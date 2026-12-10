@@ -7250,6 +7250,7 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
     return '<div class="mission-batch-item gx-mission-editor-card" data-mission-item="'+i+'">'+
       '<div class="row" style="align-items:center"><div><div class="eyebrow">MISIÓN '+(i+1)+'</div></div>'+(i>0?'<button type="button" class="secondary small danger" data-remove-mission="'+i+'">Eliminar misión</button>':'')+'</div>'+
       field('cmTitle'+i,'Título',data.title||'')+
+      '<section class="gx-mission-editor-section"><strong>📅 Periodo de esta misión</strong><div class="grid"><label class="field"><span>Inicio</span><input type="date" data-mission-start value="'+esc(data.week_start||existing?.week_start||week.start)+'"></label><label class="field"><span>Fin</span><input type="date" data-mission-end value="'+esc(data.week_end||existing?.week_end||week.end)+'"></label></div><p class="muted small">La meta diaria se calcula automáticamente con este rango.</p></section>'+
       field('cmDesc'+i,'Descripción general',data.description||'',true)+
       '<section class="gx-mission-editor-section"><div class="row"><strong>💎 Metas medibles</strong><button type="button" class="secondary small" data-add-metric="'+i+'">＋ Agregar meta</button></div><p class="muted small">Puedes agregar diamantes, días válidos, horas válidas, miembros del club de fans u otra métrica numérica.</p><div data-metrics-list>'+metrics.map((m,j)=>metricRow(i,j,m)).join('')+'</div></section>'+
       '<section class="gx-mission-editor-section"><div class="row"><strong>☑ Actividades por completar</strong><button type="button" class="secondary small" data-add-checklist="'+i+'">＋ Agregar actividad</button></div><p class="muted small">Instrucciones no medibles que el creador debe marcar como completadas.</p><div data-checklist-list>'+checklist.map((x,j)=>checklistRow(i,j,x)).join('')+'</div></section>'+
@@ -7263,10 +7264,9 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
       '<label class="field"><span>Estado</span><select id="cmPublished'+i+'"><option value="true" '+(data.published!==false?'selected':'')+'>Publicada</option><option value="false" '+(data.published===false?'selected':'')+'>Oculta</option></select></label>'+
       '</div>';
   };
-  const headerDates='<div class="creator-mission-week-box"><div><div class="eyebrow">PERIODO DE LA MISIÓN</div><p class="muted small" style="margin:4px 0 0">Todas las misiones de esta entrega compartirán el rango de fechas seleccionado.</p></div><div class="grid"><div class="field"><label>Inicio</label><input id="cmStart" type="date" value="'+(existing?.week_start||week.start)+'"></div><div class="field"><label>Fin</label><input id="cmEnd" type="date" value="'+(existing?.week_end||week.end)+'"></div></div></div>';
   const creatorPicker=profile?.role==='manager'?'<section class="gx-mission-editor-section gx-mission-recipient-section"><div class="row"><strong>👥 Asignar a creadores</strong><span class="mission-count">'+selectedCreatorIds.length+'</span></div><p class="muted small">Selecciona uno o varios creadores de tu equipo. Cada uno tendrá su propio progreso e historial.</p><div class="gx-mission-recipient-list">'+creatorOptions.map(c=>'<label class="gx-mission-recipient-option"><input type="checkbox" data-mission-recipient value="'+esc(c.id)+'" '+(selectedCreatorIds.includes(c.id)?'checked':'')+' '+(existing?'disabled':'')+'><span><strong>'+esc(c.full_name||c.username||'Creador')+'</strong><small>@'+esc(c.username||'sin_usuario')+'</small></span></label>').join('')+'</div>'+(existing?'<small class="muted">Esta edición actualizará la planificación compartida de los creadores que ya la recibieron; sus avances se conservarán.</small>':'')+'</section>':'<div class="creator-mission-target-note">Esta misión se asignará a <b>'+esc(creatorName?.full_name||creatorName?.username||'este creador')+'</b>.</div>';
   const el=document.createElement('div');el.className='modal-backdrop';
-  el.innerHTML='<div class="card modal creator-mission-batch-modal"><div class="row"><div><div class="eyebrow">MISIÓN DEL CREADOR</div><h2>'+(existing?'Editar misión':'Crear y asignar misiones')+'</h2></div><button class="secondary" id="cancelCreatorMission">Cerrar</button></div>'+creatorPicker+headerDates+'<div id="missionBatchList">'+missionFields(0,existing||{})+'</div>'+(existing?'':'<div class="creator-mission-add-row"><button type="button" class="secondary" id="addAnotherMission">＋ Agregar otra misión</button><span class="muted small">Puedes agregar varias misiones para el mismo periodo.</span></div>')+'<div class="mission-form-actions" style="margin-top:18px"><button class="primary" id="saveCreatorMission">'+(existing?'Guardar cambios':'Enviar misiones')+'</button></div><div id="creatorMissionErr" class="error"></div></div>';
+  el.innerHTML='<div class="card modal creator-mission-batch-modal"><div class="row"><div><div class="eyebrow">MISIÓN DEL CREADOR</div><h2>'+(existing?'Editar misión':'Crear y asignar misiones')+'</h2></div><button class="secondary" id="cancelCreatorMission">Cerrar</button></div'+creatorPicker+'<div id="missionBatchList">'+missionFields(0,existing||{})+'</div>'+(existing?'':'<div class="creator-mission-add-row"><button type="button" class="secondary" id="addAnotherMission">＋ Agregar otra misión</button><span class="muted small">Puedes agregar varias misiones para el mismo periodo.</span></div>')+'<div class="mission-form-actions" style="margin-top:18px"><button class="primary" id="saveCreatorMission">'+(existing?'Guardar cambios':'Enviar misiones')+'</button></div><div id="creatorMissionErr" class="error"></div></div>';
   document.body.appendChild(el);
   $('#cancelCreatorMission').onclick=()=>el.remove();
   let count=1;
@@ -7296,17 +7296,19 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
   $('#saveCreatorMission').onclick=async()=>{
     const btn=$('#saveCreatorMission');btn.disabled=true;
     const err=$('#creatorMissionErr');err.textContent='';
-    const start=$('#cmStart').value||null,endDate=$('#cmEnd').value||null;
-    if(!start||!endDate){err.textContent='Define la fecha de inicio y fin del periodo.';btn.disabled=false;return;}
-    if(start>endDate){err.textContent='La fecha de inicio no puede ser posterior a la fecha final.';btn.disabled=false;return;}
+    
     const creatorIds=existing?selectedCreatorIds:(profile?.role==='manager'?[...el.querySelectorAll('[data-mission-recipient]:checked')].map(x=>x.value):[creatorId]);
     if(!creatorIds.length){err.textContent='Selecciona al menos un creador.';btn.disabled=false;return;}
-    const totalDays=window.GXMissionCalculations.dateSpanDays(start,endDate)||1;
     const items=Array.from(el.querySelectorAll('#missionBatchList [data-mission-item]'));
     if(!items.length){err.textContent='Agrega al menos una misión.';btn.disabled=false;return;}
     const drafts=[];
     for(let pos=0;pos<items.length;pos++){
       const item=items[pos],i=Number(item.dataset.missionItem||pos);
+      const start=item.querySelector('[data-mission-start]')?.value||null;
+      const endDate=item.querySelector('[data-mission-end]')?.value||null;
+      if(!start||!endDate){err.textContent='Define las fechas de inicio y fin de la misión '+(pos+1)+'.';btn.disabled=false;return;}
+      if(start>endDate){err.textContent='La fecha de inicio no puede ser posterior a la fecha final en la misión '+(pos+1)+'.';btn.disabled=false;return;}
+      const totalDays=window.GXMissionCalculations.dateSpanDays(start,endDate)||1;
       const title=item.querySelector('#cmTitle'+i)?.value.trim()||'';
       const description=item.querySelector('#cmDesc'+i)?.value.trim()||'';
       const rawLink=item.querySelector('#cmLink'+i)?.value.trim()||'';
@@ -7373,7 +7375,7 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
         :{data:[{id:existingId}],error:null};
       if(linkedRows.error)console.warn('No se pudieron localizar las entregas vinculadas:',linkedRows.error.message);
       else if(linkedRows.data?.length){
-        const messageBody='Periodo: '+start+' → '+endDate+'. '+(draft.mission_data.metrics||[]).map(m=>m.label+': '+Number(m.target).toLocaleString('es-CO')+' '+m.unit).join(' · ');
+        const messageBody='Periodo: '+draft.week_start+' → '+draft.week_end+'. '+(draft.mission_data.metrics||[]).map(m=>m.label+': '+Number(m.target).toLocaleString('es-CO')+' '+m.unit).join(' · ');
         const {error:mailboxSyncError}=await sb.from('gx_mailbox_messages').update({title:'Nueva misión: '+draft.title,body:messageBody})
           .in('related_mission_id',linkedRows.data.map(row=>row.id)).eq('sender_id',session.user.id);
         if(mailboxSyncError)console.warn('La misión se actualizó, pero no se pudo refrescar el resumen de Mi bandeja:',mailboxSyncError.message);
@@ -7395,7 +7397,7 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
       resultRows=data||[];
       let deliveryErrors=0;
       for(const row of resultRows.filter(x=>x.published)){
-        const body='Periodo: '+start+' → '+endDate+'. '+(row.mission_data?.metrics||[]).map(m=>m.label+': '+Number(m.target).toLocaleString('es-CO')+' '+m.unit).join(' · ');
+        const body='Periodo: '+row.week_start+' → '+row.week_end+'. '+(row.mission_data?.metrics||[]).map(m=>m.label+': '+Number(m.target).toLocaleString('es-CO')+' '+m.unit).join(' · ');
         try{
           if(!window.GXMailbox?.sendMissionNotice)throw new Error('El Buzón no está disponible en este momento.');
           await window.GXMailbox.sendMissionNotice({creatorId:row.assigned_to,title:'Nueva misión: '+row.title,body,missionId:row.id});
