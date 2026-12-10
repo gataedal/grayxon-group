@@ -5695,11 +5695,14 @@ async function managerCreatorModal(id){
 }
 
 async function managerMissionsModal(id){
-  const [{data:p},{data:missions},{data:progress}]=await Promise.all([
+  const [{data:p},{data:missions},{data:progress},historyResult]=await Promise.all([
     sb.from('profiles').select('id,username,full_name,active').eq('id',id).single(),
-    sb.from('missions').select('id,title,description,type,target,week_start,week_end,published,link_url,created_at').eq('assigned_to',id).order('week_start',{ascending:false}).order('created_at',{ascending:false}),
-    sb.from('mission_progress').select('mission_id,value,completed,metric_values,checklist_values').eq('user_id',id)
+    sb.from('missions').select('id,title,description,type,target,week_start,week_end,published,link_url,created_at,mission_group_id,mission_data').eq('assigned_to',id).order('week_start',{ascending:false}).order('created_at',{ascending:false}),
+    sb.from('mission_progress').select('mission_id,value,completed,metric_values,checklist_values').eq('user_id',id),
+    sb.from('mission_progress_history').select('id,mission_id,changed_by,old_value,new_value,old_metric_values,new_metric_values,old_checklist_values,new_checklist_values,created_at').eq('user_id',id).order('created_at',{ascending:false}).limit(100)
   ]);
+  const progressHistory=historyResult?.error?[]:(historyResult?.data||[]);
+  if(historyResult?.error)console.warn('No se pudo cargar el historial de progreso:',historyResult.error.message);
   if(!p)return toast('No se encontró el creador.');
 
   const el=document.createElement('div');el.className='modal-backdrop';
@@ -5707,11 +5710,17 @@ async function managerMissionsModal(id){
   const today=new Date().toISOString().slice(0,10);
   const prog=new Map((progress||[]).map(x=>[x.mission_id,x]));
   const missionPct=m=>{
-    const x=prog.get(m.id);
-    if(!x)return 0;
+    const x=prog.get(m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}};
+    const md=m.mission_data||{},metrics=Array.isArray(md.metrics)?md.metrics:[],checklist=Array.isArray(md.checklist)?md.checklist:[];
+    const metricValues=x.metric_values||{},checklistValues=x.checklist_values||{};
+    const parts=[...metrics.map((metric,index)=>Number(metric.target)>0?Math.min(100,Math.round(Number(metricValues[metric.id]??(index===0?x.value:0))/Number(metric.target)*100)):0),...checklist.map(item=>checklistValues[item.id]===true?100:0)];
+    if(parts.length)return Math.round(parts.reduce((sum,v)=>sum+v,0)/parts.length);
     if(m.type==='checkbox')return x.completed?100:0;
     return Number(m.target)>0?Math.min(100,Math.round(Number(x.value||0)/Number(m.target)*100)):0;
   };
+  const historyUserIds=[...new Set(progressHistory.map(x=>x.changed_by).filter(Boolean))];
+  const {data:historyUsers}=historyUserIds.length?await sb.from('profiles').select('id,username,full_name').in('id',historyUserIds):{data:[]};
+  const historyUserMap=new Map((historyUsers||[]).map(x=>[x.id,x]));
   const groupedWeeks=(()=>{
     const map=new Map();
     for(const m of (missions||[])){
@@ -5723,27 +5732,29 @@ async function managerMissionsModal(id){
   })();
   const weekLabel=(start,end)=>start||end?`${start||'—'} → ${end||'—'}`:'Sin semana';
   const missionRow=m=>{
-    const pct=missionPct(m);
-    const expired=!!m.week_end&&m.week_end<today&&pct<100;
-    return `<div class="item creator-mission-row ${pct>=100?'creator-mission-done':''}">
-      <div class="row">
-        <div style="min-width:0">
-          <b>${esc(m.title)}</b>
-          ${m.description?`<div class="muted small">${esc(m.description)}</div>`:''}
-          <div class="muted small" style="margin-top:5px">${m.type==='checkbox'?'Marcable':'Meta numérica'}${m.type==='numeric'?` · Meta: ${Number(m.target||0).toLocaleString('es-CO')}`:''}</div>
-          ${m.link_url?`<a class="mission-admin-link" href="${esc(m.link_url)}" target="_blank" rel="noopener noreferrer">🔗 Ver enlace</a>`:''}
-        </div>
-        <div class="inline creator-mission-actions">
-          <span class="pill ${m.published?'ok':''}">${m.published?'Publicada':'Oculta'}</span>
-          <span class="pill ${pct>=100?'ok':''}">${pct}%</span>
-          ${pct>=100?'<span class="pill ok">✓ Completada</span>':expired?'<span class="pill">Semana finalizada</span>':'<span class="pill">En progreso</span>'}
-          <button class="secondary small" data-manager-edit-mission="${m.id}">Editar</button>
-          <button class="secondary small ${m.published?'danger':'ok'}" data-manager-toggle-mission="${m.id}">${m.published?'Ocultar':'Publicar'}</button>
-          <button class="secondary small danger" data-manager-delete-mission="${m.id}">Eliminar</button>
-        </div>
-      </div>
-      <div class="space-progress" style="margin-top:10px"><span style="width:${pct}%"></span></div>
-    </div>`;
+    const pct=missionPct(m),expired=!!m.week_end&&m.week_end<today&&pct<100;
+    const current=prog.get(m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}};
+    const md=m.mission_data||{},metrics=Array.isArray(md.metrics)?md.metrics:[],checklist=Array.isArray(md.checklist)?md.checklist:[];
+    const metricValues=current.metric_values||{},checklistValues=current.checklist_values||{};
+    const metricEditor=metrics.length?'<div class="gx-manager-mission-metric-editor">'+metrics.map((metric,index)=>'<label class="field"><span>💎 '+esc(metric.label||'Meta')+' · '+esc(metric.unit||'unidades')+' / '+Number(metric.target||0).toLocaleString('es-CO')+'</span><input type="number" min="0" step="1" data-manager-metric-value="'+esc(metric.id)+'" value="'+esc(metricValues[metric.id]??(index===0?current.value:0))+'"></label>').join('')+'</div>':(m.type==='numeric'?'<label class="field"><span>Avance de la meta</span><input type="number" min="0" step="1" data-manager-legacy-value value="'+esc(current.value||0)+'"></label>':'');
+    const checklistStatus=checklist.length?'<div class="muted small">Actividades: '+checklist.filter(item=>checklistValues[item.id]===true).length+'/'+checklist.length+' completadas</div>':'';
+    const historyRows=progressHistory.filter(h=>h.mission_id===m.id).slice(0,8);
+    const historyMarkup=historyRows.length?'<details class="gx-manager-mission-history"><summary>Historial de avances ('+historyRows.length+')</summary>'+historyRows.map(h=>{
+      const who=historyUserMap.get(h.changed_by);
+      const when=new Date(h.created_at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'});
+      const oldValues=h.old_metric_values||{},newValues=h.new_metric_values||{};
+      const changes=Object.keys(newValues).filter(key=>Number(oldValues[key]||0)!==Number(newValues[key]||0)).map(key=>esc(key)+': '+Number(oldValues[key]||0).toLocaleString('es-CO')+' → '+Number(newValues[key]||0).toLocaleString('es-CO')).join(' · ');
+      return '<div class="gx-manager-mission-history-row"><strong>'+esc(who?.full_name||who?.username||'Usuario')+'</strong><time>'+esc(when)+'</time><small>'+(changes||('Avance general: '+Number(h.old_value||0).toLocaleString('es-CO')+' → '+Number(h.new_value||0).toLocaleString('es-CO')) )+'</small></div>';
+    }).join('')+'</details>':'<div class="muted small">Aún no hay actualizaciones registradas.</div>';
+    return '<div class="item creator-mission-row '+(pct>=100?'creator-mission-done':'')+'" data-manager-mission-row="'+esc(m.id)+'">'+
+      '<div class="row"><div style="min-width:0"><b>'+esc(m.title)+'</b>'+(m.description?'<div class="muted small">'+esc(m.description)+'</div>':'')+
+      '<div class="muted small" style="margin-top:5px">'+(metrics.length?metrics.length+' metas medibles':m.type==='checkbox'?'Cumplimiento':'Meta numérica')+' · '+esc(weekLabel(m.week_start,m.week_end))+'</div>'+
+      (checklistStatus?checklistStatus:'')+(m.link_url?'<a class="mission-admin-link" href="'+esc(m.link_url)+'" target="_blank" rel="noopener noreferrer">🔗 Ver enlace</a>':'')+'</div>'+
+      '<div class="inline creator-mission-actions"><span class="pill '+(m.published?'ok':'')+'">'+(m.published?'Publicada':'Oculta')+'</span><span class="pill '+(pct>=100?'ok':'')+'">'+pct+'%</span>'+
+      (pct>=100?'<span class="pill ok">✓ Completada</span>':expired?'<span class="pill">Periodo finalizado</span>':'<span class="pill">En progreso</span>')+
+      '<button class="secondary small" data-manager-edit-mission="'+esc(m.id)+'">Editar</button><button class="secondary small '+(m.published?'danger':'ok')+'" data-manager-toggle-mission="'+esc(m.id)+'">'+(m.published?'Ocultar':'Publicar')+'</button><button class="secondary small danger" data-manager-delete-mission="'+esc(m.id)+'">Eliminar</button></div></div>'+
+      '<div class="space-progress" style="margin-top:10px"><span style="width:'+pct+'%"></span></div>'+
+      (metricEditor?'<div class="gx-manager-mission-progress-editor">'+metricEditor+'<button type="button" class="primary small" data-manager-save-progress="'+esc(m.id)+'">Guardar avance</button></div>':'')+historyMarkup+'</div>';
   };
   const weekCards=groupedWeeks.map((g,i)=>{
     const panelId=`managerMissionWeek-${id}-${i}`;
@@ -5778,6 +5789,28 @@ async function managerMissionsModal(id){
   el.querySelectorAll('[data-manager-mission-week]').forEach(b=>b.onclick=()=>{
     const panel=$('#'+b.dataset.managerMissionWeek);
     if(panel){const open=panel.classList.toggle('hidden')===false;b.classList.toggle('open',open);b.setAttribute('aria-expanded',String(open));}
+  });
+  el.querySelectorAll('[data-manager-save-progress]').forEach(b=>b.onclick=async()=>{
+    const missionId=b.dataset.managerSaveProgress,mission=(missions||[]).find(x=>x.id===missionId);
+    if(!mission)return;
+    const md=mission.mission_data||{},metrics=Array.isArray(md.metrics)?md.metrics:[],checklist=Array.isArray(md.checklist)?md.checklist:[];
+    const current=prog.get(missionId)||{value:0,completed:false,metric_values:{},checklist_values:{}};
+    const row=b.closest('[data-manager-mission-row]'),metricValues={...(current.metric_values||{})};
+    row?.querySelectorAll('[data-manager-metric-value]').forEach(input=>{metricValues[input.dataset.managerMetricValue]=Math.max(0,Number(input.value||0));});
+    const legacyInput=row?.querySelector('[data-manager-legacy-value]');
+    const legacyValue=legacyInput?Math.max(0,Number(legacyInput.value||0)):(metrics.length?Number(metricValues[metrics[0].id]||0):Number(current.value||0));
+    const checklistValues=current.checklist_values||{};
+    const metricsComplete=metrics.every(metric=>Number(metricValues[metric.id]||0)>=Number(metric.target||0));
+    const checklistComplete=checklist.every(item=>checklistValues[item.id]===true);
+    const completed=(metrics.length||checklist.length)?metricsComplete&&checklistComplete:!!current.completed;
+    b.disabled=true;b.textContent='Guardando…';
+    const {error}=await sb.from('mission_progress').upsert({
+      user_id:id,mission_id:missionId,value:legacyValue,completed,
+      metric_values:metricValues,checklist_values:checklistValues,updated_at:new Date().toISOString()
+    },{onConflict:'user_id,mission_id'});
+    if(error){toast(error.message);b.disabled=false;b.textContent='Guardar avance';return;}
+    toast('Avance actualizado y registrado en el historial ✓');
+    el.remove();await managerMissionsModal(id);
   });
   el.querySelectorAll('[data-manager-edit-mission]').forEach(b=>b.onclick=()=>creatorMissionModal(id,b.dataset.managerEditMission,'manager-missions'));
   el.querySelectorAll('[data-manager-toggle-mission]').forEach(b=>b.onclick=async()=>{
