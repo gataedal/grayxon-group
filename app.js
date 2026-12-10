@@ -6851,18 +6851,90 @@ async function adminTeams(){
   if(te||me) return `<div class="card"><h2>Equipos y managers</h2><div class="error">${esc((te||me)?.message||'No se pudo cargar la configuración.')}</div></div>`;
   return `<div class="card"><div class="row"><div><h2>Equipos y managers</h2><p class="muted small">Crea equipos, asigna su manager y guarda su WhatsApp con indicativo para que los creadores puedan contactarlo directamente.</p></div><button class="primary" id="newTeamManager">+ Crear equipo</button></div><div class="list" style="margin-top:18px">${(teams||[]).map(t=>{const m=(managers||[]).find(x=>x.id===t.manager_id);return `<div class="item"><div class="row"><div><b>${esc(t.name)}</b><div class="muted small">Manager: ${esc(m?.name||'Sin asignar')}</div><div class="muted small">${m?.phone?`WhatsApp: ${esc(m.phone)}`:'Sin teléfono'}${m?.email?` · ${esc(m.email)}`:''}</div></div><div class="inline"><button class="secondary small" data-view-team="${t.id}">👥 Ver equipo</button><button class="secondary small" data-edit-team="${t.id}">✏️ Editar</button><button class="secondary small danger" data-delete-team="${t.id}">Eliminar</button></div></div></div>`}).join('')||'<p class="muted">Aún no hay equipos.</p>'}</div></div>`;
 }
-function teamManagerModal(existing=null){
+async function teamManagerModal(existing=null){
   const el=document.createElement('div'); el.className='modal-backdrop';
   const needsAccess=!existing?.manager?.user_id;
-  el.innerHTML=`<div class="card modal"><h2>${existing?'Editar':'Crear'} equipo</h2>${field('tmName','Nombre del equipo',existing?.name||'')}<h3 style="margin-top:18px">Manager</h3>${field('tmManagerName','Nombre completo',existing?.manager?.name||'')}<div class="field"><label>WhatsApp con indicativo</label><input id="tmManagerPhone" value="${esc(existing?.manager?.phone||'')}" placeholder="+573126283007"></div>${field('tmManagerEmail','Correo',existing?.manager?.email||'')}<div class="manager-access-box"><div class="eyebrow">ACCESO AL PORTAL</div>${needsAccess?`<div class="item" style="margin-bottom:12px"><b>Este manager ya existe.</b><div class="muted small">Aquí solo vamos a crear su acceso; no se creará otro manager.</div></div>${field('tmManagerUsername','Usuario del manager',existing?.manager?.username||'')}<div class="field"><label>Contraseña inicial</label><input id="tmManagerPassword" type="password" placeholder="Mínimo 8 caracteres"></div><p class="muted small">Se vinculará este acceso al manager actual y se conservará su registro.</p>`:`<div class="item"><b>Acceso ya creado</b><div class="muted small">@${esc(existing?.manager?.username||'manager')} · ${existing?.manager?.active!==false?'Activo':'Inactivo'}</div></div>${existing?.manager?.user_id?`<div class="manager-password-reset" style="margin-top:12px"><div class="field"><label>Nueva contraseña del manager</label><input id="tmManagerNewPassword" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password"></div><button type="button" class="secondary small" id="changeManagerPassword">🔑 Cambiar contraseña</button><div id="tmPasswordMsg" class="muted small" style="margin-top:8px"></div></div>`:''}</div>`}<div id="tmErr" class="error"></div><div class="inline" style="margin-top:18px"><button class="primary" id="saveTeamManager">${needsAccess ? 'Crear acceso y guardar' : 'Guardar cambios'}</button><button class="secondary" id="cancelTeamManager">Cancelar</button></div></div>`;
+  const canSelectExistingManager=!!(existing?.id && existing?.manager?.user_id);
+  let availableManagers=[];
+  let managerProfiles=new Map();
+
+  if(canSelectExistingManager){
+    const {data:rows,error:managerError}=await sb.from('managers')
+      .select('id,name,phone,email,username,user_id,active')
+      .order('name');
+    if(managerError)return toast(managerError.message||'No se pudieron cargar los managers.');
+    const userIds=[...new Set((rows||[]).map(m=>m.user_id).filter(Boolean))];
+    const {data:profiles,error:profileError}=userIds.length
+      ?await sb.from('profiles').select('id,role,active,full_name').in('id',userIds)
+      :{data:[],error:null};
+    if(profileError)return toast(profileError.message||'No se pudieron validar los perfiles de manager.');
+    managerProfiles=new Map((profiles||[]).map(p=>[p.id,p]));
+    availableManagers=(rows||[]).filter(m=>{
+      const p=managerProfiles.get(m.user_id);
+      return m.active===true && !!m.user_id && p?.role==='manager' && p.active===true;
+    });
+    if(existing.manager && !availableManagers.some(m=>m.id===existing.manager.id)){
+      availableManagers.push(existing.manager);
+    }
+    availableManagers.sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'es'));
+    if(!availableManagers.some(m=>m.id===existing.manager.id)){
+      return toast('El manager actual no está disponible para editar este equipo.');
+    }
+  }
+
+  const selectedManager=()=>canSelectExistingManager
+    ?availableManagers.find(m=>m.id===($('#tmManagerSelect')?.value||existing.manager_id))||null
+    :null;
+  const managerOptionLabel=m=>{
+    const p=managerProfiles.get(m.user_id);
+    const unavailable=m.active!==true||!p||p.role!=='manager'||p.active!==true;
+    return (m.name||p?.full_name||m.username||'Manager')+(unavailable?' · Inactivo': '');
+  };
+  const managerDetailsMarkup=m=>`<div class="manager-selected-details">
+    <div class="field"><label>Nombre completo</label><input id="tmManagerName" value="${esc(m?.name||'')}" readonly aria-readonly="true"></div>
+    <div class="field"><label>WhatsApp con indicativo</label><input id="tmManagerPhone" value="${esc(m?.phone||'')}" readonly aria-readonly="true"></div>
+    <div class="field"><label>Correo</label><input id="tmManagerEmail" value="${esc(m?.email||'')}" readonly aria-readonly="true"></div>
+  </div>`;
+  const managerAccessMarkup=m=>`<div class="manager-access-box"><div class="eyebrow">ACCESO AL PORTAL</div><div class="item" id="tmManagerAccessPreview"><b>Acceso existente</b><div class="muted small">@${esc(m?.username||'manager')} · ${m?.active===true?'Activo':'Inactivo'}</div></div><div id="tmManagerPasswordArea" class="manager-password-reset" style="margin-top:12px">${m?.user_id?'<div class="field"><label>Nueva contraseña del manager</label><input id="tmManagerNewPassword" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password"></div><button type="button" class="secondary small" id="changeManagerPassword">🔑 Cambiar contraseña</button><div id="tmPasswordMsg" class="muted small" style="margin-top:8px"></div>':''}</div></div>`;
+
+  const legacyAccessMarkup=needsAccess
+    ?'<div class="item" style="margin-bottom:12px"><b>Este manager ya existe.</b><div class="muted small">Aquí solo vamos a crear su acceso; no se creará otro manager.</div></div>'+field('tmManagerUsername','Usuario del manager',existing?.manager?.username||'')+'<div class="field"><label>Contraseña inicial</label><input id="tmManagerPassword" type="password" placeholder="Mínimo 8 caracteres"></div><p class="muted small">Se vinculará este acceso al manager actual y se conservará su registro.</p>'
+    :'<div class="item"><b>Acceso ya creado</b><div class="muted small">@'+esc(existing?.manager?.username||'manager')+' · '+(existing?.manager?.active!==false?'Activo':'Inactivo')+'</div></div>'+(existing?.manager?.user_id?'<div class="manager-password-reset" style="margin-top:12px"><div class="field"><label>Nueva contraseña del manager</label><input id="tmManagerNewPassword" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password"></div><button type="button" class="secondary small" id="changeManagerPassword">🔑 Cambiar contraseña</button><div id="tmPasswordMsg" class="muted small" style="margin-top:8px"></div></div>':'');
+  const existingManagerMarkup=canSelectExistingManager
+    ?'<label class="field"><span>Seleccionar manager</span><select id="tmManagerSelect">'+availableManagers.map(m=>'<option value="'+esc(m.id)+'" '+(m.id===existing.manager_id?'selected':'')+'>'+esc(managerOptionLabel(m))+'</option>').join('')+'</select></label><div id="tmManagerDetails">'+managerDetailsMarkup(existing.manager)+'</div>'+managerAccessMarkup(existing.manager)
+    :field('tmManagerName','Nombre completo',existing?.manager?.name||'')+'<div class="field"><label>WhatsApp con indicativo</label><input id="tmManagerPhone" value="'+esc(existing?.manager?.phone||'')+'" placeholder="+573126283007"></div>'+field('tmManagerEmail','Correo',existing?.manager?.email||'')+'<div class="manager-access-box"><div class="eyebrow">ACCESO AL PORTAL</div>'+legacyAccessMarkup+'</div>';
+
+  el.innerHTML=`<div class="card modal"><h2>${existing?'Editar':'Crear'} equipo</h2>${field('tmName','Nombre del equipo',existing?.name||'')}<h3 style="margin-top:18px">Manager</h3>${existingManagerMarkup}<div id="tmErr" class="error"></div><div class="inline" style="margin-top:18px"><button class="primary" id="saveTeamManager">${canSelectExistingManager?'Guardar cambios':(needsAccess ? 'Crear acceso y guardar' : 'Guardar cambios')}</button><button class="secondary" id="cancelTeamManager">Cancelar</button></div></div>`;
   document.body.appendChild(el);
   $('#cancelTeamManager').onclick=()=>el.remove();
-  if(existing?.manager?.user_id){
-    $('#changeManagerPassword').onclick=async()=>{
+
+  if(canSelectExistingManager){
+    const syncSelectedManager=()=>{
+      const m=selectedManager();
+      if(!m)return;
+      $('#tmManagerDetails').innerHTML=managerDetailsMarkup(m);
+      const p=managerProfiles.get(m.user_id);
+      $('#tmManagerAccessPreview').innerHTML=`<b>Acceso existente</b><div class="muted small">@${esc(m.username||'manager')} · ${m.active===true&&p?.active===true?'Activo':'Inactivo'}</div>`;
+      const passwordArea=$('#tmManagerPasswordArea');
+      if(passwordArea){
+        const isOriginal=m.id===existing.manager_id;
+        passwordArea.style.display=isOriginal&&m.user_id?'':'none';
+      }
+    };
+    $('#tmManagerSelect').addEventListener('change',syncSelectedManager);
+  }
+
+  const passwordButton=$('#changeManagerPassword');
+  if(passwordButton){
+    passwordButton.onclick=async()=>{
       const btn=$('#changeManagerPassword');
       const msg=$('#tmPasswordMsg');
-      const password=$('#tmManagerNewPassword').value;
+      const password=$('#tmManagerNewPassword')?.value||'';
       msg.textContent='';
+      if(canSelectExistingManager && selectedManager()?.id!==existing.manager_id){
+        msg.textContent='Para cambiar la contraseña, selecciona primero el manager que ya estaba asignado.';
+        return;
+      }
       if(!password||password.length<8){ msg.textContent='La contraseña debe tener mínimo 8 caracteres.'; return; }
       btn.disabled=true;
       try{
@@ -6874,17 +6946,42 @@ function teamManagerModal(existing=null){
       }finally{ btn.disabled=false; }
     };
   }
+
   $('#saveTeamManager').onclick=async()=>{
     const btn=$('#saveTeamManager');btn.disabled=true;
-    const name=$('#tmName').value.trim(),mn=$('#tmManagerName').value.trim(),phone=$('#tmManagerPhone').value.trim(),email=$('#tmManagerEmail').value.trim()||null;
-    const username=needsAccess?$('#tmManagerUsername')?.value.trim().toLowerCase():existing?.manager?.username;
-    const password=needsAccess?$('#tmManagerPassword')?.value:'';
-    if(!name||!mn){$('#tmErr').textContent='Escribe el nombre del equipo y del manager.';btn.disabled=false;return;}
-    if(needsAccess&&(!username||!password||password.length<8)){ $('#tmErr').textContent='Define usuario y una contraseña de mínimo 8 caracteres para el manager.';btn.disabled=false;return; }
+    const name=$('#tmName').value.trim();
+    if(!name){$('#tmErr').textContent='Escribe el nombre del equipo.';btn.disabled=false;return;}
     try{
+      if(canSelectExistingManager){
+        const chosen=selectedManager();
+        if(!chosen?.id||!chosen.user_id){throw new Error('Selecciona un manager con acceso al portal.');}
+        const chosenProfile=managerProfiles.get(chosen.user_id);
+        if(chosen.id!==existing.manager_id&&(chosen.active!==true||chosenProfile?.role!=='manager'||chosenProfile.active!==true)){
+          throw new Error('Solo puedes asignar managers con perfil y acceso activos.');
+        }
+        const oldManagerId=existing.manager_id;
+        const payload={name,manager_id:chosen.id,updated_at:new Date().toISOString()};
+        const {error:teamError}=await sb.from('teams').update(payload).eq('id',existing.id);
+        if(teamError)throw teamError;
+        const {error:assignError}=await sb.from('profiles').update({manager_id:chosen.id}).eq('team_id',existing.id).eq('role','creator');
+        if(assignError){
+          const {error:rollbackError}=await sb.from('teams').update({manager_id:oldManagerId}).eq('id',existing.id);
+          if(rollbackError)console.error('No se pudo revertir la asignación del manager del equipo:',rollbackError);
+          throw assignError;
+        }
+        el.remove();
+        toast('Equipo y manager actualizados ✓');
+        render();
+        return;
+      }
+
+      const mn=$('#tmManagerName').value.trim(),phone=$('#tmManagerPhone').value.trim(),email=$('#tmManagerEmail').value.trim()||null;
+      const username=needsAccess?$('#tmManagerUsername')?.value.trim().toLowerCase():existing?.manager?.username;
+      const password=needsAccess?$('#tmManagerPassword')?.value:'';
+      if(!mn){$('#tmErr').textContent='Escribe el nombre del manager.';btn.disabled=false;return;}
+      if(needsAccess&&(!username||!password||password.length<8)){ $('#tmErr').textContent='Define usuario y una contraseña de mínimo 8 caracteres para el manager.';btn.disabled=false;return; }
       let managerId=existing?.manager_id||null;
       let userId=existing?.manager?.user_id||null;
-
       // If this manager has no portal access yet, the Edge Function creates
       // BOTH the Auth user and the linked manager/profile records atomically
       // from the portal's point of view. Do not insert/update those records
@@ -6916,7 +7013,6 @@ function teamManagerModal(existing=null){
     }catch(e){$('#tmErr').textContent=e.message||'No se pudo guardar.';btn.disabled=false;}
   };
 }
-
 async function editTeam(id){const {data:t,error}=await sb.from('teams').select('*').eq('id',id).single();if(error||!t)return toast(error?.message||'No se encontró el equipo.');const {data:m}=t.manager_id?await sb.from('managers').select('*').eq('id',t.manager_id).maybeSingle():{data:null};teamManagerModal({...t,manager:m});}
 async function deleteTeam(id){if(!confirm('¿Eliminar este equipo? Los creadores quedarán sin equipo asignado.'))return;await sb.from('profiles').update({team_id:null,manager_id:null}).eq('team_id',id);const {data:t}=await sb.from('teams').select('manager_id').eq('id',id).maybeSingle();if(t?.manager_id)await sb.from('managers').delete().eq('id',t.manager_id);const {error}=await sb.from('teams').delete().eq('id',id);if(error)return toast(error.message);toast('Equipo eliminado');render();}
 
