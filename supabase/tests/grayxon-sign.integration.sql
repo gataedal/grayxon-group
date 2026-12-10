@@ -173,9 +173,9 @@ $$;
 
 -- Admin-only cancellation preserves the signed-by-Grayxon evidence and revokes all signer credentials.
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
-AS $ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE
-AS $ SELECT coalesce(current_setting('test.is_admin', true) = 'true', false) $;
+AS $$ SELECT coalesce(current_setting('test.is_admin', true) = 'true', false) $$;
 DO $$
 DECLARE
   v_admin uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
