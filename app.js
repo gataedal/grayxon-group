@@ -7078,65 +7078,196 @@ async function adminProfileModal(id, reuseModal=null){
   });
 }
 
+
 async function creatorMissionModal(creatorId, existingId=null, returnMode='admin'){
   let existing=null;
-  if(existingId){const {data,error}=await sb.from('missions').select('*').eq('id',existingId).single();if(error)return toast(error.message);existing=data;}
+  if(existingId){
+    const {data,error}=await sb.from('missions').select('*').eq('id',existingId).single();
+    if(error)return toast(error.message);
+    existing=data;
+  }
   const week=currentWeekRange();
-  const el=document.createElement('div'); el.className='modal-backdrop';
-  const creatorName=(await sb.from('profiles').select('full_name,username').eq('id',creatorId).single()).data;
-  const missionFields=(i,data={})=>`<div class="mission-batch-item" data-mission-item="${i}"><div class="row" style="align-items:center"><div><div class="eyebrow">MISIÓN ${i+1}</div></div>${i>0?`<button type="button" class="secondary small danger" data-remove-mission="${i}">Eliminar</button>`:''}</div>${field(`cmTitle${i}`,'Título',data.title||'')}${field(`cmDesc${i}`,'Descripción',data.description||'',true)}<label class="field"><span>Tipo</span><select id="cmType${i}"><option value="checkbox" ${data.type!=='numeric'?'selected':''}>Marcable</option><option value="numeric" ${data.type==='numeric'?'selected':''}>Meta numérica</option></select></label>${field(`cmTarget${i}`,'Meta numérica (si aplica)',data.target||'')} ${field(`cmLink${i}`,'Link clickeable (opcional)',data.link_url||'')}<label class="field"><span>Estado</span><select id="cmPublished${i}"><option value="true" ${data.published!==false?'selected':''}>Publicada</option><option value="false" ${data.published===false?'selected':''}>Oculta</option></select></label></div>`;
-  const headerDates=`<div class="creator-mission-week-box"><div><div class="eyebrow">SEMANA DE MISIONES</div><p class="muted small" style="margin:4px 0 0">Todas las misiones que agregues aquí se enviarán juntas al mismo creador y compartirán esta semana.</p></div><div class="grid"><div class="field"><label>Inicio</label><input id="cmStart" type="date" value="${existing?.week_start||week.start}"></div><div class="field"><label>Fin</label><input id="cmEnd" type="date" value="${existing?.week_end||week.end}"></div></div></div>`;
-  el.innerHTML=`<div class="card modal creator-mission-batch-modal"><div class="row"><div><div class="eyebrow">MISIÓN DEL CREADOR</div><h2>${existing?'Editar misión':'Agregar misiones'}</h2></div><button class="secondary" id="cancelCreatorMission">Cerrar</button></div>${headerDates}<div id="missionBatchList">${missionFields(0,existing||{})}</div>${existing?'':'<div class="creator-mission-add-row"><button type="button" class="secondary" id="addAnotherMission">＋ Agregar otra</button><span class="muted small">Puedes agregar todas las misiones que necesites para esta semana.</span></div>'}<div class="creator-mission-target-note">${existing?'Esta misión pertenece exclusivamente a ': 'Estas misiones se asignarán exclusivamente a '}<b>${esc(creatorName?.full_name || creatorName?.username || 'este creador')}</b>.</div><div class="mission-form-actions" style="margin-top:18px"><button class="primary" id="saveCreatorMission">${existing?'Guardar cambios':'Enviar'}</button></div><div id="creatorMissionErr" class="error"></div></div>`;
+  const {data:creatorName}=await sb.from('profiles').select('id,full_name,username').eq('id',existing?.assigned_to||creatorId).single();
+  let creatorOptions=creatorName?[creatorName]:[];
+  if(profile?.role==='manager'){
+    const {data:managerRow,error:managerError}=await sb.from('managers').select('id').eq('user_id',session.user.id).eq('active',true).maybeSingle();
+    if(managerError)return toast(managerError.message);
+    if(managerRow?.id){
+      const {data:managed,error:creatorsError}=await sb.from('profiles').select('id,full_name,username,active').eq('role','creator').eq('active',true).eq('manager_id',managerRow.id).order('username');
+      if(creatorsError)return toast(creatorsError.message);
+      if(managed?.length)creatorOptions=managed;
+    }
+  }
+  let selectedCreatorIds=[existing?.assigned_to||creatorId].filter(Boolean);
+  if(existing?.mission_group_id){
+    const {data:groupRows,error:groupError}=await sb.from('missions').select('assigned_to').eq('mission_group_id',existing.mission_group_id);
+    if(groupError)return toast(groupError.message);
+    selectedCreatorIds=[...new Set((groupRows||[]).map(x=>x.assigned_to).filter(Boolean))];
+  }
+  const opponentOptions=creatorOptions.map(c=>'<option value="'+esc(c.id)+'">'+esc('@'+(c.username||c.full_name||'creador'))+'</option>').join('');
+  const metricRow=(i,j,m={})=>'<div class="gx-mission-editor-row gx-mission-metric-row" data-metric-row data-metric-index="'+j+'" data-metric-id="'+esc(m.id||'')+'"><input data-metric-label maxlength="70" value="'+esc(m.label||'')+'" placeholder="Métrica (ej. Diamantes)" aria-label="Nombre de la métrica"><input data-metric-target type="number" min="0" step="1" value="'+esc(m.target??'')+'" placeholder="Meta total" aria-label="Meta total"><input data-metric-unit maxlength="30" value="'+esc(m.unit||'unidades')+'" placeholder="Unidad" aria-label="Unidad"><button type="button" class="secondary small danger" data-remove-metric aria-label="Eliminar meta">×</button></div>';
+  const checklistRow=(i,j,item={})=>'<div class="gx-mission-editor-row gx-mission-checklist-row" data-checklist-row data-checklist-index="'+j+'" data-checklist-id="'+esc(item.id||'')+'"><input data-checklist-title maxlength="180" value="'+esc(item.title||'')+'" placeholder="Actividad o instrucción que debe completar el creador"><button type="button" class="secondary small danger" data-remove-checklist aria-label="Eliminar actividad">×</button></div>';
+  const battleRow=(i,type,j,b={})=>{
+    const random=type==='friendly'&&b.mode==='random';
+    return '<div class="gx-mission-battle-editor" data-battle-row data-battle-type="'+type+'" data-battle-index="'+j+'">'+
+      (type==='friendly'?'<label class="field"><span>Modalidad</span><select data-battle-mode><option value="scheduled" '+(!random?'selected':'')+'>Programada</option><option value="random" '+(random?'selected':'')+'>Al azar durante el LIVE</option></select></label>':'')+
+      '<div class="grid"><label class="field"><span>Fecha</span><input type="date" data-battle-date value="'+esc(b.date||'')+'" '+(random?'disabled':'')+'></label><label class="field"><span>Hora Colombia</span><input type="time" data-battle-time value="'+esc(b.time||'')+'" '+(random?'disabled':'')+'></label></div>'+
+      '<div class="grid"><label class="field"><span>Reto (opcional)</span><input type="text" maxlength="120" data-battle-challenge value="'+esc(b.challenge||'')+'" placeholder="Sin reto"></label><label class="field"><span>Número de rondas</span><input type="number" min="1" max="20" step="1" data-battle-rounds value="'+esc(b.rounds??3)+'"></label></div>'+
+      '<div class="grid"><label class="field"><span>Potenciadores</span><select data-battle-boosters><option value="false" '+(b.boosters?'':'selected')+'>No</option><option value="true" '+(b.boosters?'selected':'')+'>Sí</option></select></label><label class="field"><span>Contrincante</span><select data-battle-opponent><option value="">Por definir</option>'+opponentOptions+'</select></label></div>'+
+      '<button type="button" class="secondary small danger" data-remove-battle>× Quitar batalla</button></div>';
+  };
+  const missionFields=(i,data={})=>{
+    const md=data.mission_data&&typeof data.mission_data==='object'?data.mission_data:{};
+    const metrics=Array.isArray(md.metrics)?md.metrics:[];
+    const checklist=Array.isArray(md.checklist)?md.checklist:[];
+    const official=Array.isArray(md.official_battles)?md.official_battles:[];
+    const friendly=Array.isArray(md.friendly_battles)?md.friendly_battles:[];
+    return '<div class="mission-batch-item gx-mission-editor-card" data-mission-item="'+i+'">'+
+      '<div class="row" style="align-items:center"><div><div class="eyebrow">MISIÓN '+(i+1)+'</div></div>'+(i>0?'<button type="button" class="secondary small danger" data-remove-mission="'+i+'">Eliminar misión</button>':'')+'</div>'+
+      field('cmTitle'+i,'Título',data.title||'')+
+      field('cmDesc'+i,'Descripción general',data.description||'',true)+
+      '<section class="gx-mission-editor-section"><div class="row"><strong>💎 Metas medibles</strong><button type="button" class="secondary small" data-add-metric="'+i+'">＋ Agregar meta</button></div><p class="muted small">Puedes agregar diamantes, días válidos, horas válidas, miembros del club de fans u otra métrica numérica.</p><div data-metrics-list>'+metrics.map((m,j)=>metricRow(i,j,m)).join('')+'</div></section>'+
+      '<section class="gx-mission-editor-section"><div class="row"><strong>☑ Actividades por completar</strong><button type="button" class="secondary small" data-add-checklist="'+i+'">＋ Agregar actividad</button></div><p class="muted small">Instrucciones no medibles que el creador debe marcar como completadas.</p><div data-checklist-list>'+checklist.map((x,j)=>checklistRow(i,j,x)).join('')+'</div></section>'+
+      '<section class="gx-mission-editor-section"><strong>🧭 Estrategias generales</strong><textarea data-mission-strategies rows="3" placeholder="Una estrategia por línea">'+esc((md.strategies||[]).join('\n'))+'</textarea></section>'+
+      '<section class="gx-mission-editor-section"><strong>🎭 Activadores y dinámicas</strong><textarea data-mission-activators rows="3" placeholder="Ej. 1 rosa (1 moneda) y me río. Una dinámica por línea.">'+esc((md.activators||[]).join('\n'))+'</textarea></section>'+
+      '<section class="gx-mission-editor-section"><div class="row"><strong>⚔️ Batallas oficiales</strong><button type="button" class="secondary small" data-add-battle="official" data-mission-index="'+i+'">＋ Agregar batalla</button></div><p class="muted small">Fecha, hora de Colombia, reto opcional, rondas, potenciadores y contrincante.</p><div data-battles-list="official">'+official.map((b,j)=>battleRow(i,'official',j,b)).join('')+'</div></section>'+
+      '<section class="gx-mission-editor-section"><div class="row"><strong>🤝 Batallas amistosas</strong><button type="button" class="secondary small" data-add-battle="friendly" data-mission-index="'+i+'">＋ Agregar batalla</button></div><p class="muted small">Puedes programarlas o indicar que el creador haga batallas al azar durante sus LIVE.</p><div data-battles-list="friendly">'+friendly.map((b,j)=>battleRow(i,'friendly',j,b)).join('')+'</div></section>'+
+      '<section class="gx-mission-editor-section"><strong>📝 Otras instrucciones</strong><textarea data-mission-other rows="3" placeholder="Indicaciones adicionales para el periodo">'+esc(md.other_instructions||'')+'</textarea></section>'+
+      '<div class="grid"><label class="field"><span>Tipo heredado</span><select id="cmType'+i+'"><option value="checkbox" '+(data.type!=='numeric'?'selected':'')+'>Cumplimiento</option><option value="numeric" '+(data.type==='numeric'?'selected':'')+'>Meta numérica</option></select></label><label class="field"><span>Meta principal (compatibilidad)</span><input id="cmTarget'+i+'" type="number" min="0" step="1" value="'+esc(data.target||'')+'" placeholder="Se calcula desde las metas"></label></div>'+
+      field('cmLink'+i,'Link o recurso (opcional)',data.link_url||'')+
+      '<label class="field"><span>Estado</span><select id="cmPublished'+i+'"><option value="true" '+(data.published!==false?'selected':'')+'>Publicada</option><option value="false" '+(data.published===false?'selected':'')+'>Oculta</option></select></label>'+
+      '</div>';
+  };
+  const headerDates='<div class="creator-mission-week-box"><div><div class="eyebrow">PERIODO DE LA MISIÓN</div><p class="muted small" style="margin:4px 0 0">Todas las misiones de esta entrega compartirán el rango de fechas seleccionado.</p></div><div class="grid"><div class="field"><label>Inicio</label><input id="cmStart" type="date" value="'+(existing?.week_start||week.start)+'"></div><div class="field"><label>Fin</label><input id="cmEnd" type="date" value="'+(existing?.week_end||week.end)+'"></div></div></div>';
+  const creatorPicker=profile?.role==='manager'?'<section class="gx-mission-editor-section gx-mission-recipient-section"><div class="row"><strong>👥 Asignar a creadores</strong><span class="mission-count">'+selectedCreatorIds.length+'</span></div><p class="muted small">Selecciona uno o varios creadores de tu equipo. Cada uno tendrá su propio progreso e historial.</p><div class="gx-mission-recipient-list">'+creatorOptions.map(c=>'<label class="gx-mission-recipient-option"><input type="checkbox" data-mission-recipient value="'+esc(c.id)+'" '+(selectedCreatorIds.includes(c.id)?'checked':'')+' '+(existing?'disabled':'')+'><span><strong>'+esc(c.full_name||c.username||'Creador')+'</strong><small>@'+esc(c.username||'sin_usuario')+'</small></span></label>').join('')+'</div>'+(existing?'<small class="muted">Esta edición actualizará la planificación compartida de los creadores que ya la recibieron; sus avances se conservarán.</small>':'')+'</section>':'<div class="creator-mission-target-note">Esta misión se asignará a <b>'+esc(creatorName?.full_name||creatorName?.username||'este creador')+'</b>.</div>';
+  const el=document.createElement('div');el.className='modal-backdrop';
+  el.innerHTML='<div class="card modal creator-mission-batch-modal"><div class="row"><div><div class="eyebrow">MISIÓN DEL CREADOR</div><h2>'+(existing?'Editar misión':'Crear y asignar misiones')+'</h2></div><button class="secondary" id="cancelCreatorMission">Cerrar</button></div>'+creatorPicker+headerDates+'<div id="missionBatchList">'+missionFields(0,existing||{})+'</div>'+(existing?'':'<div class="creator-mission-add-row"><button type="button" class="secondary" id="addAnotherMission">＋ Agregar otra misión</button><span class="muted small">Puedes agregar varias misiones para el mismo periodo.</span></div>')+'<div class="mission-form-actions" style="margin-top:18px"><button class="primary" id="saveCreatorMission">'+(existing?'Guardar cambios':'Enviar misiones')+'</button></div><div id="creatorMissionErr" class="error"></div></div>';
   document.body.appendChild(el);
   $('#cancelCreatorMission').onclick=()=>el.remove();
-
   let count=1;
-  if(!existing){
-    $('#addAnotherMission').onclick=()=>{
-      const list=$('#missionBatchList');
-      list.insertAdjacentHTML('beforeend',missionFields(count,{}));
-      const item=list.lastElementChild;
-      item.scrollIntoView({behavior:'smooth',block:'nearest'});
-      item.querySelector(`[data-remove-mission="${count}"]`).onclick=()=>item.remove();
-      count++;
-    };
-  }
-
+  const nextIndex=list=>Math.max(-1,...[...list.querySelectorAll('[data-metric-index],[data-checklist-index],[data-battle-index]')].map(x=>Number(x.dataset.metricIndex??x.dataset.checklistIndex??x.dataset.battleIndex)||0))+1;
+  el.addEventListener('click',event=>{
+    const target=event.target.closest('button');if(!target)return;
+    if(target.id==='addAnotherMission'){
+      const list=$('#missionBatchList');list.insertAdjacentHTML('beforeend',missionFields(count,{}));list.lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'});count++;return;
+    }
+    const missionItem=target.closest('[data-mission-item]');
+    if(target.hasAttribute('data-remove-mission')){missionItem?.remove();return;}
+    if(target.hasAttribute('data-add-metric')&&missionItem){const list=missionItem.querySelector('[data-metrics-list]');const index=nextIndex(list);list.insertAdjacentHTML('beforeend',metricRow(Number(missionItem.dataset.missionItem),index,{}));return;}
+    if(target.hasAttribute('data-remove-metric')){target.closest('[data-metric-row]')?.remove();return;}
+    if(target.hasAttribute('data-add-checklist')&&missionItem){const list=missionItem.querySelector('[data-checklist-list]');const index=nextIndex(list);list.insertAdjacentHTML('beforeend',checklistRow(Number(missionItem.dataset.missionItem),index,{}));return;}
+    if(target.hasAttribute('data-remove-checklist')){target.closest('[data-checklist-row]')?.remove();return;}
+    if(target.hasAttribute('data-add-battle')&&missionItem){const type=target.dataset.addBattle;const list=missionItem.querySelector('[data-battles-list="'+type+'"]');const index=nextIndex(list);list.insertAdjacentHTML('beforeend',battleRow(Number(missionItem.dataset.missionItem),type,index,{}));return;}
+    if(target.hasAttribute('data-remove-battle')){target.closest('[data-battle-row]')?.remove();return;}
+  });
+  el.addEventListener('change',event=>{
+    if(event.target.matches('[data-battle-mode]')){
+      const row=event.target.closest('[data-battle-row]');const random=event.target.value==='random';
+      row?.querySelector('[data-battle-date]')?.toggleAttribute('disabled',random);
+      row?.querySelector('[data-battle-time]')?.toggleAttribute('disabled',random);
+    }
+  });
   $('#saveCreatorMission').onclick=async()=>{
-    const btn=$('#saveCreatorMission'); btn.disabled=true;
-    const err=$('#creatorMissionErr'); err.textContent='';
+    const btn=$('#saveCreatorMission');btn.disabled=true;
+    const err=$('#creatorMissionErr');err.textContent='';
     const start=$('#cmStart').value||null,endDate=$('#cmEnd').value||null;
-    if(!start||!endDate){err.textContent='Define el inicio y fin de la semana.';btn.disabled=false;return;}
+    if(!start||!endDate){err.textContent='Define la fecha de inicio y fin del periodo.';btn.disabled=false;return;}
     if(start>endDate){err.textContent='La fecha de inicio no puede ser posterior a la fecha final.';btn.disabled=false;return;}
-    const items=Array.from(document.querySelectorAll('#missionBatchList [data-mission-item]'));
-    const payloads=[];
+    const creatorIds=existing?selectedCreatorIds:(profile?.role==='manager'?[...el.querySelectorAll('[data-mission-recipient]:checked')].map(x=>x.value):[creatorId]);
+    if(!creatorIds.length){err.textContent='Selecciona al menos un creador.';btn.disabled=false;return;}
+    const totalDays=Math.max(1,Math.round((new Date(endDate+'T12:00:00')-new Date(start+'T12:00:00'))/86400000)+1);
+    const items=Array.from(el.querySelectorAll('#missionBatchList [data-mission-item]'));
+    if(!items.length){err.textContent='Agrega al menos una misión.';btn.disabled=false;return;}
+    const drafts=[];
     for(let pos=0;pos<items.length;pos++){
-      const item=items[pos];
-      const i=Number(item.dataset.missionItem||pos);
-      const title=item.querySelector(`#cmTitle${i}`)?.value.trim()||'';
-      const description=item.querySelector(`#cmDesc${i}`)?.value.trim()||'';
-      const type=item.querySelector(`#cmType${i}`)?.value||'checkbox';
-      const target=Math.max(0,Number(item.querySelector(`#cmTarget${i}`)?.value||0));
-      const rawLink=item.querySelector(`#cmLink${i}`)?.value.trim()||'';
+      const item=items[pos],i=Number(item.dataset.missionItem||pos);
+      const title=item.querySelector('#cmTitle'+i)?.value.trim()||'';
+      const description=item.querySelector('#cmDesc'+i)?.value.trim()||'';
+      const rawLink=item.querySelector('#cmLink'+i)?.value.trim()||'';
       const link=validMissionLink(rawLink);
-      if(!title){err.textContent=`Escribe el título de la misión ${i+1}.`;btn.disabled=false;return;}
-      if(type==='numeric'&&!target){err.textContent=`Define una meta numérica para la misión ${i+1}.`;btn.disabled=false;return;}
-      if(rawLink&&!link){err.textContent=`El link de la misión ${i+1} debe comenzar con http:// o https://`;btn.disabled=false;return;}
-      payloads.push({title,description,type,target,week_start:start,week_end:endDate,assigned_to:creatorId,published:existing?$(`#cmPublished${i}`).value==='true':$(`#cmPublished${i}`).value==='true',link_url:link,...(!existing&&profile?.role==='manager'?{created_by:session.user.id,created_by_role:'manager'}:{})});
+      if(!title){err.textContent='Escribe el título de la misión '+(pos+1)+'.';btn.disabled=false;return;}
+      if(rawLink&&!link){err.textContent='El link de la misión '+(pos+1)+' debe comenzar con http:// o https://';btn.disabled=false;return;}
+      const metrics=[...item.querySelectorAll('[data-metric-row]')].map(row=>({
+        id:row.dataset.metricId||crypto.randomUUID(),
+        label:row.querySelector('[data-metric-label]')?.value.trim()||'',
+        target:Math.max(0,Number(row.querySelector('[data-metric-target]')?.value||0)),
+        unit:row.querySelector('[data-metric-unit]')?.value.trim()||'unidades'
+      })).filter(x=>x.label||x.target>0);
+      if(metrics.some(x=>!x.label||x.target<=0)){err.textContent='Completa el nombre y la meta de cada métrica en la misión '+(pos+1)+'.';btn.disabled=false;return;}
+      metrics.forEach(x=>x.daily_target=Math.ceil(x.target/totalDays));
+      const checklist=[...item.querySelectorAll('[data-checklist-row]')].map(row=>({
+        id:row.dataset.checklistId||crypto.randomUUID(),
+        title:row.querySelector('[data-checklist-title]')?.value.trim()||''
+      })).filter(x=>x.title);
+      const strategies=(item.querySelector('[data-mission-strategies]')?.value||'').split('\n').map(x=>x.trim()).filter(Boolean);
+      const activators=(item.querySelector('[data-mission-activators]')?.value||'').split('\n').map(x=>x.trim()).filter(Boolean);
+      const readBattles=type=>[...item.querySelectorAll('[data-battle-row][data-battle-type="'+type+'"]')].map(row=>{
+        const mode=type==='friendly'?(row.querySelector('[data-battle-mode]')?.value||'scheduled'):'scheduled';
+        const date=row.querySelector('[data-battle-date]')?.value||null;
+        const time=row.querySelector('[data-battle-time]')?.value||null;
+        const challenge=row.querySelector('[data-battle-challenge]')?.value.trim()||null;
+        const rounds=Math.max(1,Number(row.querySelector('[data-battle-rounds]')?.value||3));
+        const boosters=row.querySelector('[data-battle-boosters]')?.value==='true';
+        const opponentId=row.querySelector('[data-battle-opponent]')?.value||null;
+        const opponent=creatorOptions.find(c=>c.id===opponentId);
+        const touched=!!(date||time||challenge||opponentId||row.querySelector('[data-battle-rounds]')?.value);
+        if(mode==='random')return {mode:'random',challenge,rounds,boosters,opponent_id:opponentId,opponent_username:opponent?.username||null};
+        if(!touched)return null;
+        if(!date||!time){throw new Error('Completa fecha y hora Colombia en cada batalla programada.');}
+        return {mode:'scheduled',date,time,time_zone:'America/Bogota',challenge,rounds,boosters,opponent_id:opponentId,opponent_username:opponent?.username||null};
+      }).filter(Boolean);
+      let officialBattles,friendlyBattles;
+      try{officialBattles=readBattles('official');friendlyBattles=readBattles('friendly');}
+      catch(e){err.textContent=e.message;btn.disabled=false;return;}
+      const otherInstructions=item.querySelector('[data-mission-other]')?.value.trim()||'';
+      const missionData={version:1,metrics,checklist,strategies,activators,official_battles:officialBattles,friendly_battles:friendlyBattles,other_instructions:otherInstructions};
+      const legacyType=metrics.length?'numeric':'checkbox';
+      const legacyTarget=metrics[0]?.target||Math.max(1,Number(item.querySelector('#cmTarget'+i)?.value||1));
+      drafts.push({
+        title,description,type:legacyType,target:legacyTarget,week_start:start,week_end:endDate,
+        published:item.querySelector('#cmPublished'+i)?.value==='true',
+        link_url:link,mission_data:missionData
+      });
     }
-    let result;
-    if(existing){ result=await sb.from('missions').update(payloads[0]).eq('id',existingId); }
-    else { result=await sb.from('missions').insert(payloads); }
-    if(result.error){err.textContent=result.error.message;btn.disabled=false;return;}
-    if(!existing && profile?.role==='manager'){
-      const msg=`Se te han asignado ${payloads.length} ${payloads.length===1?'misión':'misiones'} para esta semana (${start} → ${endDate}).`;
-      const nr=await sb.rpc('notify_creator_mission_week',{p_creator_id:creatorId,p_title:'Tienes una notificación nueva',p_message:msg,p_week_start:start,p_week_end:endDate});
-      if(nr.error) console.warn('No se pudo notificar al creador:',nr.error.message);
+    let resultRows=[];
+    if(existing){
+      const draft=drafts[0];
+      const updatePayload={...draft};
+      let updateQuery=sb.from('missions').update(updatePayload);
+      updateQuery=existing.mission_group_id?updateQuery.eq('mission_group_id',existing.mission_group_id):updateQuery.eq('id',existingId);
+      const {error:updateError}=await updateQuery;
+      if(updateError){err.textContent=updateError.message;btn.disabled=false;return;}
+      resultRows=[{id:existingId,assigned_to:existing.assigned_to,title:draft.title,published:draft.published,mission_data:draft.mission_data}];
+      toast('Planificación actualizada para los creadores asignados. Los avances individuales se conservaron ✓');
+    }else{
+      const payloads=drafts.flatMap(d=>creatorIds.map(id=>({
+        ...d,assigned_to:id,mission_group_id:crypto.randomUUID(),
+        ... (profile?.role==='manager'?{created_by:session.user.id,created_by_role:'manager'}:{})
+      })));
+      // Una misión compartida conserva un ID de grupo común entre copias; cada creador recibe su propio ID y progreso.
+      for(let i=0;i<drafts.length;i++){
+        const groupId=crypto.randomUUID();
+        for(let j=0;j<creatorIds.length;j++)payloads[i*creatorIds.length+j].mission_group_id=groupId;
+      }
+      const {data,error:insertError}=await sb.from('missions').insert(payloads).select('id,assigned_to,title,published,mission_data,week_start,week_end');
+      if(insertError){err.textContent=insertError.message;btn.disabled=false;return;}
+      resultRows=data||[];
+      let deliveryErrors=0;
+      for(const row of resultRows.filter(x=>x.published)){
+        const body='Periodo: '+start+' → '+endDate+'. '+(row.mission_data?.metrics||[]).map(m=>m.label+': '+Number(m.target).toLocaleString('es-CO')+' '+m.unit).join(' · ');
+        try{
+          if(!window.GXMailbox?.sendMissionNotice)throw new Error('El Buzón no está disponible en este momento.');
+          await window.GXMailbox.sendMissionNotice({creatorId:row.assigned_to,title:'Nueva misión: '+row.title,body,missionId:row.id});
+        }catch(deliveryError){deliveryErrors++;console.error('No se pudo entregar la misión al Buzón:',row.id,deliveryError);}
+      }
+      if(deliveryErrors)toast('Misiones creadas, pero '+deliveryErrors+' entrega(s) no llegaron al Buzón. Revisa el aviso de error.');
+      else toast('Misiones asignadas y entregadas al Buzón ✓');
     }
-    toast(existing?'Misión actualizada ✓':`${payloads.length} misión${payloads.length===1?'':'es'} enviada${payloads.length===1?'':'s'} ✓`);
     el.remove();
     const old=document.querySelector('.creator-profile-modal')?.parentElement;if(old)old.remove();
-    if(returnMode==='manager-missions'){ await managerMissionsModal(creatorId); } else if(returnMode==='manager'){ await managerCreatorModal(creatorId); } else { await adminProfileModal(creatorId); }
+    if(returnMode==='manager-missions'){await managerMissionsModal(creatorId);}
+    else if(returnMode==='manager'){await managerCreatorModal(creatorId);}
+    else{await adminProfileModal(creatorId);}
   };
 }
 
