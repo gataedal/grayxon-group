@@ -2661,7 +2661,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   const completionValues=[d.email,d.phone,d.country,d.state_region,d.city,d.address,d.avatar_url,pm.method_type&&(pm.method_type==='paypal'?pm.paypal_email:pm.account_number)];
   const completionCount=completionValues.filter(Boolean).length;
   const completionPct=Math.round(completionCount/8*100);
-  const today=new Date().toISOString().slice(0,10);
+  const today=window.GXMissionCalculations.todayInBogota();
   const mp=new Map((missionProgress||[]).map(x=>[x.mission_id,x]));
   const visibleMissions=(missions||[]).filter(m=>(!m.week_start||m.week_start<=today)&&(!m.week_end||m.week_end>=today)&&m.assigned_to===uid);
   const missionPct=m=>window.GXMissionCalculations.progressPercent(m,mp.get(m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}});
@@ -2995,7 +2995,7 @@ async function missionsTpl() {
     if(readResult.error)console.warn('Misiones: no se pudieron marcar como vistas',readResult.error.message);
   }
   gxMissionsRefreshUnreadBadge().catch(()=>{});
-  const today = new Date().toISOString().slice(0,10);
+  const today = window.GXMissionCalculations.todayInBogota();
   const { data: ps } = await sb.from('mission_progress').select('mission_id,value,completed,metric_values,checklist_values').eq('user_id', session.user.id);
   const progress = new Map((ps || []).map(x => [x.mission_id, x]));
   const fmt = n => Number(n||0).toLocaleString('es-CO');
@@ -3092,7 +3092,7 @@ async function missionsTpl() {
       const blocks=descriptionBlocks(m.description);
       const metricMarkup=metrics.map((metric,index)=>{
         const summary=window.GXMissionCalculations.metricSummary(metric,p,m.week_start,m.week_end,today,index);
-        return '<div class="gx-mission-metric gx-mission-metric-expanded"><div class="gx-mission-metric-top"><span>💎 '+esc(metric.label||'Meta')+'</span><strong>'+summary.percent+'%</strong></div><div class="gx-mission-metric-progress"><span style="width:'+summary.percent+'%"></span></div><strong class="gx-mission-metric-value">'+fmt(summary.current)+' / '+fmt(summary.target)+' '+esc(metric.unit||'unidades')+'</strong><div class="gx-mission-metric-facts"><span>Meta diaria: <b>'+fmt(summary.dailyTarget)+'</b></span><span>Pendiente: <b>'+fmt(summary.remaining)+'</b></span><span>Días restantes: <b>'+summary.daysRemaining+'</b></span><span>Promedio real: <b>'+summary.actualAverage.toLocaleString('es-CO',{maximumFractionDigits:1})+'</b></span><span>Necesario desde hoy: <b>'+fmt(summary.requiredAverage)+'/día</b></span></div></div>';
+        return '<div class="gx-mission-metric gx-mission-metric-expanded"><div class="gx-mission-metric-top"><span>💎 '+esc(metric.label||'Meta')+'</span><strong>'+summary.percent+'%</strong></div><div class="gx-mission-metric-progress"><span style="width:'+summary.percent+'%"></span></div><strong class="gx-mission-metric-value">'+fmt(summary.current)+' / '+fmt(summary.target)+' '+esc(metric.unit||'unidades')+'</strong><div class="gx-mission-metric-facts"><span>Meta diaria: <b>'+fmt(summary.dailyTarget)+'</b></span><span>Pendiente: <b>'+fmt(summary.remaining)+'</b></span><span>Días restantes: <b>'+summary.daysRemaining+'</b></span><span>Promedio real: <b>'+summary.actualAverage.toLocaleString('es-CO',{maximumFractionDigits:1})+'</b></span><span>Necesario desde hoy: <b>'+(summary.requiredAverage===null?'Periodo finalizado':fmt(summary.requiredAverage)+'/día')+'</b></span></div></div>';
       }).join('');
       const checklistMarkup=checklist.length?'<div class="gx-mission-detail-item"><strong>☑ Actividades por completar</strong><div class="gx-mission-checklist">'+checklist.map(item=>{
         const checked=checklistValues[item.id]===true;
@@ -5705,7 +5705,7 @@ async function managerMissionsModal(id){
 
   const el=document.createElement('div');el.className='modal-backdrop';
   const safe=x=>x?esc(x):'—';
-  const today=new Date().toISOString().slice(0,10);
+  const today=window.GXMissionCalculations.todayInBogota();
   const prog=new Map((progress||[]).map(x=>[x.mission_id,x]));
   const missionPct=m=>window.GXMissionCalculations.progressPercent(m,prog.get(m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}});
   const historyUserIds=[...new Set(progressHistory.map(x=>x.changed_by).filter(Boolean))];
@@ -7121,7 +7121,7 @@ async function adminProfileModal(id, reuseModal=null){
   const [{data:teams},{data:managers}] = await Promise.all([sb.from('teams').select('id,name,manager_id').order('name'),sb.from('managers').select('id,name').order('name')]);
   const modalEl=reuseModal||document.createElement('div'); modalEl.className='modal-backdrop';
   const safe=x=>x?esc(x):'—';
-  const today=new Date().toISOString().slice(0,10);
+  const today=window.GXMissionCalculations.todayInBogota();
   const prog=new Map((progress||[]).map(x=>[x.mission_id,x]));
   const missionPct=m=>window.GXMissionCalculations.progressPercent(m,prog.get(m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}});
   const finished=m=>missionPct(m)>=100 || (!!m.week_end && m.week_end < today);
