@@ -16,8 +16,14 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
 
+  const queryParams = new URLSearchParams(window.location.search);
+  const requestedTab = queryParams.get('tab') || '';
+  const validInitialTabs = ['home','tasks','requests','followup','reports','team','departments','activity'];
+  const embeddedReports = queryParams.get('embedded') === '1' && requestedTab === 'reports';
+  if (embeddedReports) document.body.classList.add('gxt-embedded-reports');
+
   const state = {
-    session: null, member: null, isAdmin: false, isManager: false, tab: 'home', followupStep: 0,
+    session: null, member: null, isAdmin: false, isManager: false, tab: validInitialTabs.includes(requestedTab) ? requestedTab : 'home', followupStep: 0,
     tasks: [], requests: [], members: [], departments: [], activity: [], creators: []
   };
 
@@ -123,7 +129,7 @@
       };
       state.isAdmin = false;
       state.isManager = true;
-      state.tab = 'followup';
+      state.tab = ['tasks','requests','followup','reports'].includes(requestedTab) ? requestedTab : 'followup';
       document.getElementById('gxUserName').textContent = state.member.display_name;
       document.getElementById('gxUserJob').textContent = 'Manager · Operaciones';
       document.getElementById('gxAccessBadge').textContent = 'Manager';
