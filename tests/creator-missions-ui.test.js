@@ -8,6 +8,7 @@ const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const mailbox = fs.readFileSync(path.join(root, 'mailbox.js'), 'utf8');
 const portal = fs.readFileSync(path.join(root, 'portal.html'), 'utf8');
 const trabajo = fs.readFileSync(path.join(root, 'grayxon-trabajo.js'), 'utf8');
+const agenda = fs.readFileSync(path.join(root, 'creator-home-agenda.js'), 'utf8');
 
 test('the existing manager form supports per-mission dates and multi-creator assignment', () => {
   assert.match(app, /data-mission-recipient/);
@@ -49,5 +50,8 @@ test('Mis creadores reuses the existing Gestión reports page instead of duplica
   assert.match(app, /data-manager-creators-tab="reports"/);
   assert.match(app, /grayxon-trabajo\.html\?tab=reports&embedded=1/);
   assert.match(trabajo, /requestedTab/);
+  assert.match(agenda, /AGENDA_CACHE_TTL=300000/);
+  assert.match(agenda, /IntersectionObserver/);
+  assert.match(app, /gxHandleCreatorAgendaRealtimeChange/);
   assert.match(portal, /grayxon-mission-calculations\.js/);
 });
