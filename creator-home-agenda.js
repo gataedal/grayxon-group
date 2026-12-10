@@ -191,7 +191,10 @@ async function loadAnnouncementImage(item,card,index,uid){
  let pending=announcementImageLoads.get(key);
  if(!pending){
   pending=(async()=>{
-   const {data:urlData,error:urlError}=await sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(item.imagePath,3600,{download:false});
+   const bucket=sb.storage.from(GX_ANNOUNCEMENT_BUCKET);
+   let signedResult=await bucket.createSignedUrl(item.imagePath,3600,{transform:{width:900,height:1600,resize:'contain',quality:70}});
+   if(signedResult.error||!signedResult.data?.signedUrl)signedResult=await bucket.createSignedUrl(item.imagePath,3600,{download:false});
+   const {data:urlData,error:urlError}=signedResult;
    if(urlError||!urlData?.signedUrl)throw urlError||new Error('No se pudo generar el enlace de la imagen.');
    item.imageUrl=urlData.signedUrl;item.imageExpiresAt=Date.now()+3480000;
    if(session?.user?.id!==uid)return;
