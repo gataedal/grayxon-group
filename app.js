@@ -7230,7 +7230,7 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
     selectedCreatorIds=[...new Set((groupRows||[]).map(x=>x.assigned_to).filter(Boolean))];
   }
   const opponentOptions=creatorOptions.map(c=>'<option value="'+esc(c.id)+'">'+esc('@'+(c.username||c.full_name||'creador'))+'</option>').join('');
-  const metricRow=(i,j,m={})=>'<div class="gx-mission-editor-row gx-mission-metric-row" data-metric-row data-metric-index="'+j+'" data-metric-id="'+esc(m.id||'')+'"><input data-metric-label maxlength="70" value="'+esc(m.label||'')+'" placeholder="Métrica (ej. Diamantes)" aria-label="Nombre de la métrica"><input data-metric-target type="number" min="0" step="1" value="'+esc(m.target??'')+'" placeholder="Meta total" aria-label="Meta total"><input data-metric-unit maxlength="30" value="'+esc(m.unit||'unidades')+'" placeholder="Unidad" aria-label="Unidad"><button type="button" class="secondary small danger" data-remove-metric aria-label="Eliminar meta">×</button></div>';
+  const metricRow=(i,j,m={})=>'<div class="gx-mission-editor-row gx-mission-metric-row" data-metric-row data-metric-index="'+j+'" data-metric-id="'+esc(m.id||'')+'"><input data-metric-label maxlength="70" value="'+esc(m.label||'')+'" placeholder="Métrica (ej. Diamantes)" aria-label="Nombre de la métrica"><input data-metric-target type="number" min="0" step="1" value="'+esc(m.target??'')+'" placeholder="Meta total" aria-label="Meta total"><input data-metric-unit maxlength="30" value="'+esc(m.unit||'unidades')+'" placeholder="Unidad" aria-label="Unidad"><button type="button" class="secondary small danger" data-remove-metric aria-label="Eliminar meta">×</button><small class="gx-mission-daily-preview" data-metric-daily-preview></small></div>';
   const checklistRow=(i,j,item={})=>'<div class="gx-mission-editor-row gx-mission-checklist-row" data-checklist-row data-checklist-index="'+j+'" data-checklist-id="'+esc(item.id||'')+'"><input data-checklist-title maxlength="180" value="'+esc(item.title||'')+'" placeholder="Actividad o instrucción que debe completar el creador"><button type="button" class="secondary small danger" data-remove-checklist aria-label="Eliminar actividad">×</button></div>';
   const battleRow=(i,type,j,b={})=>{
     const random=type==='friendly'&&b.mode==='random';
@@ -7268,17 +7268,31 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
   const el=document.createElement('div');el.className='modal-backdrop';
   el.innerHTML='<div class="card modal creator-mission-batch-modal"><div class="row"><div><div class="eyebrow">MISIÓN DEL CREADOR</div><h2>'+(existing?'Editar misión':'Crear y asignar misiones')+'</h2></div><button class="secondary" id="cancelCreatorMission">Cerrar</button></div'+creatorPicker+'<div id="missionBatchList">'+missionFields(0,existing||{})+'</div>'+(existing?'':'<div class="creator-mission-add-row"><button type="button" class="secondary" id="addAnotherMission">＋ Agregar otra misión</button><span class="muted small">Puedes agregar varias misiones para el mismo periodo.</span></div>')+'<div class="mission-form-actions" style="margin-top:18px"><button class="primary" id="saveCreatorMission">'+(existing?'Guardar cambios':'Enviar misiones')+'</button></div><div id="creatorMissionErr" class="error"></div></div>';
   document.body.appendChild(el);
+  const refreshDailyPreviews=container=>{
+    if(!container)return;
+    const days=window.GXMissionCalculations.dateSpanDays(container.querySelector('[data-mission-start]')?.value,container.querySelector('[data-mission-end]')?.value);
+    container.querySelectorAll('[data-metric-row]').forEach(row=>{
+      const target=Math.max(0,Number(row.querySelector('[data-metric-target]')?.value||0));
+      const unit=row.querySelector('[data-metric-unit]')?.value.trim()||'unidades';
+      const preview=row.querySelector('[data-metric-daily-preview]');
+      if(preview)preview.textContent=days&&target>0?'Meta diaria estimada: '+window.GXMissionCalculations.dailyTarget(target,days).toLocaleString('es-CO')+' '+unit+'/día':'Completa meta y periodo para calcular';
+    });
+  };
+  el.querySelectorAll('[data-mission-item]').forEach(refreshDailyPreviews);
+  el.addEventListener('input',event=>{
+    if(event.target.matches('[data-mission-start],[data-mission-end],[data-metric-target],[data-metric-unit]'))refreshDailyPreviews(event.target.closest('[data-mission-item]'));
+  });
   $('#cancelCreatorMission').onclick=()=>el.remove();
   let count=1;
   const nextIndex=list=>Math.max(-1,...[...list.querySelectorAll('[data-metric-index],[data-checklist-index],[data-battle-index]')].map(x=>Number(x.dataset.metricIndex??x.dataset.checklistIndex??x.dataset.battleIndex)||0))+1;
   el.addEventListener('click',event=>{
     const target=event.target.closest('button');if(!target)return;
     if(target.id==='addAnotherMission'){
-      const list=$('#missionBatchList');list.insertAdjacentHTML('beforeend',missionFields(count,{}));list.lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'});count++;return;
+      const list=$('#missionBatchList');list.insertAdjacentHTML('beforeend',missionFields(count,{}));refreshDailyPreviews(list.lastElementChild);list.lastElementChild?.scrollIntoView({behavior:'smooth',block:'nearest'});count++;return;
     }
     const missionItem=target.closest('[data-mission-item]');
     if(target.hasAttribute('data-remove-mission')){missionItem?.remove();return;}
-    if(target.hasAttribute('data-add-metric')&&missionItem){const list=missionItem.querySelector('[data-metrics-list]');const index=nextIndex(list);list.insertAdjacentHTML('beforeend',metricRow(Number(missionItem.dataset.missionItem),index,{}));return;}
+    if(target.hasAttribute('data-add-metric')&&missionItem){const list=missionItem.querySelector('[data-metrics-list]');const index=nextIndex(list);list.insertAdjacentHTML('beforeend',metricRow(Number(missionItem.dataset.missionItem),index,{}));refreshDailyPreviews(missionItem);return;}
     if(target.hasAttribute('data-remove-metric')){target.closest('[data-metric-row]')?.remove();return;}
     if(target.hasAttribute('data-add-checklist')&&missionItem){const list=missionItem.querySelector('[data-checklist-list]');const index=nextIndex(list);list.insertAdjacentHTML('beforeend',checklistRow(Number(missionItem.dataset.missionItem),index,{}));return;}
     if(target.hasAttribute('data-remove-checklist')){target.closest('[data-checklist-row]')?.remove();return;}
