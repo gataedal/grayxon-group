@@ -20,6 +20,17 @@
     return Math.floor((endMs - startMs) / DAY_MS) + 1;
   }
 
+  function todayInBogota(now = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Bogota',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(now);
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return values.year + '-' + values.month + '-' + values.day;
+  }
+
   function dailyTarget(total, days) {
     const target = Math.max(0, Number(total) || 0);
     const span = Math.max(1, Number(days) || 1);
@@ -29,7 +40,7 @@
   function metricSummary(metric, progress = {}, start, end, today, index = 0) {
     const totalDays = Math.max(1, dateSpanDays(start, end) || 1);
     const startMs = dateMs(start), endMs = dateMs(end);
-    const todayMs = dateMs(today) ?? Date.now();
+    const todayMs = dateMs(today) ?? dateMs(todayInBogota());
     const values = progress.metric_values || {};
     const current = Math.max(0, Number(values[metric?.id] ?? (index === 0 ? progress.value : 0)) || 0);
     const target = Math.max(0, Number(metric?.target) || 0);
@@ -49,7 +60,7 @@
       daysRemaining,
       dailyTarget: Math.max(0, Number(metric?.daily_target) || dailyTarget(target, totalDays)),
       actualAverage: current / elapsedDays,
-      requiredAverage: daysRemaining ? Math.ceil(remaining / daysRemaining) : remaining,
+      requiredAverage: daysRemaining ? Math.ceil(remaining / daysRemaining) : (remaining === 0 ? 0 : null),
       percent: target ? Math.min(100, Math.round(current / target * 100)) : 0
     };
   }
@@ -75,5 +86,5 @@
     return target > 0 ? Math.min(100, Math.round((Number(progress.value) || 0) / target * 100)) : 0;
   }
 
-  return Object.freeze({ dateSpanDays, dailyTarget, metricSummary, progressPercent });
+  return Object.freeze({ dateSpanDays, dailyTarget, todayInBogota, metricSummary, progressPercent });
 });
