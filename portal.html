@@ -3480,4 +3480,41 @@ body.grayxon-creator-session.gx-bottom-nav-authenticated:not(.gx-internal-sessio
  .gx-mission-recipient-list{grid-template-columns:1fr}
  .gx-manager-mission-progress-editor{grid-template-columns:1fr}
 }
+
+/* Mis creadores: subnavegación y reportes reutilizados */
+.gx-manager-creators-header{display:flex;align-items:center;gap:14px;margin:0 0 18px;padding:4px 0 12px}
+.gx-manager-creators-header h2{margin:4px 0;font-size:24px;color:#edf4f6}
+.gx-manager-creators-header p{margin:0}
+.gx-manager-creators-back{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border:1px solid rgba(160,180,190,.2);border-radius:12px;background:rgba(255,255,255,.035);color:#e8f1f4;cursor:pointer}
+.gx-manager-creators-back svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.gx-manager-creators-tabs{display:flex;gap:8px;margin:0 0 16px;padding:5px;border:1px solid rgba(160,180,190,.16);border-radius:13px;background:rgba(255,255,255,.025);overflow-x:auto}
+.gx-manager-creators-tabs button{display:inline-flex;align-items:center;gap:8px;flex:1;justify-content:center;min-height:40px;padding:8px 13px;border:1px solid transparent;border-radius:9px;background:transparent;color:#9eafb7;font-weight:700;white-space:nowrap;cursor:pointer}
+.gx-manager-creators-tabs button.active{border-color:rgba(32,197,208,.28);background:rgba(32,197,208,.1);color:#dffafa}
+.gx-manager-creators-tabs button span{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:rgba(255,255,255,.08);font-size:10px}
+.gx-manager-module-intro{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.gx-manager-module-intro h3{margin:0 0 4px}
+.gx-manager-module-intro p{margin:0;color:#91a2aa;font-size:12px}
+.gx-manager-module-missions-list{display:grid;gap:12px}
+.gx-manager-module-creator-missions{padding:14px;border:1px solid rgba(160,180,190,.16);border-radius:14px;background:rgba(255,255,255,.025)}
+.gx-manager-module-creator-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gx-manager-module-creator-head>div:first-child{display:grid;gap:3px;min-width:0}
+.gx-manager-module-creator-head small{color:#8fa1aa;font-size:11px}
+.gx-manager-module-creator-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.gx-manager-module-creator-progress{height:5px;margin:12px 0;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.gx-manager-module-creator-progress span{display:block;height:100%;border-radius:99px;background:#20c5d0}
+.gx-manager-module-mission-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(160,180,190,.1)}
+.gx-manager-module-mission-row>div{display:grid;gap:3px;min-width:0}
+.gx-manager-module-mission-row strong{font-size:12px;color:#d9e3e7}
+.gx-manager-module-mission-row small{font-size:10px;color:#8497a0}
+.gx-manager-module-mission-row>span{font-size:12px;font-weight:800;color:#b6edef}
+.gx-manager-creators-reports-page{display:grid;gap:12px}
+.gx-manager-reports-frame{display:block;width:100%;height:980px;border:1px solid rgba(160,180,190,.16);border-radius:14px;background:#080a0d}
+@media(max-width:650px){
+ .gx-manager-creators-header{align-items:flex-start}
+ .gx-manager-creators-header h2{font-size:21px}
+ .gx-manager-creators-tabs button{flex:0 0 auto}
+ .gx-manager-module-creator-head{align-items:flex-start;flex-direction:column}
+ .gx-manager-module-creator-actions{justify-content:flex-start}
+ .gx-manager-reports-frame{height:1050px}
+}
 </style>
