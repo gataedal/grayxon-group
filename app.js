@@ -7118,7 +7118,7 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
   };
   const missionFields=(i,data={})=>{
     const md=data.mission_data&&typeof data.mission_data==='object'?data.mission_data:{};
-    const metrics=Array.isArray(md.metrics)?md.metrics:[];
+    const metrics=Array.isArray(md.metrics)?md.metrics:(data.type==='numeric'?[{id:'legacy',label:'Objetivo principal',target:data.target||0,unit:'unidades'}]:[]);
     const checklist=Array.isArray(md.checklist)?md.checklist:[];
     const official=Array.isArray(md.official_battles)?md.official_battles:[];
     const friendly=Array.isArray(md.friendly_battles)?md.friendly_battles:[];
@@ -7210,7 +7210,7 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
         const boosters=row.querySelector('[data-battle-boosters]')?.value==='true';
         const opponentId=row.querySelector('[data-battle-opponent]')?.value||null;
         const opponent=creatorOptions.find(c=>c.id===opponentId);
-        const touched=!!(date||time||challenge||opponentId||row.querySelector('[data-battle-rounds]')?.value);
+        const touched=!!(date||time||challenge||opponentId);
         if(mode==='random')return {mode:'random',challenge,rounds,boosters,opponent_id:opponentId,opponent_username:opponent?.username||null};
         if(!touched)return null;
         if(!date||!time){throw new Error('Completa fecha y hora Colombia en cada batalla programada.');}
