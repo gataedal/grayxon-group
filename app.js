@@ -7330,6 +7330,16 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
       updateQuery=existing.mission_group_id?updateQuery.eq('mission_group_id',existing.mission_group_id):updateQuery.eq('id',existingId);
       const {error:updateError}=await updateQuery;
       if(updateError){err.textContent=updateError.message;btn.disabled=false;return;}
+      const linkedRows=existing.mission_group_id
+        ?await sb.from('missions').select('id').eq('mission_group_id',existing.mission_group_id)
+        :{data:[{id:existingId}],error:null};
+      if(linkedRows.error)console.warn('No se pudieron localizar las entregas vinculadas:',linkedRows.error.message);
+      else if(linkedRows.data?.length){
+        const messageBody='Periodo: '+start+' → '+endDate+'. '+(draft.mission_data.metrics||[]).map(m=>m.label+': '+Number(m.target).toLocaleString('es-CO')+' '+m.unit).join(' · ');
+        const {error:mailboxSyncError}=await sb.from('gx_mailbox_messages').update({title:'Nueva misión: '+draft.title,body:messageBody})
+          .in('related_mission_id',linkedRows.data.map(row=>row.id)).eq('sender_id',session.user.id);
+        if(mailboxSyncError)console.warn('La misión se actualizó, pero no se pudo refrescar el resumen de Mi bandeja:',mailboxSyncError.message);
+      }
       resultRows=[{id:existingId,assigned_to:existing.assigned_to,title:draft.title,published:draft.published,mission_data:draft.mission_data}];
       toast('Planificación actualizada para los creadores asignados. Los avances individuales se conservaron ✓');
     }else{
