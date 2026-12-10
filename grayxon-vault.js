@@ -50,7 +50,7 @@
       .gx-vault-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px 23px;border-bottom:1px solid #ffffff15;background:#11161beF;backdrop-filter:blur(14px)}
       .gx-vault-brand{display:flex;align-items:center;gap:13px;min-width:0}.gx-vault-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #63717d;border-radius:13px;background:linear-gradient(145deg,#27333d,#111820);color:#77e0e7;font-size:21px}
       .gx-vault-brand strong{display:block;font-size:15px;letter-spacing:.16em}.gx-vault-brand small{display:block;margin-top:4px;color:#8d9aa7;font-size:10px;letter-spacing:.15em}
-      .gx-vault-close{width:38px;height:38px;border:1px solid #39434e;border-radius:11px;background:#ffffff08;color:#e9edf1;font-size:22px}
+      .gx-vault-head-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}.gx-vault-header-copy{width:38px;height:38px;border:1px solid #39434e;border-radius:11px;background:#ffffff08;color:#e9edf1;font-size:20px;cursor:pointer}.gx-vault-header-copy:hover{border-color:#54cbd4;background:#19383c;color:#a5f5f5}.gx-vault-close{width:38px;height:38px;border:1px solid #39434e;border-radius:11px;background:#ffffff08;color:#e9edf1;font-size:22px}
       .gx-vault-body{padding:22px}
       .gx-vault-lock{width:min(420px,100%);margin:30px auto;padding:25px;border:1px solid #35414b;border-radius:18px;background:linear-gradient(145deg,#1b2229,#10151a)}
       .gx-vault-lock h2{margin:0 0 8px;font-size:22px}.gx-vault-lock p{margin:0 0 17px;color:#98a6b3;font-size:12px;line-height:1.6}
@@ -121,8 +121,9 @@
     root = document.getElementById("gxVaultPage");
     if (!root) throw new Error("No se encontró la sección Grayxon Vault del portal.");
     if (!root.querySelector("#gxVaultPanel")) {
-      root.innerHTML = '<section id="gxVaultPanel" aria-label="Accesos - Área privada"><header class="gx-vault-head"><div class="gx-vault-brand"><span class="gx-vault-mark" aria-hidden="true">▣</span><div><strong>GRAYXON VAULT</strong><small>ÁREA PRIVADA · ACCESOS PROTEGIDOS</small></div></div><button class="gx-vault-close" id="gxVaultClose" type="button" aria-label="Volver al panel">×</button></header><div class="gx-vault-body" id="gxVaultBody"></div></section>';
+      root.innerHTML = '<section id="gxVaultPanel" aria-label="Accesos - Área privada"><header class="gx-vault-head"><div class="gx-vault-brand"><span class="gx-vault-mark" aria-hidden="true">▣</span><div><strong>GRAYXON VAULT</strong><small>ÁREA PRIVADA · ACCESOS PROTEGIDOS</small></div></div><div class="gx-vault-head-actions"><button class="gx-vault-header-copy" id="gxVaultCopyAll" type="button" title="Copiar todos los datos" aria-label="Copiar todos los datos">⧉</button><button class="gx-vault-close" id="gxVaultClose" type="button" aria-label="Volver al panel">×</button></div></header><div class="gx-vault-body" id="gxVaultBody"></div></section>';
       root.querySelector("#gxVaultClose").addEventListener("click", () => closeVault());
+      root.querySelector("#gxVaultCopyAll").addEventListener("click", copyAllItems);
     }
     return root;
   }
@@ -162,6 +163,28 @@
       }
     });
   }
+  async function copyAllItems() {
+    if (!items.length) { notify("No hay accesos guardados para copiar."); return; }
+    const text = items.map((item, index) => [
+      (index + 1) + ". " + (item.title || "Acceso sin nombre"),
+      "Categoría: " + (item.category === "Managers" ? "Otros" : (item.category || "Sin categoría")),
+      "Usuario: " + (item.username || "No registrado"),
+      "Contraseña: " + (item.secret || "No registrada"),
+      "Enlace: " + (item.website || "No registrado"),
+      "Notas: " + (item.notes || "Sin notas")
+    ].join("\n")).join("\n\n------------------------------\n\n");
+    const button = root?.querySelector("#gxVaultCopyAll");
+    if (button) button.disabled = true;
+    try {
+      await navigator.clipboard.writeText(text);
+      notify("Todos los datos de Vault se copiaron al portapapeles.");
+    } catch (_) {
+      notify("No se pudo copiar. Verifica los permisos del portapapeles del navegador.");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
   async function loadItems() {
     const results = await Promise.all([api("list"), api("team_list")]);
     items = Array.isArray(results[0].items) ? results[0].items : [];
