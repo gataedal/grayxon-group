@@ -163,7 +163,7 @@ function refreshAgenda(forceRefresh=false){
  const section=ensureAgendaSection();
  if(section&&current==='space'&&session?.user?.id&&isCreatorDashboardContext())loadUpcomingActivities(forceRefresh).catch(()=>{});
 }
-const ANNOUNCEMENT_CACHE_TTL=10*60*1000;
+const ANNOUNCEMENT_CACHE_TTL=5*60*1000;
 function announcementCacheKey(uid){return 'gx_creator_announcements_v3_'+uid+'_'+String(profile?.team_id||'no-team');}
 function readAnnouncementCache(uid){
  try{const saved=JSON.parse(localStorage.getItem(announcementCacheKey(uid))||'null');if(!saved||!Array.isArray(saved.items))return null;return saved;}
@@ -290,7 +290,7 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
  const cacheFresh=!!cached&&Date.now()-cached.savedAt<ANNOUNCEMENT_CACHE_TTL;
  const cachedImagesReady=!!cached?.items?.every(item=>Object.prototype.hasOwnProperty.call(item,'imagePath'));
  // Un caché antiguo sin metadatos de imagen no puede impedir que consultemos los adjuntos actuales.
- if(cacheFresh&&cachedImagesReady){diag('finalizado','caché vigente; tarjetas='+cached.items.length);return;}
+ if(cacheFresh&&cachedImagesReady&&cached?.items?.length>0){diag('finalizado','caché vigente; tarjetas='+cached.items.length);return;}
  if(announcementRequest){diag('esperando solicitud compartida','hay una consulta en curso');return announcementRequest;}
  announcementRequest=(async()=>{
   try{
