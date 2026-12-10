@@ -2974,15 +2974,13 @@ async function gxMissionsRefreshUnreadBadge(){
 
 async function missionsTpl() {
   if (!session) { $('#missions').innerHTML = authTpl(); return; }
-  // Leemos directamente las misiones publicadas asignadas a este creador.
-  // Esto garantiza que cada nueva misión tenga su propio progreso 0% hasta que
-  // el creador la guarde, incluso cuando ya haya completado misiones anteriores.
   const { data: ms, error } = await sb.from('missions')
     .select('id,title,description,type,target,week_start,week_end,assigned_to,published,link_url,created_at')
     .eq('published', true)
     .eq('assigned_to', session.user.id)
     .order('week_start',{ascending:false}).order('created_at',{ascending:false});
-  if (error) { $('#missions').innerHTML = `<div class="card"><h2>Tus misiones</h2><div class="error">${esc(error.message)}</div></div>`; return; }
+  if (error) { $('#missions').innerHTML = '<div class="card"><h2>Tus misiones</h2><div class="error">'+esc(error.message)+'</div></div>'; return; }
+
   const unreadMissionIds=new Set();
   if(profile?.role==='creator'&&(ms||[]).length){
     const readQuery=await sb.from('mission_reads').select('mission_id').eq('user_id',session.user.id).in('mission_id',ms.map(m=>m.id));
@@ -2994,71 +2992,86 @@ async function missionsTpl() {
     if(readResult.error)console.warn('Misiones: no se pudieron marcar como vistas',readResult.error.message);
   }
   gxMissionsRefreshUnreadBadge().catch(()=>{});
-  const today = new Date().toISOString().slice(0,10);
-  const { data: ps } = await sb.from('mission_progress').select('mission_id,value,completed').eq('user_id', session.user.id);
-  const progress = new Map((ps || []).map(x => [x.mission_id, x]));
-  const fmt = n => Number(n||0).toLocaleString('es-CO');
-  const pct = m => { const p=progress.get(m.id); if(!p)return 0; if(m.type==='checkbox')return p.completed?100:0; return m.target>0?Math.min(100,Math.round(Number(p.value||0)/Number(m.target)*100)):0; };
-  const dateLabel = d => d ? new Date(d+'T12:00:00').toLocaleDateString('es-CO',{day:'2-digit',month:'short'}) : '—';
-  const weekKey = m => `${m.week_start||'sin-inicio'}__${m.week_end||'sin-fin'}`;
-  const weekLabel = (start,end) => start || end ? `${dateLabel(start)}${end ? ' · '+dateLabel(end) : ''}` : 'Sin semana definida';
-  const isCurrentWeek = (start,end) => (!start || start<=today) && (!end || end>=today);
-  const isFinished = m => { const p = progress.get(m.id); return !!p?.completed || (!!m.week_end && m.week_end < today); };
-  const visible = (ms || []).filter(m => m.assigned_to === session.user.id);
-  const assignedMissions = visible.filter(m => !isFinished(m));
-  const completedMissions = visible.filter(m => isFinished(m));
 
-  const missionCard = (m, historical=false) => {
-    const p=progress.get(m.id)||{value:0,completed:false};
-    const v=pct(m);
-    const expired=!!m.week_end && m.week_end < today && v<100;
-    const submitted = !!p.completed;
-    return `<div class="mission-card ${submitted?'mission-complete':''} ${expired?'mission-expired':''}" data-mission-card-id="${m.id}">
-      <div class="mission-head"><div class="mission-icon">${v>=100?'✓':expired?'⌁':m.type==='checkbox'?'✓':'↗'}</div><div><strong>${esc(m.title)}</strong>${unreadMissionIds.has(m.id)?'<span class="mission-new-badge" style="display:inline-flex;margin:4px 0;padding:3px 7px;border-radius:999px;background:rgba(254,44,85,.16);border:1px solid rgba(254,44,85,.35);font-size:10px;font-weight:800;color:#fff">🔔 Nueva</span>':''}<p class="muted small">${esc(m.description||'')}</p><small>${esc(weekLabel(m.week_start,m.week_end))}${expired?' · Semana finalizada':''}</small></div><span class="mission-pct">${v}%</span></div>
-      <div class="space-progress mission-progress"><span style="width:${v}%"></span></div>
-      <div class="mission-actions">
-        ${m.link_url?`<a class="mission-link" href="${esc(m.link_url)}" target="_blank" rel="noopener noreferrer">🔗 Abrir recurso</a>`:'' }
-        <span class="mission-status-pill ${submitted?'':'mission-following'}">${submitted?'✓ Registrada por Grayxon':'En seguimiento por Grayxon'}</span>
-      </div>
-    </div>`;
-  };
+  const today=new Date().toISOString().slice(0,10);
+  const {data:ps}=await sb.from('mission_progress').select('mission_id,value,completed').eq('user_id',session.user.id);
+  const progress=new Map((ps||[]).map(x=>[x.mission_id,x]));
+  const fmt=n=>Number(n||0).toLocaleString('es-CO');
+  const pct=m=>{const p=progress.get(m.id);if(!p)return 0;if(m.type==='checkbox')return p.completed?100:0;return m.target>0?Math.min(100,Math.round(Number(p.value||0)/Number(m.target)*100)):0;};
+  const dateLabel=d=>d?new Date(d+'T12:00:00').toLocaleDateString('es-CO',{day:'2-digit',month:'short',year:'numeric'}):'—';
+  const weekKey=m=>(m.week_start||'sin-inicio')+'__'+(m.week_end||'sin-fin');
+  const weekLabel=(a,b)=>a||b?(dateLabel(a)+(b?' · '+dateLabel(b):'')):'Sin periodo definido';
+  const isCurrent=(a,b)=>(!a||a<=today)&&(!b||b>=today);
+  const isFinished=m=>{const p=progress.get(m.id);return !!p?.completed||pct(m)>=100||!!m.week_end&&m.week_end<today;};
+  const visible=(ms||[]).filter(m=>m.assigned_to===session.user.id);
+  const active=visible.filter(m=>!isFinished(m));
+  const history=visible.filter(m=>isFinished(m));
 
-  const groupByWeek = items => {
-    const map = new Map();
-    items.forEach(m => {
-      const key = weekKey(m);
-      if (!map.has(key)) map.set(key, {start:m.week_start||'', end:m.week_end||'', items:[]});
-      map.get(key).items.push(m);
+  const descriptionMarkup=raw=>{
+    const lines=String(raw||'').replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);
+    if(!lines.length)return '<p class="gx-mission-muted">Grayxon aún no ha agregado detalles.</p>';
+    let html='',list=[];
+    const flush=()=>{if(list.length){html+='<ul>'+list.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';list=[];}};
+    lines.forEach(line=>{
+      const clean=line.replace(/^\*+\s*/,'').replace(/\*+/g,'').trim();
+      if(/^[-•]\s*/.test(clean)){list.push(clean.replace(/^[-•]\s*/,''));return;}
+      flush();
+      const split=clean.match(/^([^:]{2,48}):\s*(.*)$/);
+      if(split)html+='<div class="gx-mission-detail-row"><strong>'+esc(split[1])+'</strong><span>'+esc(split[2])+'</span></div>';
+      else html+='<p>'+esc(clean)+'</p>';
     });
-    return [...map.values()].sort((a,b) => String(b.start||'').localeCompare(String(a.start||'')) || String(b.end||'').localeCompare(String(a.end||'')));
+    flush();
+    return html;
   };
-
-  const weekCard = (g, type) => {
-    const current = isCurrentWeek(g.start,g.end);
-    const done = g.items.filter(m => pct(m)>=100).length;
-    const total = g.items.length;
-    const newCount = g.items.filter(m=>unreadMissionIds.has(m.id)).length;
-    const avg = total ? Math.round(g.items.reduce((sum,m)=>sum+pct(m),0)/total) : 0;
-    const id = `${type}-${String(g.start||'none').replace(/[^0-9a-z]/gi,'')}-${String(g.end||'none').replace(/[^0-9a-z]/gi,'')}`;
-    return `<button type="button" class="mission-week-card" data-mission-week="${id}" data-week-start="${esc(g.start)}" data-week-end="${esc(g.end)}">
-      <div class="mission-week-icon">${type==='assigned'?'🎯':'✓'}</div>
-      <div class="mission-week-main"><div class="mission-week-top"><strong>${current && type==='assigned'?'Misiones para esta semana':'Semana '+weekLabel(g.start,g.end)}</strong><span>${avg}%</span></div>${newCount?'<span class="mission-new-badge" style="display:inline-flex;margin:2px 0 6px;padding:3px 7px;border-radius:999px;background:rgba(254,44,85,.16);border:1px solid rgba(254,44,85,.35);font-size:10px;font-weight:800;color:#fff">🔔 '+newCount+' nueva'+(newCount===1?'':'s')+'</span>':''}<p>${type==='assigned'?`${total} ${total===1?'misión asignada':'misiones asignadas'} · ${done} completada${done===1?'':'s'}`:`${total} ${total===1?'misión':'misiones'} · ${done} completada${done===1?'':'s'}`}</p><div class="space-progress"><span style="width:${avg}%"></span></div></div><b class="mission-week-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></b>
-    </button>`;
+  const card=m=>{
+    const p=progress.get(m.id)||{value:0,completed:false},value=pct(m);
+    const expired=!!m.week_end&&m.week_end<today&&value<100;
+    const completed=!!p.completed||value>=100;
+    const numeric=m.type!=='checkbox'&&Number(m.target)>0;
+    const unitLabel=/diamante/i.test((m.title||'')+' '+(m.description||''))?'diamantes':'unidades';
+    const target=numeric?'<div class="gx-mission-target"><span>💎 Meta de la misión</span><strong>'+fmt(m.target)+' '+unitLabel+'</strong></div>':'';
+    return '<article class="gx-mission-card '+(completed?'is-complete':'')+'" data-mission-card-id="'+esc(m.id)+'">'+
+      '<div class="gx-mission-card-top"><span class="gx-mission-symbol">'+(completed?'✓':expired?'◷':numeric?'💎':'🎯')+'</span>'+
+      '<div class="gx-mission-card-title"><strong>'+esc(m.title||'Misión')+'</strong><small>📅 '+esc(weekLabel(m.week_start,m.week_end))+'</small>'+(unreadMissionIds.has(m.id)?'<span class="gx-mission-new">🔔 Nueva misión</span>':'')+'</div>'+
+      '<strong class="gx-mission-percent">'+value+'%</strong></div>'+
+      '<div class="gx-mission-track"><span style="width:'+value+'%"></span></div>'+target+
+      '<div class="gx-mission-progress-copy"><span>Tu progreso</span><strong>'+fmt(p.value||0)+(numeric?' / '+fmt(m.target):'')+'</strong></div>'+
+      '<details class="gx-mission-details"><summary>Ver detalles de la misión <span>＋</span></summary><div class="gx-mission-description">'+descriptionMarkup(m.description)+'</div></details>'+
+      '<div class="gx-mission-card-footer">'+(m.link_url?'<a href="'+esc(m.link_url)+'" target="_blank" rel="noopener noreferrer">🔗 Abrir recurso</a>':'<span></span>')+
+      '<span class="gx-mission-status '+(completed?'done':'')+'">'+(completed?'✓ Objetivo completado':expired?'Periodo finalizado':'En seguimiento por Grayxon')+'</span></div></article>';
   };
-
-  const groupDetails = (groups, type) => groups.map((g,idx) => {
-    const id = `${type}-${String(g.start||'none').replace(/[^0-9a-z]/gi,'')}-${String(g.end||'none').replace(/[^0-9a-z]/gi,'')}`;
-    return `<div class="mission-week-group"><div>${weekCard(g,type)}</div><div class="mission-week-details hidden" id="details-${id}">${g.items.map(m=>missionCard(m,type==='completed')).join('')}</div></div>`;
-  }).join('');
-
-  const assignedGroups = groupByWeek(assignedMissions);
-  const completedGroups = groupByWeek(completedMissions);
-  const currentWeekItems = visible.filter(m => isCurrentWeek(m.week_start, m.week_end));
-  const currentWeekComplete = currentWeekItems.length > 0 && currentWeekItems.every(m => progress.get(m.id)?.completed === true);
-  const congratulations = currentWeekComplete ? `<div class="card mission-congrats"><div style="font-size:34px">🎉</div><div><h3 style="margin:0 0 5px">¡Felicidades!</h3><p class="muted" style="margin:0">Has completado todas las misiones para esta semana. 🖤</p></div></div>` : '';
-  const section = (title,icon,groups,type,emptyText) => `<section class="mission-section"><div class="mission-section-head"><div><div class="eyebrow">${icon} ${title.toUpperCase()}</div><p class="muted small">${type==='assigned'?'Abre una semana para ver todas sus misiones y completar tus objetivos.':'Abre una semana para consultar las misiones que completaste o cuya semana ya terminó.'}</p></div><span class="mission-count">${groups.length}</span></div><div class="mission-weeks-list">${groupDetails(groups,type) || `<div class="card mission-empty compact"><h3>${emptyText}</h3><p class="muted small">${type==='assigned'?'Cuando Grayxon te asigne nuevas misiones aparecerán aquí.':'Cuando completes misiones o termine una semana, aparecerán aquí.'}</p></div>`}</div></section>`;
-
-  $('#missions').innerHTML = `<div class="missions-page"><div class="row"><div><div class="eyebrow">TUS MISIONES</div><h1 style="margin:7px 0">Tus objetivos 🎯</h1><p class="muted">Tus misiones están organizadas por semanas. Toca una semana para ver todas las misiones que contiene.</p></div>${(profile?.role==='creator' || document.body.classList.contains('grayxon-creator-session'))?'':`<button class="secondary" data-space-action="space" aria-label="Volver a Mi espacio">← Mi espacio</button>`}</div>${congratulations}${section('Misiones asignadas','🎯',assignedGroups,'assigned','No tienes misiones asignadas')}${section('Misiones completadas','✓',completedGroups,'completed','Aún no tienes historial de misiones')}</div>`;
+  const groupByWeek=items=>{
+    const map=new Map();
+    items.forEach(m=>{const key=weekKey(m);if(!map.has(key))map.set(key,{start:m.week_start||'',end:m.week_end||'',items:[]});map.get(key).items.push(m);});
+    return [...map.values()].sort((a,b)=>String(b.start).localeCompare(String(a.start))||String(b.end).localeCompare(String(a.end)));
+  };
+  const weekCard=(g,type)=>{
+    const total=g.items.length,done=g.items.filter(m=>pct(m)>=100).length;
+    const avg=total?Math.round(g.items.reduce((s,m)=>s+pct(m),0)/total):0;
+    const unread=g.items.filter(m=>unreadMissionIds.has(m.id)).length;
+    const id=type+'-'+String(g.start||'none').replace(/[^0-9a-z]/gi,'')+'-'+String(g.end||'none').replace(/[^0-9a-z]/gi,'');
+    return '<button type="button" class="gx-mission-week" data-mission-week="'+id+'" aria-expanded="false">'+
+      '<span class="gx-mission-week-icon">'+(type==='active'?'🎯':'🏆')+'</span><span class="gx-mission-week-copy">'+
+      '<strong>'+(type==='active'&&isCurrent(g.start,g.end)?'Misiones de esta semana':'Semana '+weekLabel(g.start,g.end))+'</strong>'+
+      '<small>'+total+' '+(total===1?'misión':'misiones')+' · '+done+' completadas'+(unread?' · '+unread+' nuevas':'')+'</small>'+
+      '<span class="gx-mission-week-track"><i style="width:'+avg+'%"></i></span></span><b>'+avg+'%</b><span class="gx-mission-chevron">›</span></button>';
+  };
+  const section=(title,icon,items,type,empty)=>{
+    const groups=groupByWeek(items);
+    const body=groups.length?groups.map(g=>{
+      const id=type+'-'+String(g.start||'none').replace(/[^0-9a-z]/gi,'')+'-'+String(g.end||'none').replace(/[^0-9a-z]/gi,'');
+      return '<div class="gx-mission-week-group">'+weekCard(g,type)+'<div class="gx-mission-week-details hidden" id="details-'+id+'">'+g.items.map(card).join('')+'</div></div>';
+    }).join(''):'<div class="gx-mission-empty"><span>'+(type==='active'?'🎯':'📚')+'</span><strong>'+empty+'</strong><p>'+(type==='active'?'Cuando Grayxon te asigne una misión, aparecerá aquí.':'Aquí encontrarás tus misiones completadas o finalizadas.')+'</p></div>';
+    return '<section class="gx-mission-section"><header><span>'+icon+'</span><div><h2>'+title+'</h2><p>'+(type==='active'?'Tus objetivos y el avance de cada periodo.':'Consulta tus resultados anteriores.')+'</p></div><b>'+items.length+'</b></header><div class="gx-mission-weeks">'+body+'</div></section>';
+  };
+  const average=active.length?Math.round(active.reduce((s,m)=>s+pct(m),0)/active.length):0;
+  const current=active.filter(m=>isCurrent(m.week_start,m.week_end));
+  const congrat=current.length&&current.every(m=>pct(m)>=100)?'<div class="gx-mission-congrats">🎉 ¡Excelente trabajo! Completaste tus objetivos de este periodo.</div>':'';
+  $('#missions').innerHTML='<div class="gx-missions-page">'+
+    '<header class="gx-missions-header"><button type="button" class="gx-missions-back" data-missions-back aria-label="Volver a Mi espacio">←</button><div><div class="eyebrow">GRAYXON · MISIONES</div><h1>Tus objetivos</h1><p>Consulta tus misiones, revisa las indicaciones y sigue tu progreso.</p></div></header>'+
+    '<div class="gx-missions-overview"><div><span>🎯 Misiones activas</span><strong>'+active.length+'</strong><small>Asignadas actualmente</small></div><div><span>📚 En historial</span><strong>'+history.length+'</strong><small>Completadas o finalizadas</small></div><div><span>📈 Avance promedio</span><strong>'+average+'%</strong><small>De tus misiones activas</small></div></div>'+
+    congrat+section('Misiones asignadas','🎯',active,'active','No tienes misiones asignadas')+
+    section('Historial de misiones','🏆',history,'history','Aún no tienes historial de misiones')+'</div>';
 }
 
 async function focusNextPendingMission(currentId=null){
