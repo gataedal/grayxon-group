@@ -21,6 +21,9 @@ test('migration adds progress history with RLS and an audit trigger', () => {
   assert.match(sql, /mission_progress_history_select_related/);
   assert.match(sql, /mission_progress_history_insert_related/);
   assert.match(sql, /gx_record_mission_progress_history/);
+  assert.match(sql, /managers_insert_creator_mission_progress/);
+  assert.match(sql, /managers_update_creator_mission_progress/);
+  assert.match(sql, /current_manager_id\(\)/);
   assert.match(sql, /after insert or update on public\.mission_progress/);
 });
 
