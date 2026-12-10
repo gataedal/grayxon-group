@@ -510,6 +510,7 @@ function restoreLiveNotificationDiagnostic() {
   } catch (_) {}
 }
 
+let gxNotificationsRealtimeRefreshTimer=null;
 function ensureNotificationsRealtime(){
   const uid=session?.user?.id;
   if(!uid){if(window.__gxNotificationsRealtimeChannel){try{sb.removeChannel(window.__gxNotificationsRealtimeChannel);}catch(_){}window.__gxNotificationsRealtimeChannel=null;window.__gxNotificationsRealtimeUserId=null;}return;}
@@ -517,7 +518,10 @@ function ensureNotificationsRealtime(){
   if(window.__gxNotificationsRealtimeChannel){try{sb.removeChannel(window.__gxNotificationsRealtimeChannel);}catch(_){}}
   window.__gxNotificationsRealtimeUserId=uid;
   window.__gxNotificationsRealtimeChannel=sb.channel('gx-notifications-'+uid)
-    .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+uid},()=>loadNotifications())
+    .on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'user_id=eq.'+uid},()=>{
+      if(gxNotificationsRealtimeRefreshTimer)clearTimeout(gxNotificationsRealtimeRefreshTimer);
+      gxNotificationsRealtimeRefreshTimer=setTimeout(()=>{gxNotificationsRealtimeRefreshTimer=null;loadNotifications();},250);
+    })
     .subscribe(state=>{if(state==='CHANNEL_ERROR'||state==='TIMED_OUT')console.warn('Notificaciones Realtime:',state);});
 }
 
@@ -2758,36 +2762,44 @@ function ensureCreatorTrainingHighlight(){
   style.textContent='';
   document.head.appendChild(style);
 }
+let gxCreatorAgendaRealtimeRefreshTimer=null;
+function gxScheduleCreatorAgendaRealtimeRefresh(){
+  if(gxCreatorAgendaRealtimeRefreshTimer)clearTimeout(gxCreatorAgendaRealtimeRefreshTimer);
+  gxCreatorAgendaRealtimeRefreshTimer=setTimeout(()=>{
+    gxCreatorAgendaRealtimeRefreshTimer=null;
+    if(current!=='space'||!session?.user?.id||profile?.role!=='creator')return;
+    if(typeof window.loadCreatorDashboardEventHighlights==='function'){
+      window.loadCreatorDashboardEventHighlights(true,true).catch(error=>console.warn('Creator dashboard realtime refresh failed:',error));
+    }else if(typeof window.loadCreatorDashboardTrainingHighlight==='function'){
+      window.loadCreatorDashboardTrainingHighlight().catch(error=>console.warn('Creator dashboard highlight failed:',error));
+    }
+  },350);
+}
 function ensureCreatorDashboardTrainingRealtime(){
   const host=document.getElementById('gxCreatorTrainingHighlight');
   if(!host||host.dataset.gxRealtimeReady==='1')return;
   host.dataset.gxRealtimeReady='1';
-  // Realtime is the primary update path; a light polling fallback covers missed events.
+  // Realtime updates are coalesced; the agenda module owns the fallback refresh.
+  const handleTrainingRealtimeUpdate=()=>{
+    if(current==='space'&&profile?.role==='creator'){
+      gxScheduleCreatorAgendaRealtimeRefresh();
+      if(!document.getElementById('gxCreatorUpcomingActivities'))refreshLiveTrainingCard().catch(error=>console.warn('Creator LIVE card refresh failed:',error));
+    }
+    if(profile?.role==='manager'&&managerView==='dashboard')refreshManagerLiveDashboardCard();
+  };
   try{
     host._gxTrainingChannel=sb.channel('gx-creator-training-dashboard')
-      .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},()=>{
-        if(current==='space'&&profile?.role==='creator'){
-          loadCreatorDashboardTrainingHighlight().catch(error=>console.warn('Creator dashboard highlight failed:',error));
-          refreshLiveTrainingCard().catch(error=>console.warn('Creator LIVE card refresh failed:',error));
-        }
-        if(profile?.role==='manager'&&managerView==='dashboard')refreshManagerLiveDashboardCard();
-      })
-      .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},()=>{
-        if(current==='space'&&profile?.role==='creator'){
-          loadCreatorDashboardTrainingHighlight().catch(error=>console.warn('Creator dashboard highlight failed:',error));
-          refreshLiveTrainingCard().catch(error=>console.warn('Creator LIVE card refresh failed:',error));
-        }
-        if(profile?.role==='manager'&&managerView==='dashboard')refreshManagerLiveDashboardCard();
-      })
+      .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},handleTrainingRealtimeUpdate)
+      .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},handleTrainingRealtimeUpdate)
       .subscribe();
   }catch(error){console.warn('Training realtime subscription:',error?.message||error);}
   if(!host._gxTrainingPollTimer){
     host._gxTrainingPollTimer=setInterval(()=>{
-      if(current==='space'&&session?.user?.id&&profile?.role==='creator'){
+      if(current==='space'&&session?.user?.id&&profile?.role==='creator'&&!document.getElementById('gxCreatorUpcomingActivities')){
         loadCreatorDashboardTrainingHighlight().catch(error=>console.warn('Creator dashboard highlight failed:',error));
         refreshLiveTrainingCard().catch(error=>console.warn('Creator LIVE fallback refresh failed:',error));
       }
-    },60000);
+    },300000);
   }
 }
 async function loadCreatorDashboardTrainingHighlight(expectedNav=navGeneration){
@@ -8948,8 +8960,8 @@ async function updateGrayxonPresence(){
 }
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && session) { updateGrayxonPresence(); loadNotifications(); if(profile?.role==='creator' && current==='space') refreshLiveTrainingCard(); refreshGrayxonPwaPreferenceUI(); if(['admin','manager','creator'].includes(profile?.role)) { registerGrayxonPush({requestPermission:false}).catch(()=>{}); setTimeout(()=>showGrayxonPushPrompt(),500); } } });
-// Realtime es la vía principal; este intervalo de 60 s solo recupera cambios si se pierde algún evento.
-setInterval(() => { if (!document.hidden && session) { loadNotifications(); if(profile?.role==='manager' && managerView==='dashboard') refreshManagerLiveDashboardCard(); if(current==='space'||current==='manager'||current==='admin') refreshMyPendingPaymentsBadge(); } }, 60000);
+// Realtime es la vía principal; este respaldo de 5 min recupera cambios si se pierde algún evento.
+setInterval(() => { if (!document.hidden && session) { loadNotifications(); if(profile?.role==='manager' && managerView==='dashboard') refreshManagerLiveDashboardCard(); if(current==='space'||current==='manager'||current==='admin') refreshMyPendingPaymentsBadge(); } }, 300000);
 
 window.addEventListener('popstate', () => {
   const hashPage = window.location.hash.replace(/^#/, '');
@@ -9651,7 +9663,7 @@ function gxStartAnnouncementAutoRefresh(){
   gxAnnouncementRefreshTimer=setInterval(()=>{
     if(document.hidden||current!=='announcements')return;
     gxCheckAnnouncementUpdates();
-  },10000);
+  },30000);
 }
 
 /* Encuestas y publicaciones: requieren migración de encuestas y adjuntos v1.3. */
@@ -10532,6 +10544,11 @@ function gxEventsDashboardCardMarkup(variant){
   if(variant==='admin')return `<button type="button" class="admin-dashboard-card gx-events-dashboard-card" data-gx-open-events><span class="admin-dashboard-card-icon">🎉</span><span class="admin-dashboard-card-copy"><strong>Eventos Matrix</strong><small>Administra eventos, misiones, premios y ranking.</small><span class="gx-ann-unread-badge hidden" data-gx-event-unread-badge aria-live="polite"><b>0</b> publicaciones sin leer</span></span><span class="admin-dashboard-card-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></button>`;
   return `<button type="button" class="space-card card gx-events-dashboard-card" data-gx-open-events><span class="space-card-icon">🎉</span><div class="space-card-main"><div class="space-card-top"><strong>Eventos Grayxon</strong><span><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></div><p>Consulta eventos, misiones y clasificación.</p><div class="space-progress"><span style="width:100%"></span></div><span class="gx-ann-unread-badge hidden" data-gx-event-unread-badge><b>0</b> pendientes por revisar</span></div><span class="space-card-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></button>`;
 }
+function gxHandleCreatorAgendaRealtimeChange(){
+  if(profile?.role!=='creator'||current!=='space')return;
+  gxScheduleCreatorAgendaRealtimeRefresh();
+  if(!document.getElementById('gxCreatorUpcomingActivities'))refreshLiveTrainingCard().catch(error=>console.warn('Creator LIVE card refresh failed:',error));
+}
 function ensureEventsGlobalRealtime(){
   const uid=session?.user?.id;
   if(!uid)return;
@@ -10543,7 +10560,7 @@ function ensureEventsGlobalRealtime(){
       const changed=payload?.new?.id||payload?.old?.id;
       if(payload?.eventType==='DELETE'&&changed)gxEventsCache=gxEventsCache.filter(ev=>ev.id!==changed);
       else if(payload?.new?.id){const index=gxEventsCache.findIndex(ev=>ev.id===payload.new.id);if(index>=0)gxEventsCache[index]=payload.new;else gxEventsCache.push(payload.new);}
-      if(profile?.role==='creator'&&current==='space')loadCreatorDashboardEventHighlights().catch(e=>console.warn('Eventos dashboard Realtime:',e));
+      gxHandleCreatorAgendaRealtimeChange();
       if(current==='events'){
         if(gxEventsSelectedId){
           const eventId=gxEventsSelectedId;
@@ -10551,6 +10568,13 @@ function ensureEventsGlobalRealtime(){
         }else gxEventsPage().catch(e=>console.warn('Listado de eventos Realtime:',e));
       }
     })
+    .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'gx_event_matches'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'gx_event_participants'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'missions'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'gx_tasks'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'profile_details'},gxHandleCreatorAgendaRealtimeChange)
     .subscribe(state=>{if(state==='CHANNEL_ERROR'||state==='TIMED_OUT')console.warn('Eventos Realtime global:',state);});
 }
 
@@ -11372,7 +11396,7 @@ async function gxEventsGenerateRound(phaseId=null){if(!gxEventsAdmin())return;co
 async function gxEventsSaveMatchSchedule(matchId){if(!gxEventsAdmin())return;const m=gxEventsDashboardData?.matches.find(x=>x.id===matchId);if(!m)return;const input=document.querySelector(`[data-gxev-match-schedule="${matchId}"]`);const raw=String(input?.value||'');if(!raw)return toast('Selecciona la fecha y hora de la batalla.');const round=(gxEventsDashboardData?.rounds||[]).find(r=>r.id===m.round_id),phase=(gxEventsDashboardData?.phases||[]).find(p=>p.id===round?.phase_id);const selected=new Date(raw+'-05:00');if(!Number.isFinite(selected.getTime()))return toast('La fecha y hora no son válidas.');if(phase){const start=new Date(phase.starts_at),end=new Date(phase.ends_at);if(selected<start||selected>end)return toast('El horario debe estar dentro del rango de la fase seleccionada.');}const btn=document.querySelector(`[data-gxev-save-schedule="${matchId}"]`);if(btn)btn.disabled=true;try{const r=await sb.from('gx_event_matches').update({scheduled_at:selected.toISOString(),updated_at:new Date().toISOString()}).eq('id',matchId);if(r.error)return toast('No se pudo guardar el horario: '+r.error.message);const notify=await sb.rpc('gx_events_notify_match_update',{p_match_id:matchId});if(notify.error)console.warn('No se pudo notificar el cambio de horario:',notify.error);toast(notify.error?'Horario guardado, pero falló la notificación.':'Fecha y hora guardadas y notificadas ✓');await gxEventsReloadDashboard(gxEventsSelectedId,true);}finally{if(btn?.isConnected)btn.disabled=false;}}
 async function gxEventsSaveMatch(matchId){if(!gxEventsAdmin())return;const m=gxEventsDashboardData?.matches.find(x=>x.id===matchId);if(!m)return;const select=document.querySelector(`[data-gxev-match-result="${matchId}"]`),sa=document.querySelector(`[data-gxev-score-a="${matchId}"]`),sbx=document.querySelector(`[data-gxev-score-b="${matchId}"]`),value=String(select?.value||'');if(!value)return toast('Selecciona ganador o empate.');const winner=value==='a'?m.participant_a_id:value==='b'?m.participant_b_id:null,scoreA=sa?.value===''?null:Number(sa?.value),scoreB=sbx?.value===''?null:Number(sbx?.value);const r=await sb.rpc('gx_events_save_match_result',{p_match_id:matchId,p_winner_participant_id:winner,p_score_a:scoreA,p_score_b:scoreB,p_notes:null});if(r.error)return toast(r.error.message);toast('Resultado guardado y avisos enviados ✓');await gxEventsReloadDashboard(gxEventsSelectedId,true);}
 
-(function gxEventsBindModuleV23(){if(window.__gxEventsModuleV23Bound)return;window.__gxEventsModuleV23Bound=true;document.addEventListener('change',e=>{if(e.target?.id==='gxevParticipantCsv')gxEventsChange(e);},{capture:true});document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-gx-open-events]');if(!b)return;e.preventDefault();if(!session?.user?.id){nav('auth');return;}gxEventsSelectedId=null;gxPendingEventTarget=null;gxPendingEventPostTarget=null;gxPendingEventTab=null;gxEventsExitFullscreen();try{const {data,error}=await sb.rpc('gx_events_latest_unread_post');const latest=!error&&Array.isArray(data)?data[0]:null;if(latest?.event_id&&latest?.post_id){gxPendingEventTarget=latest.event_id;gxPendingEventPostTarget=latest.post_id;gxPendingEventTab='thread';}}catch(err){console.warn('Eventos: abrir publicación pendiente',err);}nav('events');});const refresh=()=>{gxEventsInjectDashboardCard();if(session?.user?.id){gxEventsRefreshUnreadCount().catch(()=>{});gxMissionsRefreshUnreadBadge().catch(()=>{});}};window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});const observer=new MutationObserver(ms=>{let maybe=false;for(const m of ms)for(const n of Array.from(m.addedNodes||[])){if(n.nodeType!==1)continue;if(n.matches?.('.creator-dashboard-grid,.manager-dashboard-grid,.admin-dashboard-grid,#spaceCards')||n.querySelector?.('.creator-dashboard-grid,.manager-dashboard-grid,.admin-dashboard-grid,#spaceCards'))maybe=true;}if(maybe)gxEventsInjectDashboardCard();});observer.observe(document.body,{childList:true,subtree:true});setTimeout(refresh,250);setTimeout(refresh,1200);setInterval(()=>{if(!document.hidden&&session?.user?.id){gxEventsRefreshUnreadCount().catch(()=>{});gxMissionsRefreshUnreadBadge().catch(()=>{});if(current==='events'){if(gxEventsSelectedId)gxEventsReloadDashboard(gxEventsSelectedId,true).catch(()=>{});else gxEventsPage().catch(()=>{});}}},60000);})();
+(function gxEventsBindModuleV23(){if(window.__gxEventsModuleV23Bound)return;window.__gxEventsModuleV23Bound=true;document.addEventListener('change',e=>{if(e.target?.id==='gxevParticipantCsv')gxEventsChange(e);},{capture:true});document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-gx-open-events]');if(!b)return;e.preventDefault();if(!session?.user?.id){nav('auth');return;}gxEventsSelectedId=null;gxPendingEventTarget=null;gxPendingEventPostTarget=null;gxPendingEventTab=null;gxEventsExitFullscreen();try{const {data,error}=await sb.rpc('gx_events_latest_unread_post');const latest=!error&&Array.isArray(data)?data[0]:null;if(latest?.event_id&&latest?.post_id){gxPendingEventTarget=latest.event_id;gxPendingEventPostTarget=latest.post_id;gxPendingEventTab='thread';}}catch(err){console.warn('Eventos: abrir publicación pendiente',err);}nav('events');});const refresh=()=>{gxEventsInjectDashboardCard();if(session?.user?.id){gxEventsRefreshUnreadCount().catch(()=>{});gxMissionsRefreshUnreadBadge().catch(()=>{});}};window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});const observer=new MutationObserver(ms=>{let maybe=false;for(const m of ms)for(const n of Array.from(m.addedNodes||[])){if(n.nodeType!==1)continue;if(n.matches?.('.creator-dashboard-grid,.manager-dashboard-grid,.admin-dashboard-grid,#spaceCards')||n.querySelector?.('.creator-dashboard-grid,.manager-dashboard-grid,.admin-dashboard-grid,#spaceCards'))maybe=true;}if(maybe)gxEventsInjectDashboardCard();});observer.observe(document.body,{childList:true,subtree:true});setTimeout(refresh,250);setTimeout(refresh,1200);setInterval(()=>{if(!document.hidden&&session?.user?.id&&current==='events'){if(gxEventsSelectedId)gxEventsReloadDashboard(gxEventsSelectedId,true).catch(()=>{});else gxEventsPage().catch(()=>{});}},60000);setInterval(()=>{if(!document.hidden&&session?.user?.id&&current!=='events'){gxEventsRefreshUnreadCount().catch(()=>{});gxMissionsRefreshUnreadBadge().catch(()=>{});}},300000);})();
 
 /* Restore only the three requested LiveKit call panels: chat, More, participants. */
 (()=> {
