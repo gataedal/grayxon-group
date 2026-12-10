@@ -192,7 +192,7 @@
     return 'gx-mailbox-tone-'+palette[(Number(index)||0)%palette.length];
   }
   function renderInbox() {
-    if(!state.messages.length)return emptyView('Todavía no tienes archivos en tu bandeja.');
+    if(!state.messages.length)return emptyView('Todavía no tienes mensajes ni archivos en tu bandeja.');
     return '<div class="gx-mailbox-list">'+state.messages.map((row,index)=>{
       const m=row.message||{},files=m.files||[],username=m.sender_username?'@'+m.sender_username:'@usuario';
       const avatar=m.sender_avatar_url?'<img src="'+esc(m.sender_avatar_url)+'" alt="" loading="lazy">':'<span>@</span>';
