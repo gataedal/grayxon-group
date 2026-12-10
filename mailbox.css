@@ -253,3 +253,10 @@ body.grayxon-creator-session.gx-bottom-nav-authenticated header.top #gxMailboxOp
     gap:8px!important;
   }
 }
+
+/* Mission delivery cards in the existing mailbox */
+.gx-mailbox-message-body{margin:10px 0 4px;color:#c7d3d8;font-size:13px;line-height:1.55;white-space:pre-wrap}
+.gx-mailbox-mission-action{display:flex;justify-content:flex-start;margin:12px 0}
+.gx-mailbox-open-mission{display:inline-flex;align-items:center;gap:9px;padding:9px 13px;border:1px solid rgba(32,197,208,.42);border-radius:9px;background:rgba(32,197,208,.1);color:#bff7f7;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.gx-mailbox-open-mission:hover{background:rgba(32,197,208,.18);border-color:#20c5d0}
+.gx-mailbox-mission-tag{display:inline-flex;margin:8px 0;padding:4px 8px;border:1px solid rgba(32,197,208,.24);border-radius:999px;color:#a9e7e9;font-size:10px;font-weight:800}
