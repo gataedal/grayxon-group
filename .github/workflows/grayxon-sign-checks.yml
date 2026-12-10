@@ -75,6 +75,9 @@ jobs:
       - name: Apply Grayxon Sign migration
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261203020000_grayxon_sign_foundation.sql
 
+      - name: Apply Grayxon Sign cancellation migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261210010000_grayxon_sign_contract_cancellation.sql
+
       - name: Run Grayxon Sign database integration assertions
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/grayxon-sign.integration.sql
 
