@@ -215,11 +215,14 @@ BEGIN
   IF v_invitation_status <> 'revoked' THEN RAISE EXCEPTION 'Pending invitation must be revoked'; END IF;
   IF v_consumed IS NULL THEN RAISE EXCEPTION 'Existing OTP must be invalidated'; END IF;
   IF v_count <> 2 THEN RAISE EXCEPTION 'Cancellation and revocation audit events must be retained'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.gx_contract_admin_signatures WHERE contract_id = v_contract) THEN
+    RAISE EXCEPTION 'Grayxon signature evidence must be preserved';
+  END IF;
   BEGIN
     PERFORM public.gx_admin_cancel_contract(v_contract);
     RAISE EXCEPTION 'A cancelled contract must not be cancellable again';
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM = 'A cancelled contract must not be cancellable again' THEN RAISE; END IF;
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN
+    NULL;
   END;
 END;
 $$;
