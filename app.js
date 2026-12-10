@@ -5662,7 +5662,7 @@ async function managerTpl(){
   ensureInternalDashboardStyles();
   $$('[data-manager-creators-tab]').forEach(b=>b.onclick=async()=>{managerCreatorsTab=b.dataset.managerCreatorsTab||'creators';await managerTpl();window.scrollTo(0,0);});
   $$('[data-manager-open-missions]').forEach(b=>b.onclick=()=>managerMissionsModal(b.dataset.managerOpenMissions));
-  $$('[data-manager-new-mission]').forEach(b=>b.onclick=()=>creatorMissionModal(b.dataset.managerNewMission,null,'manager-missions'));
+  $('[data-manager-new-mission]').forEach(b=>b.onclick=()=>creatorMissionModal(b.dataset.managerNewMission,null,'manager-module'));
   $$('[data-manager-view]').forEach(b=>b.onclick=async()=>{if(b.dataset.busy==='1')return;b.dataset.busy='1';const next=b.dataset.managerView;if(next==='announcements'){nav('announcements');return;}if(next==='training'){nav('entrenamientos');return;}managerView=next;await managerTpl();window.scrollTo(0,0);});
   $('#managerCreatorSearch')?.addEventListener('input',e=>{
     const q=(e.target.value||'').trim().toLowerCase();
@@ -7399,6 +7399,7 @@ async function creatorMissionModal(creatorId, existingId=null, returnMode='admin
     el.remove();
     const old=document.querySelector('.creator-profile-modal')?.parentElement;if(old)old.remove();
     if(returnMode==='manager-missions'){await managerMissionsModal(creatorId);}
+    else if(returnMode==='manager-module'){await managerTpl();}
     else if(returnMode==='manager'){await managerCreatorModal(creatorId);}
     else{await adminProfileModal(creatorId);}
   };
