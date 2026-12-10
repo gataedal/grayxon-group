@@ -211,3 +211,38 @@ alter table public.gx_mailbox_messages
 create index if not exists gx_mailbox_messages_related_mission_idx
   on public.gx_mailbox_messages (related_mission_id)
   where related_mission_id is not null;
+
+-- Preserve the existing mailbox notification trigger while giving mission
+-- deliveries an accurate title and message instead of calling them files.
+create or replace function public.gx_mailbox_notify_recipients_on_send()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $function$
+begin
+  if new.status = 'sent' and old.status is distinct from 'sent' then
+    insert into public.notifications (user_id, type, title, message, link_page, link_target)
+    select
+      r.recipient_user_id,
+      'mailbox',
+      case when new.message_type = 'mission'
+        then 'Nueva misión en Mi bandeja'
+        else 'Nuevo archivo en el Buzón'
+      end,
+      case when new.message_type = 'mission'
+        then 'Te han asignado: ' || new.title
+        else 'Te han enviado: ' || new.title
+      end,
+      'mailbox',
+      new.id::text
+    from public.gx_mailbox_recipients r
+    where r.message_id = new.id
+      and r.recipient_user_id <> new.sender_id;
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function public.gx_mailbox_notify_recipients_on_send()
+  from public, anon, authenticated;
