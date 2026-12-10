@@ -16,7 +16,7 @@
 
   function injectStyles() {
     if (!document.querySelector('link[data-gx-mailbox-css]')) {
-      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=10'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
+      const link=document.createElement('link'); link.rel='stylesheet'; link.href='mailbox.css?v=12'; link.dataset.gxMailboxCss='1'; document.head.appendChild(link);
     }
   }
   function isRoleHomePage() {
@@ -102,7 +102,7 @@
   }
   async function loadInbox() {
     let query=sb.from('gx_mailbox_recipients')
-      .select('id,message_id,read_at,delivered_at,message:gx_mailbox_messages!inner(id,title,created_at,status,sender_id,sender_username,sender_avatar_url,files:gx_mailbox_files(id,file_name,mime_type,size_bytes,storage_path))')
+      .select('id,message_id,read_at,delivered_at,message:gx_mailbox_messages!inner(id,title,body,message_type,related_mission_id,created_at,status,sender_id,sender_username,sender_avatar_url,files:gx_mailbox_files(id,file_name,mime_type,size_bytes,storage_path))')
       .eq('recipient_user_id',userId()).eq('message.status','sent');
     if(state.targetMessageId)query=query.eq('message_id',state.targetMessageId);
     const {data,error}=await query.order('delivered_at',{ascending:true});
@@ -111,7 +111,7 @@
   }
   async function loadSent() {
     const {data,error}=await sb.from('gx_mailbox_messages')
-      .select('id,title,created_at,status').eq('sender_id',userId()).eq('status','sent').order('created_at',{ascending:false}).limit(100);
+      .select('id,title,body,message_type,related_mission_id,created_at,status').eq('sender_id',userId()).eq('status','sent').order('created_at',{ascending:false}).limit(100);
     if(error)throw error;
     const messages=(data||[]).reverse();
     if(!messages.length){state.messages=[];return;}
@@ -127,6 +127,53 @@
     if(users.length){const p=await sb.from('profiles').select('id,username,full_name').in('id',users);if(!p.error)profilesById=Object.fromEntries((p.data||[]).map(x=>[x.id,x]));}
     state.messages=messages.map(m=>({...m,recipients:(recipients.data||[]).filter(r=>r.message_id===m.id).map(r=>({...r,user:profilesById[r.recipient_user_id]||{}})),files:(files.data||[]).filter(f=>f.message_id===m.id)}));
   }
+  async function sendMissionNotice({creatorId,title,body,missionId}={}) {
+    if(!authorized()||!['admin','manager'].includes(role())) throw new Error('No tienes permiso para enviar misiones al Buzón.');
+    if(!creatorId||!missionId) throw new Error('Falta el creador o la misión que se va a entregar.');
+    const cleanTitle=String(title||'').trim().slice(0,120);
+    const cleanBody=String(body||'').trim();
+    if(!cleanTitle) throw new Error('La entrega necesita un título.');
+    const [ownProfile,ownDetails]=await Promise.all([
+      sb.from('profiles').select('username').eq('id',userId()).single(),
+      sb.from('profile_details').select('avatar_url').eq('user_id',userId()).maybeSingle()
+    ]);
+    if(ownProfile.error) throw ownProfile.error;
+    const {data:message,error:messageError}=await sb.from('gx_mailbox_messages').insert({
+      sender_id:userId(),
+      sender_username:ownProfile.data?.username||null,
+      sender_avatar_url:ownDetails.data?.avatar_url||null,
+      title:cleanTitle,
+      body:cleanBody||null,
+      message_type:'mission',
+      related_mission_id:missionId,
+      status:'draft'
+    }).select('id').single();
+    if(messageError) throw messageError;
+    let sentCommitted=false;
+    try {
+      const recipient=await sb.from('gx_mailbox_recipients').insert({
+        message_id:message.id,
+        sender_id:userId(),
+        recipient_user_id:creatorId
+      });
+      if(recipient.error) throw recipient.error;
+      const sent=await sb.from('gx_mailbox_messages')
+        .update({status:'sent',sent_at:new Date().toISOString()})
+        .eq('id',message.id).eq('sender_id',userId()).select('id').maybeSingle();
+      if(sent.error) throw sent.error;
+      if(!sent.data?.id) throw new Error('No se confirmó la entrega de la misión.');
+      sentCommitted=true;
+      window.dispatchEvent(new Event('grayxon:mailbox-refresh'));
+      return {ok:true,messageId:message.id};
+    } catch(error) {
+      if(!sentCommitted){
+        const cleanup=await sb.from('gx_mailbox_messages').delete().eq('id',message.id).eq('sender_id',userId()).eq('status','draft');
+        if(cleanup.error) console.error('Buzón: no se pudo limpiar el borrador de misión',cleanup.error);
+      }
+      throw error;
+    }
+  }
+
   async function render() {
     const root=$('#gxMailboxContent'); if(!root)return;
     if(!authorized()){root.innerHTML=emptyView('Inicia sesión para consultar tu bandeja.');return;}
@@ -145,11 +192,11 @@
     return 'gx-mailbox-tone-'+palette[(Number(index)||0)%palette.length];
   }
   function renderInbox() {
-    if(!state.messages.length)return emptyView('Todavía no tienes archivos en tu bandeja.');
+    if(!state.messages.length)return emptyView('Todavía no tienes mensajes ni archivos en tu bandeja.');
     return '<div class="gx-mailbox-list">'+state.messages.map((row,index)=>{
       const m=row.message||{},files=m.files||[],username=m.sender_username?'@'+m.sender_username:'@usuario';
       const avatar=m.sender_avatar_url?'<img src="'+esc(m.sender_avatar_url)+'" alt="" loading="lazy">':'<span>@</span>';
-      return '<article class="gx-mailbox-card '+colorClass(m.id,index)+' '+(!row.read_at?'is-unread':'')+'" data-mail-recipient="'+esc(row.id)+'" data-mail-message-id="'+esc(m.id)+'"><div class="gx-mailbox-sender"><span class="gx-mailbox-sender-avatar">'+avatar+'</span><strong class="gx-mailbox-sender-username">'+esc(username)+'</strong></div><div class="gx-mailbox-card-top"><strong>'+esc(m.title||'Sin título')+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+files.map(fileMarkup).join('')+'</div><div class="gx-mailbox-card-foot">'+(!row.read_at?'<span class="gx-mailbox-unread-label">Nuevo</span>':'<span class="gx-mailbox-read-label">Recibido</span>')+'</div></article>';
+      const mission=m.message_type==='mission'&&m.related_mission_id;const body=m.body?'<p class="gx-mailbox-message-body">'+esc(m.body)+'</p>':'';const action=mission?'<div class="gx-mailbox-mission-action"><button type="button" class="gx-mailbox-open-mission" data-mail-open-mission="'+esc(m.related_mission_id)+'">Abrir misión <span aria-hidden="true">→</span></button></div>':'';return '<article class="gx-mailbox-card '+colorClass(m.id,index)+' '+(!row.read_at?'is-unread':'')+'" data-mail-recipient="'+esc(row.id)+'" data-mail-message-id="'+esc(m.id)+'"><div class="gx-mailbox-sender"><span class="gx-mailbox-sender-avatar">'+avatar+'</span><strong class="gx-mailbox-sender-username">'+esc(username)+'</strong></div><div class="gx-mailbox-card-top"><strong>'+esc(m.title||'Sin título')+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div>'+body+action+'<div class="gx-mailbox-files">'+files.map(fileMarkup).join('')+'</div><div class="gx-mailbox-card-foot">'+(!row.read_at?'<span class="gx-mailbox-unread-label">Nuevo</span>':'<span class="gx-mailbox-read-label">Recibido</span>')+'</div></article>';
     }).join('')+'</div>';
   }
   function fileMarkup(f) {
@@ -182,7 +229,7 @@
   }
   function renderSender() {
     const compose='<form class="gx-mailbox-compose" id="gxMailboxSendForm"><div class="gx-mailbox-field"><span>Destinatarios</span><div class="gx-mailbox-recipient-control" id="gxMailboxRecipientControl"><div class="gx-mailbox-recipient-chips" id="gxMailboxRecipientChips"></div><input id="gxMailboxRecipientSearch" type="search" autocomplete="off" placeholder="Busca equipos o personas…"><div id="gxMailboxRecipientOptions" class="gx-mailbox-recipient-options" hidden></div></div><small class="gx-mailbox-recipient-hint">Selecciona uno o varios equipos, personas o ambos. Los equipos incluyen a todos sus creadores activos.</small></div><label class="gx-mailbox-field"><span>Título</span><input id="gxMailboxTitleInput" maxlength="120" required placeholder="Escribe el título del envío"></label><label class="gx-mailbox-field"><span>Archivos</span><input id="gxMailboxFiles" type="file" multiple required></label><div id="gxMailboxFilePreview" class="gx-mailbox-file-preview"></div><div class="gx-mailbox-form-actions"><small>Hasta 100 MB por archivo.</small><button type="submit" class="gx-mailbox-send">Enviar archivos</button></div><p id="gxMailboxFeedback" class="gx-mailbox-feedback" aria-live="polite"></p></form>';
-    const history=state.messages.length?'<div class="gx-mailbox-history">'+state.messages.map((m,index)=>'<article class="gx-mailbox-card '+colorClass(m.id,index)+'"><div class="gx-mailbox-card-top"><strong>'+esc(m.title)+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div><div class="gx-mailbox-files">'+(m.files||[]).map(fileMarkup).join('')+'</div><div class="gx-mailbox-recipients">'+(m.recipients||[]).map(r=>'<span><strong>'+esc(r.user.username?'@'+r.user.username:'@usuario')+'</strong> · '+esc(r.user.full_name||'')+' · '+(r.read_at?'Visto':'Pendiente')+'</span>').join('')+'</div></article>').join('')+'</div>':emptyView('Aún no has enviado archivos.');
+    const history=state.messages.length?'<div class="gx-mailbox-history">'+state.messages.map((m,index)=>'<article class="gx-mailbox-card '+colorClass(m.id,index)+'"><div class="gx-mailbox-card-top"><strong>'+esc(m.title)+'</strong><time>'+esc(fmtDate(m.created_at))+'</time></div>'+(m.body?'<p class="gx-mailbox-message-body">'+esc(m.body)+'</p>':'')+(m.message_type==='mission'?'<span class="gx-mailbox-mission-tag">Misión asignada</span>':'')+'<div class="gx-mailbox-files">'+(m.files||[]).map(fileMarkup).join('')+'</div><div class="gx-mailbox-recipients">'+(m.recipients||[]).map(r=>'<span><strong>'+esc(r.user.username?'@'+r.user.username:'@usuario')+'</strong> · '+esc(r.user.full_name||'')+' · '+(r.read_at?'Visto':'Pendiente')+'</span>').join('')+'</div></article>').join('')+'</div>':emptyView('Aún no has enviado archivos.');
     const tabs='<nav class="gx-mailbox-tabs" aria-label="Buzón"><button type="button" data-mail-tab="send" class="'+(state.activeTab==='send'?'is-active':'')+'">Enviar</button><button type="button" data-mail-tab="inbox" class="'+(state.activeTab==='inbox'?'is-active':'')+'">Recibidos</button><button type="button" data-mail-tab="history" class="'+(state.activeTab==='history'?'is-active':'')+'">Historial <span>'+state.messages.length+'</span></button></nav>';
     return tabs+(state.activeTab==='inbox'?renderInbox():state.activeTab==='send'?compose:history);
   }
@@ -287,6 +334,20 @@
     if(e.target.closest('[data-mail-all]')){state.selectAllCreators=!state.selectAllCreators;state.selectedTeams=[];state.selected=[];renderRecipientPicker();return;}
     if(e.target.closest('#gxMailboxRecipientSearch')){state.pickerOpen=true;renderRecipientPicker();return;}
     if(!e.target.closest('#gxMailboxRecipientControl')&&state.pickerOpen){state.pickerOpen=false;renderRecipientPicker();}
+    const missionAction=e.target.closest('[data-mail-open-mission]');
+    if(missionAction){
+      const missionId=missionAction.dataset.mailOpenMission;
+      const card=missionAction.closest('[data-mail-recipient]');
+      const row=card?state.messages.find(x=>x.id===card.dataset.mailRecipient):null;
+      if(row&&!row.read_at){
+        const readAt=new Date().toISOString();
+        const read=await sb.from('gx_mailbox_recipients').update({read_at:readAt}).eq('id',row.id).eq('recipient_user_id',userId());
+        if(!read.error){row.read_at=readAt;card.classList.remove('is-unread');refreshBadge();}
+      }
+      close();
+      window.dispatchEvent(new CustomEvent('gx:open-mission',{detail:{missionId}}));
+      return;
+    }
     const card=e.target.closest('[data-mail-recipient]');
     if(card&&!e.target.closest('[data-mail-file]')){
       const id=card.dataset.mailRecipient;
@@ -379,7 +440,7 @@
     }
   }
 
-  window.GXMailbox={initialized:true,open,close,refreshBadge,render};
+  window.GXMailbox={initialized:true,open,close,refreshBadge,render,sendMissionNotice};
   window.grayxonMailboxOpen=open;
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();

@@ -1,0 +1,49 @@
+name: Creator missions checks
+
+on:
+  push:
+    branches:
+      - feature/creator-missions-redesign
+    paths:
+      - 'app.js'
+      - 'mailbox.js'
+      - 'portal.html'
+      - 'grayxon-trabajo.js'
+      - 'grayxon-trabajo.html'
+      - 'creator-home-agenda.js'
+      - 'grayxon-mission-calculations.js'
+      - 'supabase/migrations/**'
+      - 'tests/creator-missions*.test.js'
+      - '.github/workflows/creator-missions-checks.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'app.js'
+      - 'mailbox.js'
+      - 'portal.html'
+      - 'grayxon-trabajo.js'
+      - 'grayxon-trabajo.html'
+      - 'creator-home-agenda.js'
+      - 'grayxon-mission-calculations.js'
+      - 'supabase/migrations/**'
+      - 'tests/creator-missions*.test.js'
+      - '.github/workflows/creator-missions-checks.yml'
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check mailbox.js
+          node --check grayxon-trabajo.js
+          node --check creator-home-agenda.js
+          node --check grayxon-mission-calculations.js
+      - name: Run mission calculation and migration checks
+        run: node --test tests/creator-missions.test.js tests/creator-missions-migration.test.js tests/creator-missions-ui.test.js
