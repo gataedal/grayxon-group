@@ -3068,7 +3068,7 @@ async function missionsTpl() {
   const current=active.filter(m=>isCurrent(m.week_start,m.week_end));
   const congrat=current.length&&current.every(m=>pct(m)>=100)?'<div class="gx-mission-congrats">🎉 ¡Excelente trabajo! Completaste tus objetivos de este periodo.</div>':'';
   $('#missions').innerHTML='<div class="gx-missions-page">'+
-    '<header class="gx-missions-header"><button type="button" class="gx-missions-back" data-missions-back aria-label="Volver a Mi espacio">←</button><div><div class="eyebrow">GRAYXON · MISIONES</div><h1>Tus objetivos</h1><p>Consulta tus misiones, revisa las indicaciones y sigue tu progreso.</p></div></header>'+
+    '<header class="gx-missions-header"><button type="button" class="gx-missions-back" data-space-action="space" aria-label="Volver a Mi espacio">←</button><div><div class="eyebrow">GRAYXON · MISIONES</div><h1>Tus objetivos</h1><p>Consulta tus misiones, revisa las indicaciones y sigue tu progreso.</p></div></header>'+
     '<div class="gx-missions-overview"><div><span>🎯 Misiones activas</span><strong>'+active.length+'</strong><small>Asignadas actualmente</small></div><div><span>📚 En historial</span><strong>'+history.length+'</strong><small>Completadas o finalizadas</small></div><div><span>📈 Avance promedio</span><strong>'+average+'%</strong><small>De tus misiones activas</small></div></div>'+
     congrat+section('Misiones asignadas','🎯',active,'active','No tienes misiones asignadas')+
     section('Historial de misiones','🏆',history,'history','Aún no tienes historial de misiones')+'</div>';
