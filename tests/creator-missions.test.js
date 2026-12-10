@@ -8,6 +8,11 @@ test('calcula días inclusivos del periodo', () => {
   assert.equal(mission.dateSpanDays('2026-12-10', '2026-12-09'), 0);
 });
 
+test('usa la fecha local de Colombia para los periodos', () => {
+  assert.equal(mission.todayInBogota(new Date('2026-12-10T02:00:00.000Z')), '2026-12-09');
+  assert.equal(mission.todayInBogota(new Date('2026-12-10T05:00:00.000Z')), '2026-12-10');
+});
+
 test('redondea hacia arriba la meta diaria', () => {
   assert.equal(mission.dailyTarget(80000, 15), 5334);
   assert.equal(mission.dailyTarget(0, 15), 0);
@@ -30,6 +35,8 @@ test('resume avance, pendiente y ritmo necesario', () => {
   assert.equal(result.actualAverage, 6000);
   assert.equal(result.requiredAverage, 4546);
   assert.equal(result.percent, 38);
+  const expired = mission.metricSummary({ id: 'diamonds', target: 80000 }, { metric_values: { diamonds: 30000 } }, '2026-12-01', '2026-12-05', '2026-12-06');
+  assert.equal(expired.requiredAverage, null);
 });
 
 test('calcula porcentaje de misiones con varias metas y checklist', () => {
