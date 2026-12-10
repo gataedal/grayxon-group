@@ -176,7 +176,7 @@ CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
 AS $ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
 CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE
 AS $ SELECT coalesce(current_setting('test.is_admin', true) = 'true', false) $;
-DO $
+DO $$
 DECLARE
   v_admin uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   v_contract uuid;
@@ -222,7 +222,7 @@ BEGIN
     IF SQLERRM = 'A cancelled contract must not be cancellable again' THEN RAISE; END IF;
   END;
 END;
-$;
+$$;
 -- Anonymous and authenticated client roles must not read OTP data or call privileged RPCs.
 DO $$
 BEGIN
