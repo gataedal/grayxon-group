@@ -422,6 +422,7 @@ let session = null;
 let profile = null;
 let adminView = 'dashboard';
 let managerView = 'dashboard';
+let managerCreatorsTab = 'creators';
 let selectedLesson = null;
 let authMode = 'creator';
 let profileDetails = null;
@@ -5565,11 +5566,15 @@ async function managerTpl(){
   const {data:creators,error:crErr}=await sb.from('profiles').select('id,username,full_name,active,team_id,manager_id').eq('role','creator').eq('active',true).eq('manager_id',me.id).order('full_name');
   if(meErr||crErr){ $('#manager').innerHTML=`<div class="card"><h2>Panel de manager</h2><div class="error">${esc((meErr||crErr)?.message||'No se pudo cargar tu panel.')}</div></div>`; return; }
   const creatorIds=(creators||[]).map(x=>x.id);
-  const [detailRes,tasksRes] = await Promise.all([
+  const [detailRes,tasksRes,missionsRes,missionProgressRes] = await Promise.all([
     managerView==='creators'&&creatorIds.length?sb.from('profile_details').select('user_id,avatar_url').in('user_id',creatorIds):Promise.resolve({data:[],error:null}),
-    ['dashboard','tasks'].includes(managerView)?sb.from('manager_tasks').select('id,title,description,due_at,assigned_at,completed,completed_at').eq('manager_id',me.id).order('completed',{ascending:true}).order('assigned_at',{ascending:false}):Promise.resolve({data:[],error:null})
+    ['dashboard','tasks'].includes(managerView)?sb.from('manager_tasks').select('id,title,description,due_at,assigned_at,completed,completed_at').eq('manager_id',me.id).order('completed',{ascending:true}).order('assigned_at',{ascending:false}):Promise.resolve({data:[],error:null}),
+    managerView==='creators'&&creatorIds.length?sb.from('missions').select('id,title,description,type,target,week_start,week_end,assigned_to,published,mission_group_id,mission_data,created_at').in('assigned_to',creatorIds).order('week_start',{ascending:false}).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null}),
+    managerView==='creators'&&creatorIds.length?sb.from('mission_progress').select('mission_id,user_id,value,completed,metric_values,checklist_values').in('user_id',creatorIds):Promise.resolve({data:[],error:null})
   ]);
   const creatorDetails=detailRes.data||[],tasks=tasksRes.data||[];
+  const managerMissions=missionsRes.data||[],managerMissionProgress=missionProgressRes.data||[];
+  if(missionsRes.error||missionProgressRes.error)console.warn('Mis creadores: no se pudieron cargar todas las misiones.',(missionsRes.error||missionProgressRes.error)?.message);
   const avatarMap=new Map(creatorDetails.map(d=>[d.user_id,d.avatar_url]));
   const creatorCard=(c)=>{
     const avatar=avatarMap.get(c.id);
@@ -5580,6 +5585,22 @@ async function managerTpl(){
     return `<div class="item manager-creator-card" data-manager-creator-row="${c.id}" data-search="${esc(`${c.username||''} ${c.full_name||''}`.toLowerCase())}"><button type="button" class="manager-creator-summary" data-manager-creator-toggle="${c.id}"><span class="manager-creator-identity"><span class="manager-creator-avatar">${avatarHtml}</span><span class="manager-creator-name"><b>@${esc(c.username)}</b></span></span><span class="manager-creator-chevron"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></button><div class="manager-creator-actions hidden" data-manager-actions="${c.id}"><button class="secondary manager-action-btn" data-manager-view-creator="${c.id}">👤 Ver perfil</button><button class="secondary manager-action-btn" data-manager-missions="${c.id}">🎯 Misiones</button></div></div>`;
   };
   const creatorRows=(creators||[]).map(creatorCard).join('') || '<div class="item"><p class="muted small" style="margin:0">No tienes creadores asignados actualmente.</p></div>';
+  const managerMissionProgressMap=new Map(managerMissionProgress.map(x=>[x.user_id+':'+x.mission_id,x]));
+  const managerMissionPct=m=>{
+    const x=managerMissionProgressMap.get(m.assigned_to+':'+m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}};
+    const md=m.mission_data||{},metrics=Array.isArray(md.metrics)?md.metrics:[],checklist=Array.isArray(md.checklist)?md.checklist:[],values=x.metric_values||{},checks=x.checklist_values||{};
+    const parts=[...metrics.map((metric,index)=>Number(metric.target)>0?Math.min(100,Math.round(Number(values[metric.id]??(index===0?x.value:0))/Number(metric.target)*100)):0),...checklist.map(item=>checks[item.id]===true?100:0)];
+    if(parts.length)return Math.round(parts.reduce((sum,v)=>sum+v,0)/parts.length);
+    if(m.type==='checkbox')return x.completed?100:0;
+    return Number(m.target)>0?Math.min(100,Math.round(Number(x.value||0)/Number(m.target)*100)):0;
+  };
+  const managerMissionsMarkup=(creators||[]).map(c=>{
+    const assigned=managerMissions.filter(m=>m.assigned_to===c.id);
+    const avg=assigned.length?Math.round(assigned.reduce((sum,m)=>sum+managerMissionPct(m),0)/assigned.length):0;
+    const missionRows=assigned.slice(0,4).map(m=>'<div class="gx-manager-module-mission-row"><div><strong>'+esc(m.title)+'</strong><small>'+esc(m.week_start||'')+' → '+esc(m.week_end||'')+' · '+(m.published?'Publicada':'Oculta')+'</small></div><span>'+managerMissionPct(m)+'%</span></div>').join('');
+    return '<article class="gx-manager-module-creator-missions"><div class="gx-manager-module-creator-head"><div><strong>@'+esc(c.username||'creador')+'</strong><small>'+esc(c.full_name||'')+' · '+assigned.length+' '+(assigned.length===1?'misión':'misiones')+'</small></div><div class="gx-manager-module-creator-actions"><button type="button" class="secondary small" data-manager-open-missions="'+esc(c.id)+'">Gestionar</button><button type="button" class="primary small" data-manager-new-mission="'+esc(c.id)+'">＋ Asignar misión</button></div></div><div class="gx-manager-module-creator-progress"><span style="width:'+avg+'%"></span></div>'+(missionRows||'<p class="muted small">Todavía no tiene misiones asignadas.</p>')+(assigned.length>4?'<small class="muted">Y '+(assigned.length-4)+' más…</small>':'')+'</article>';
+  }).join('')||'<div class="item"><p class="muted small">No tienes creadores asignados.</p></div>';
+
   const taskHtml=tasks.length?tasks.map(t=>`<div class="item manager-task-row ${t.completed?'task-done':''}"><div><b>${esc(t.title)}</b>${t.description?`<div class="muted small" style="margin-top:4px">${esc(t.description)}</div>`:''}<div class="muted small" style="margin-top:6px">Asignada: <b>${formatDateTime(t.assigned_at)}</b>${t.due_at?` · Vence: <b>${formatDateTime(t.due_at)}</b>`:''}${t.completed_at?` · Lista: <b>${formatDateTime(t.completed_at)}</b>`:''}</div></div><div>${t.completed?'<span class="pill ok">✓ Lista</span>':'<button class="primary small" data-complete-manager-task="'+t.id+'">Marcar como lista</button>'}</div></div>`).join(''):'<div class="item"><p class="muted small" style="margin:0">No tienes tareas asignadas.</p></div>';
   const managerUpcomingRes=managerView==='dashboard'?await sb.from('live_trainings').select('id,title,scheduled_at,status,instructor_name,created_by').eq('status','scheduled').order('scheduled_at',{ascending:true}).limit(10):{data:[]};
   const managerUpcoming=(managerUpcomingRes.data||[]).filter(t=>t.scheduled_at && new Date(t.scheduled_at)>=new Date()).slice(0,3);
@@ -5627,12 +5648,21 @@ async function managerTpl(){
   const pageHeader=(title,desc)=>managerView==='training'?'<div class="manager-subpage-header"><div><div class="gx-creator-section-kicker">GRAYXON · ENTRENAMIENTOS EN VIVO</div><h2 class="gx-live-training-hidden-title">Entrenamientos en vivo</h2></div></div>':`<div class="manager-subpage-header"><div><h2>${title}</h2><p class="muted small">${desc}</p></div></div>`;
   let managerContent='';
   if(managerView==='dashboard') managerContent=dashboardMarkup;
-  else if(managerView==='creators') managerContent=`${pageHeader('Mis creadores','Solo aparecen los creadores que actualmente están asignados a ti.')}<section class="card manager-creators-fullpage"><div class="manager-creator-search"><span aria-hidden="true">⌕</span><input id="managerCreatorSearch" type="search" placeholder="Buscar por nombre o usuario…" autocomplete="off"></div><div id="managerCreatorNoResults" class="item hidden"><p class="muted small" style="margin:0">No encontramos un creador con esa búsqueda.</p></div><div class="manager-creators-list" id="managerCreatorsList">${creatorRows}</div></section>`;
+  else if(managerView==='creators'){
+    const tabNav='<nav class="gx-manager-creators-tabs" aria-label="Mis creadores"><button type="button" data-manager-creators-tab="creators" class="'+(managerCreatorsTab==='creators'?'active':'')+'">Creadores</button><button type="button" data-manager-creators-tab="missions" class="'+(managerCreatorsTab==='missions'?'active':'')+'">Misiones <span>'+managerMissions.length+'</span></button><button type="button" data-manager-creators-tab="reports" class="'+(managerCreatorsTab==='reports'?'active':'')+'">Reportes</button></nav>';
+    const creatorsContent='<section class="card manager-creators-fullpage"><div class="manager-creator-search"><span aria-hidden="true">⌕</span><input id="managerCreatorSearch" type="search" placeholder="Buscar por nombre o usuario…" autocomplete="off"></div><div id="managerCreatorNoResults" class="item hidden"><p class="muted small" style="margin:0">No encontramos un creador con esa búsqueda.</p></div><div class="manager-creators-list" id="managerCreatorsList">'+creatorRows+'</div></section>';
+    const missionsContent='<section class="gx-manager-creators-missions-page"><div class="gx-manager-module-intro"><div><h3>Misiones del equipo</h3><p>Consulta las planificaciones asignadas y abre el seguimiento individual de cada creador.</p></div><span class="mission-count">'+managerMissions.length+'</span></div><div class="gx-manager-module-missions-list">'+managerMissionsMarkup+'</div></section>';
+    const reportsContent='<section class="gx-manager-creators-reports-page"><div class="gx-manager-module-intro"><div><h3>Reportes de seguimiento</h3><p>Se reutiliza el módulo de reportes que ya existe en Gestión. No se crea una segunda versión ni se duplican sus datos.</p></div></div><iframe class="gx-manager-reports-frame" src="./grayxon-trabajo.html?tab=reports&embedded=1" title="Reportes existentes de Gestión" loading="lazy"></iframe></section>';
+    managerContent=pageHeader('Mis creadores','Administra tus creadores, sus misiones y los reportes del equipo desde un mismo módulo.')+tabNav+(managerCreatorsTab==='missions'?missionsContent:managerCreatorsTab==='reports'?reportsContent:creatorsContent);
+  }
   else if(managerView==='tasks') managerContent=`${pageHeader('Mis tareas','Consulta las tareas asignadas por administración y las que crees para ti.')}<section class="card manager-tasks-fullpage"><div class="row" style="justify-content:flex-end;margin-bottom:14px"><button type="button" class="primary" id="newPersonalManagerTask">＋ Crear tarea personal</button></div><div class="manager-tasks-list">${taskHtml}</div></section>`;
   else if(managerView==='training') managerContent=`${pageHeader('Entrenamientos en vivo','Consulta y gestiona las sesiones LIVE de la agencia.')}<section class="manager-training-fullpage">${trainingManagement}</section>`;
   else managerContent=dashboardMarkup;
   $('#manager').innerHTML=`<div class="manager-page">${managerContent}${managerAccessSource}</div>`;
   ensureInternalDashboardStyles();
+  $$('[data-manager-creators-tab]').forEach(b=>b.onclick=async()=>{managerCreatorsTab=b.dataset.managerCreatorsTab||'creators';await managerTpl();window.scrollTo(0,0);});
+  $$('[data-manager-open-missions]').forEach(b=>b.onclick=()=>managerMissionsModal(b.dataset.managerOpenMissions));
+  $$('[data-manager-new-mission]').forEach(b=>b.onclick=()=>creatorMissionModal(b.dataset.managerNewMission,null,'manager-missions'));
   $$('[data-manager-view]').forEach(b=>b.onclick=async()=>{if(b.dataset.busy==='1')return;b.dataset.busy='1';const next=b.dataset.managerView;if(next==='announcements'){nav('announcements');return;}if(next==='training'){nav('entrenamientos');return;}managerView=next;await managerTpl();window.scrollTo(0,0);});
   $('#managerCreatorSearch')?.addEventListener('input',e=>{
     const q=(e.target.value||'').trim().toLowerCase();
