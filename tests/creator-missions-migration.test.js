@@ -29,4 +29,6 @@ test('migration extends the existing mailbox without changing file message defau
   assert.match(sql, /add column if not exists body text/);
   assert.match(sql, /related_mission_id uuid/);
   assert.match(sql, /check \(message_type in \('files', 'mission'\)\)/);
+  assert.match(sql, /nueva misión en mi bandeja/);
+  assert.match(sql, /gx_mailbox_notify_recipients_on_send/);
 });
