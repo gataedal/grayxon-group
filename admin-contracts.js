@@ -272,18 +272,17 @@
       if(!partyName||!partyDocument||!body)return alert('Completa el nombre, documento y contenido del contrato.');
       save.disabled=true;
       try{
-        const db=client();
-        const [fresh,signature,invitation]=await Promise.all([
-          db.from('gx_contracts').select('status').eq('id',id).maybeSingle(),
-          db.from('gx_contract_admin_signatures').select('id').eq('contract_id',id).maybeSingle(),
-          db.from('gx_contract_signing_invitations').select('id,status').eq('contract_id',id).in('status',['pending','signed']).limit(1)
-        ]);
-        if(fresh.error)throw fresh.error;if(signature.error)throw signature.error;if(invitation.error)throw invitation.error;
-        if(!fresh.data||fresh.data.status!=='generated'||signature.data||(invitation.data||[]).length)throw new Error('El contrato ya inició el proceso de firma y quedó bloqueado para edición.');
-        const variables={...(c.variables||{}),NOMBRE_COMPLETO:partyName,DOCUMENTO:partyDocument,DOMICILIO_COMPLETO:String(fd.get('party_address')||'').trim()};
-        const payload={party_name:partyName,party_document:partyDocument,party_email:String(fd.get('party_email')||'').trim()||null,party_address:String(fd.get('party_address')||'').trim()||null,rendered_body:body,variables,updated_at:new Date().toISOString()};
-        const {data,error}=await db.from('gx_contracts').update(payload).eq('id',id).eq('status','generated').select('id').maybeSingle();
-        if(error)throw error;if(!data)throw new Error('No se guardaron los cambios. El contrato pudo cambiar de estado.');
+        const {data,error}=await client().functions.invoke('grayxon-sign-edit',{body:{
+          contract_id:id,
+          party_name:partyName,
+          party_document:partyDocument,
+          party_email:String(fd.get('party_email')||'').trim(),
+          party_address:String(fd.get('party_address')||'').trim(),
+          rendered_body:body
+        }});
+        if(error)throw error;
+        if(data?.error)throw new Error(data.error);
+        if(!data?.ok)throw new Error('El servidor no confirmó el guardado.');
         close();await refresh();
         const updated=contracts.find(item=>item.id===id);if(updated)showContractPreview(updated);
       }catch(error){alert('No fue posible guardar los cambios: '+(error.message||'Error desconocido'));}
