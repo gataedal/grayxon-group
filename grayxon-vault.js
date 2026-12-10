@@ -376,6 +376,9 @@
     const page = ensureModal();
     document.querySelectorAll("main.wrap > .page").forEach(section => { if (section !== page) section.classList.add("hidden"); });
     page.classList.remove("hidden");
+    page.hidden = false;
+    page.removeAttribute("aria-hidden");
+    page.style.removeProperty("display");
     window.scrollTo({ top: 0, behavior: "instant" });
     pin = "";
     const body = root.querySelector("#gxVaultBody");
