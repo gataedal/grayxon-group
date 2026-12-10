@@ -6954,7 +6954,7 @@ async function teamManagerModal(existing=null){
         const chosen=selectedManager();
         if(!chosen?.id||!chosen.user_id){throw new Error('Selecciona un manager con acceso al portal.');}
         const chosenProfile=managerProfiles.get(chosen.user_id);
-        if(chosen.active!==true||chosenProfile?.role!=='manager'||chosenProfile.active!==true){
+        if(chosen.id!==existing.manager_id&&(chosen.active!==true||chosenProfile?.role!=='manager'||chosenProfile.active!==true)){
           throw new Error('Solo puedes asignar managers con perfil y acceso activos.');
         }
         const oldManagerId=existing.manager_id;
