@@ -17,12 +17,20 @@ begin
   if auth.uid() is null or not public.is_admin() then
     raise exception 'Solo un administrador activo puede anular contratos.' using errcode = '42501';
   end if;
-  -- Same invitation -> contract lock order as gx_commit_signed_contract.
+  -- Discover the active invitation, then follow the same advisory -> OTP -> invitation
+  -- lock order used by the OTP RPCs to avoid deadlocks with concurrent verification/resends.
   select id into v_invitation_id from public.gx_contract_signing_invitations
    where contract_id = p_contract_id and status = 'pending'
-   order by created_at desc limit 1 for update;
+   order by created_at desc limit 1;
   if v_invitation_id is null then
     raise exception 'No existe una invitación pendiente para este contrato.' using errcode = 'P0002';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_invitation_id::text, 0));
+  perform 1 from public.gx_contract_signing_otps where invitation_id = v_invitation_id for update;
+  perform 1 from public.gx_contract_signing_invitations
+   where id = v_invitation_id and contract_id = p_contract_id and status = 'pending' for update;
+  if not found then
+    raise exception 'La invitación ya no está pendiente.' using errcode = 'P0002';
   end if;
   select * into v_contract from public.gx_contracts where id = p_contract_id for update;
   if not found then raise exception 'El contrato no existe.' using errcode = 'P0002'; end if;
