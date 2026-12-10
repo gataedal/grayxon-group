@@ -2642,7 +2642,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
     safe(sb.from('lessons').select('id').eq('published',true),[]),
     safe(sb.from('lesson_progress').select('lesson_id').eq('user_id',uid),[]),
     safe(sb.from('missions').select('id,type,target,week_start,week_end,assigned_to').eq('published',true).eq('assigned_to',uid).order('week_start',{ascending:false}),[]),
-    safe(sb.from('mission_progress').select('mission_id,value,completed').eq('user_id',uid),[])
+    safe(sb.from('mission_progress').select('mission_id,value,completed,metric_values,checklist_values').eq('user_id',uid),[])
   ]);
 
   // Si el usuario ya navegó a otra pantalla, este render atrasado no debe tocarla.
@@ -2978,7 +2978,7 @@ async function missionsTpl() {
   // Esto garantiza que cada nueva misión tenga su propio progreso 0% hasta que
   // el creador la guarde, incluso cuando ya haya completado misiones anteriores.
   const { data: ms, error } = await sb.from('missions')
-    .select('id,title,description,type,target,week_start,week_end,assigned_to,published,link_url,created_at')
+    .select('id,title,description,type,target,week_start,week_end,assigned_to,published,link_url,created_at,mission_group_id,mission_data')
     .eq('published', true)
     .eq('assigned_to', session.user.id)
     .order('week_start',{ascending:false}).order('created_at',{ascending:false});
@@ -2995,15 +2995,28 @@ async function missionsTpl() {
   }
   gxMissionsRefreshUnreadBadge().catch(()=>{});
   const today = new Date().toISOString().slice(0,10);
-  const { data: ps } = await sb.from('mission_progress').select('mission_id,value,completed').eq('user_id', session.user.id);
+  const { data: ps } = await sb.from('mission_progress').select('mission_id,value,completed,metric_values,checklist_values').eq('user_id', session.user.id);
   const progress = new Map((ps || []).map(x => [x.mission_id, x]));
   const fmt = n => Number(n||0).toLocaleString('es-CO');
-  const pct = m => { const p=progress.get(m.id); if(!p)return 0; if(m.type==='checkbox')return p.completed?100:0; return m.target>0?Math.min(100,Math.round(Number(p.value||0)/Number(m.target)*100)):0; };
+  const pct = m => {
+    const p=progress.get(m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}};
+    const md=m.mission_data&&typeof m.mission_data==='object'?m.mission_data:{};
+    const metrics=Array.isArray(md.metrics)?md.metrics:[];
+    const checklist=Array.isArray(md.checklist)?md.checklist:[];
+    const metricValues=p.metric_values||{},checklistValues=p.checklist_values||{};
+    const parts=[
+      ...metrics.map((metric,index)=>Number(metric.target)>0?Math.min(100,Math.round(Number(metricValues[metric.id]??(index===0?p.value:0)||0)/Number(metric.target)*100)):0),
+      ...checklist.map(item=>checklistValues[item.id]===true?100:0)
+    ];
+    if(parts.length)return Math.round(parts.reduce((sum,value)=>sum+value,0)/parts.length);
+    if(m.type==='checkbox')return p.completed?100:0;
+    return m.target>0?Math.min(100,Math.round(Number(p.value||0)/Number(m.target)*100)):0;
+  };
   const dateLabel = d => d ? new Date(d+'T12:00:00').toLocaleDateString('es-CO',{day:'2-digit',month:'short'}) : '—';
   const weekKey = m => `${m.week_start||'sin-inicio'}__${m.week_end||'sin-fin'}`;
   const weekLabel = (start,end) => start || end ? `${dateLabel(start)}${end ? ' · '+dateLabel(end) : ''}` : 'Sin semana definida';
   const isCurrentWeek = (start,end) => (!start || start<=today) && (!end || end>=today);
-  const isFinished = m => { const p = progress.get(m.id); return !!p?.completed || (!!m.week_end && m.week_end < today); };
+  const isFinished = m => { const p = progress.get(m.id); return !!p?.completed || pct(m)>=100 || (!!m.week_end && m.week_end < today); };
   const visible = (ms || []).filter(m => m.assigned_to === session.user.id);
   const assignedMissions = visible.filter(m => !isFinished(m));
   const completedMissions = visible.filter(m => isFinished(m));
@@ -3054,7 +3067,7 @@ async function missionsTpl() {
   const assignedGroups = groupByWeek(assignedMissions);
   const completedGroups = groupByWeek(completedMissions);
   const currentWeekItems = visible.filter(m => isCurrentWeek(m.week_start, m.week_end));
-  const currentWeekComplete = currentWeekItems.length > 0 && currentWeekItems.every(m => progress.get(m.id)?.completed === true);
+  const currentWeekComplete = currentWeekItems.length > 0 && currentWeekItems.every(m => pct(m)>=100);
   const congratulations = currentWeekComplete ? `<div class="card mission-congrats"><div style="font-size:34px">🎉</div><div><h3 style="margin:0 0 5px">¡Felicidades!</h3><p class="muted" style="margin:0">Has completado todas las misiones para esta semana. 🖤</p></div></div>` : '';
   const section = (title,icon,groups,type,emptyText) => `<section class="mission-section"><div class="mission-section-head"><div><div class="eyebrow">${icon} ${title.toUpperCase()}</div><p class="muted small">${type==='assigned'?'Abre una semana para ver todas sus misiones y completar tus objetivos.':'Abre una semana para consultar las misiones que completaste o cuya semana ya terminó.'}</p></div><span class="mission-count">${groups.length}</span></div><div class="mission-weeks-list">${groupDetails(groups,type) || `<div class="card mission-empty compact"><h3>${emptyText}</h3><p class="muted small">${type==='assigned'?'Cuando Grayxon te asigne nuevas misiones aparecerán aquí.':'Cuando completes misiones o termine una semana, aparecerán aquí.'}</p></div>`}</div></section>`;
 
@@ -3078,23 +3091,50 @@ async function missionsTpl() {
       return match?match[1]:null;
     };
     const creatorMissionCard=(m,historical=false)=>{
-      const p=progress.get(m.id)||{value:0,completed:false};
+      const p=progress.get(m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}};
+      const md=m.mission_data&&typeof m.mission_data==='object'?m.mission_data:{};
+      const metrics=Array.isArray(md.metrics)?md.metrics:[];
+      const checklist=Array.isArray(md.checklist)?md.checklist:[];
+      const metricValues=p.metric_values||{},checklistValues=p.checklist_values||{};
       const value=pct(m);
       const expired=!!m.week_end&&m.week_end<today&&value<100;
-      const submitted=!!p.completed;
-      const statusText=submitted?'✓ Registrada por Grayxon':expired?'Semana finalizada':'En seguimiento por Grayxon';
+      const submitted=!!p.completed||value>=100;
+      const statusText=submitted?'✓ Objetivos completados':expired?'Periodo finalizado':'En seguimiento por Grayxon';
       const statusClass=submitted?'':expired?'expired':'mission-following';
       const blocks=descriptionBlocks(m.description);
-      const totalDiamonds=metric(m.description,'Diamantes\\s+totales');
-      const agencyDays=metric(m.description,'Días\\s+en\\s+la\\s+agencia');
-      const graduationDays=metric(m.description,'Para\\s+graduarte');
-      const missingDiamonds=metric(m.description,'Diamantes\\s+faltantes');
-      const stats=(totalDiamonds||missingDiamonds||agencyDays||graduationDays)?'<div class="gx-mission-metrics">'+(totalDiamonds?'<div class="gx-mission-metric"><span>💎 Diamantes totales</span><strong>'+esc(totalDiamonds)+'</strong></div>':'')+(missingDiamonds?'<div class="gx-mission-metric"><span>💎 Diamantes faltantes</span><strong>'+esc(missingDiamonds)+'</strong></div>':'')+(agencyDays?'<div class="gx-mission-metric"><span>📆 Días en la agencia</span><strong>'+esc(agencyDays)+'</strong></div>':'')+(graduationDays?'<div class="gx-mission-metric"><span>🎓 Días para graduarte</span><strong>'+esc(graduationDays)+'</strong></div>':'')+'</div>':'';
-      const target=m.type!=='checkbox'&&Number(m.target)>0?'<div class="gx-mission-target">💎 Objetivo: <strong>'+fmt(m.target)+' diamantes</strong></div>':'';
-      const detail=blocks.length?'<details class="gx-mission-details"><summary><span>Ver detalles de la misión</span><span class="gx-mission-details-hint">Más información⌄</span></summary><div class="gx-mission-detail-list">'+blocks.map(item=>'<div class="gx-mission-detail-item"><strong><span>'+item.icon+'</span>'+esc(item.label)+'</strong><p>'+esc(item.body)+'</p></div>').join('')+'</div></details>':'';
+      const dateMs=d=>d?new Date(d+'T12:00:00').getTime():null;
+      const dayMs=86400000;
+      const startMs=dateMs(m.week_start),endMs=dateMs(m.week_end),todayMs=dateMs(today);
+      const totalDays=startMs!==null&&endMs!==null?Math.max(1,Math.floor((endMs-startMs)/dayMs)+1):1;
+      const elapsedDays=startMs!==null?Math.max(1,Math.min(totalDays,Math.floor((todayMs-startMs)/dayMs)+1)):1;
+      const remainingDays=endMs!==null&&endMs>=todayMs?Math.max(0,Math.floor((endMs-todayMs)/dayMs)+1):0;
+      const metricMarkup=metrics.map((metric,index)=>{
+        const current=Math.max(0,Number(metricValues[metric.id]??(index===0?p.value:0))||0);
+        const target=Math.max(0,Number(metric.target)||0);
+        const remaining=Math.max(0,target-current);
+        const daily=Math.max(0,Number(metric.daily_target)||Math.ceil(target/totalDays));
+        const actualAverage=current/elapsedDays;
+        const neededAverage=remainingDays?Math.ceil(remaining/remainingDays):remaining;
+        const percent=target?Math.min(100,Math.round(current/target*100)):0;
+        return '<div class="gx-mission-metric gx-mission-metric-expanded"><div class="gx-mission-metric-top"><span>💎 '+esc(metric.label||'Meta')+'</span><strong>'+percent+'%</strong></div><div class="gx-mission-metric-progress"><span style="width:'+percent+'%"></span></div><strong class="gx-mission-metric-value">'+fmt(current)+' / '+fmt(target)+' '+esc(metric.unit||'unidades')+'</strong><div class="gx-mission-metric-facts"><span>Meta diaria: <b>'+fmt(daily)+'</b></span><span>Pendiente: <b>'+fmt(remaining)+'</b></span><span>Días restantes: <b>'+remainingDays+'</b></span><span>Promedio real: <b>'+actualAverage.toLocaleString('es-CO',{maximumFractionDigits:1})+'</b></span><span>Necesario desde hoy: <b>'+fmt(neededAverage)+'/día</b></span></div></div>';
+      }).join('');
+      const checklistMarkup=checklist.length?'<div class="gx-mission-detail-item"><strong>☑ Actividades por completar</strong><div class="gx-mission-checklist">'+checklist.map(item=>{
+        const checked=checklistValues[item.id]===true;
+        return '<label class="gx-mission-check-item"><input type="checkbox" data-mission-checklist-toggle="'+esc(m.id)+'" data-checklist-id="'+esc(item.id)+'" '+(checked?'checked':'')+'><span class="'+(checked?'is-complete':'')+'">'+esc(item.title)+'</span></label>';
+      }).join('')+'</div></div>':'';
+      const textBlock=(icon,label,items)=>Array.isArray(items)&&items.length?'<div class="gx-mission-detail-item"><strong>'+icon+' '+label+'</strong><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
+      const battleBlock=(items,label,icon)=>Array.isArray(items)&&items.length?'<div class="gx-mission-detail-item"><strong>'+icon+' '+label+'</strong><div class="gx-mission-battles">'+items.map(b=>{
+        const when=b.mode==='random'?'Al azar durante el LIVE':(b.date&&b.time?new Date(b.date+'T'+b.time+':00-05:00').toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'}):'Fecha por confirmar');
+        const opponent=b.opponent_username?'<a href="https://www.tiktok.com/@'+encodeURIComponent(String(b.opponent_username).replace(/^@/,''))+'" target="_blank" rel="noopener noreferrer">@'+esc(String(b.opponent_username).replace(/^@/,''))+'</a>':'Por definir';
+        return '<div class="gx-mission-battle"><strong>'+esc(when)+'</strong><span>Reto: '+esc(b.challenge||'Sin reto')+'</span><span>Rondas: '+fmt(b.rounds||3)+' · Potenciadores: '+(b.boosters?'Sí':'No')+'</span><span>Contrincante: '+opponent+'</span></div>';
+      }).join('')+'</div></div>':'';
+      const structuredDetails=!!(metricMarkup||checklistMarkup||md.strategies?.length||md.activators?.length||md.official_battles?.length||md.friendly_battles?.length||md.other_instructions);
+      const legacyBlocks=structuredDetails?[]:blocks;
+      const details=structuredDetails||legacyBlocks.length?'<details class="gx-mission-details"><summary><span>Ver detalles de la misión</span><span class="gx-mission-details-hint">Más información⌄</span></summary><div class="gx-mission-detail-list">'+(metricMarkup?'<div class="gx-mission-detail-item"><strong>🎯 Metas y seguimiento</strong><div class="gx-mission-metrics">'+metricMarkup+'</div></div>':'')+checklistMarkup+textBlock('🧭','Estrategias',md.strategies)+textBlock('🎭','Activadores y dinámicas',md.activators)+battleBlock(md.official_battles,'Batallas oficiales','⚔️')+battleBlock(md.friendly_battles,'Batallas amistosas','🤝')+(md.other_instructions?'<div class="gx-mission-detail-item"><strong>📝 Otras instrucciones</strong><p>'+esc(md.other_instructions)+'</p></div>':'')+legacyBlocks.map(item=>'<div class="gx-mission-detail-item"><strong><span>'+item.icon+'</span>'+esc(item.label)+'</strong><p>'+esc(item.body)+'</p></div>').join('')+'</div></details>':'';
+      const legacyTarget=!metrics.length&&m.type!=='checkbox'&&Number(m.target)>0?'<div class="gx-mission-target">💎 Objetivo: <strong>'+fmt(m.target)+' unidades</strong></div>':'';
       return '<article class="mission-card gx-mission-card '+(submitted?'mission-complete':'')+' '+(expired?'mission-expired':'')+'" data-mission-card-id="'+esc(m.id)+'">'+
-        '<div class="gx-mission-card-head"><div class="gx-mission-card-icon">'+(value>=100?'✓':'🎯')+'</div><div class="gx-mission-card-copy"><strong>'+esc(m.title)+'</strong><div class="gx-mission-card-meta"><span>📅 '+esc(weekLabel(m.week_start,m.week_end))+'</span>'+(expired?'<span>Semana finalizada</span>':'')+'</div>'+(unreadMissionIds.has(m.id)?'<span class="mission-new-badge">🔔 Nueva misión</span>':'')+'</div><div class="gx-mission-card-percent">'+value+'%</div></div>'+
-        '<div class="gx-mission-progress"><span style="width:'+value+'%"></span></div>'+target+stats+detail+
+        '<div class="gx-mission-card-head"><div class="gx-mission-card-icon">'+(value>=100?'✓':'🎯')+'</div><div class="gx-mission-card-copy"><strong>'+esc(m.title)+'</strong><div class="gx-mission-card-meta"><span>📅 '+esc(weekLabel(m.week_start,m.week_end))+'</span>'+(expired?'<span>Periodo finalizado</span>':'')+'</div>'+(unreadMissionIds.has(m.id)?'<span class="mission-new-badge">🔔 Nueva misión</span>':'')+'</div><div class="gx-mission-card-percent">'+value+'%</div></div>'+
+        '<div class="gx-mission-progress"><span style="width:'+value+'%"></span></div>'+legacyTarget+details+
         '<div class="gx-mission-card-footer">'+(m.link_url?'<a class="mission-link" href="'+esc(m.link_url)+'" target="_blank" rel="noopener noreferrer">🔗 Abrir recurso</a>':'')+'<span class="mission-status-pill '+statusClass+'">'+statusText+'</span></div></article>';
     };
     const creatorWeekCard=(g,type)=>{
@@ -5633,7 +5673,7 @@ async function managerMissionsModal(id){
   const [{data:p},{data:missions},{data:progress}]=await Promise.all([
     sb.from('profiles').select('id,username,full_name,active').eq('id',id).single(),
     sb.from('missions').select('id,title,description,type,target,week_start,week_end,published,link_url,created_at').eq('assigned_to',id).order('week_start',{ascending:false}).order('created_at',{ascending:false}),
-    sb.from('mission_progress').select('mission_id,value,completed').eq('user_id',id)
+    sb.from('mission_progress').select('mission_id,value,completed,metric_values,checklist_values').eq('user_id',id)
   ]);
   if(!p)return toast('No se encontró el creador.');
 
@@ -7020,8 +7060,8 @@ async function adminProfileModal(id, reuseModal=null){
     sb.from('profile_details').select('*').eq('user_id',id).maybeSingle(),
     sb.from('payment_methods').select('*').eq('user_id',id).order('is_primary',{ascending:false}).limit(1).maybeSingle(),
     sb.from('profiles').select('id,username,full_name,active,team_id,manager_id').eq('id',id).single(),
-    sb.from('missions').select('id,title,description,type,target,week_start,week_end,assigned_to,published,link_url,created_at').eq('assigned_to',id).order('week_start',{ascending:false}).order('created_at',{ascending:false}),
-    sb.from('mission_progress').select('mission_id,value,completed').eq('user_id',id)
+    sb.from('missions').select('id,title,description,type,target,week_start,week_end,assigned_to,published,link_url,created_at,mission_group_id,mission_data').eq('assigned_to',id).order('week_start',{ascending:false}).order('created_at',{ascending:false}),
+    sb.from('mission_progress').select('mission_id,value,completed,metric_values,checklist_values').eq('user_id',id)
   ]);
   if(pr) return toast(pr.message);
   if(me) return toast(me.message);
