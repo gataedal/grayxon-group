@@ -2980,17 +2980,18 @@ async function missionsTpl() {
   // el creador la guarde, incluso cuando ya haya completado misiones anteriores.
   const { data: ms, error } = await sb.from('missions')
     .select('id,title,description,type,target,week_start,week_end,assigned_to,published,link_url,created_at,mission_group_id,mission_data')
-    .eq('published', true)
     .eq('assigned_to', session.user.id)
     .order('week_start',{ascending:false}).order('created_at',{ascending:false});
   if (error) { $('#missions').innerHTML = `<div class="card"><h2>Tus misiones</h2><div class="error">${esc(error.message)}</div></div>`; return; }
+  const requestedMissionId=pendingNotificationTarget?.type==='missions'?pendingNotificationTarget.missionId:null;
+  const visibleMs=(ms||[]).filter(m=>m.published!==false||m.id===requestedMissionId);
   const unreadMissionIds=new Set();
-  if(profile?.role==='creator'&&(ms||[]).length){
-    const readQuery=await sb.from('mission_reads').select('mission_id').eq('user_id',session.user.id).in('mission_id',ms.map(m=>m.id));
+  if(profile?.role==='creator'&&visibleMs.length){
+    const readQuery=await sb.from('mission_reads').select('mission_id').eq('user_id',session.user.id).in('mission_id',visibleMs.map(m=>m.id));
     if(readQuery.error)console.warn('Misiones: no se pudieron consultar lecturas',readQuery.error.message);
     const readIds=new Set((readQuery.data||[]).map(r=>r.mission_id));
-    (ms||[]).forEach(m=>{if(!readIds.has(m.id))unreadMissionIds.add(m.id);});
-    const receipts=(ms||[]).map(m=>({user_id:session.user.id,mission_id:m.id,read_at:new Date().toISOString()}));
+    visibleMs.forEach(m=>{if(!readIds.has(m.id))unreadMissionIds.add(m.id);});
+    const receipts=visibleMs.map(m=>({user_id:session.user.id,mission_id:m.id,read_at:new Date().toISOString()}));
     const readResult=await sb.from('mission_reads').upsert(receipts,{onConflict:'user_id,mission_id'});
     if(readResult.error)console.warn('Misiones: no se pudieron marcar como vistas',readResult.error.message);
   }
@@ -3004,10 +3005,10 @@ async function missionsTpl() {
   const weekKey = m => `${m.week_start||'sin-inicio'}__${m.week_end||'sin-fin'}`;
   const weekLabel = (start,end) => start || end ? `${dateLabel(start)}${end ? ' · '+dateLabel(end) : ''}` : 'Sin semana definida';
   const isCurrentWeek = (start,end) => (!start || start<=today) && (!end || end>=today);
-  const isFinished = m => { const p = progress.get(m.id); return !!p?.completed || pct(m)>=100 || (!!m.week_end && m.week_end < today); };
-  const visible = (ms || []).filter(m => m.assigned_to === session.user.id);
-  const assignedMissions = visible.filter(m => !isFinished(m));
-  const completedMissions = visible.filter(m => isFinished(m));
+  const isFinished = m => { const p = progress.get(m.id); return m.published===false || !!p?.completed || pct(m)>=100 || (!!m.week_end && m.week_end < today); };
+  const visible = visibleMs.filter(m => m.assigned_to === session.user.id);
+  const assignedMissions = visible.filter(m => m.published!==false && !isFinished(m));
+  const completedMissions = visible.filter(m => m.published===false || isFinished(m));
 
   const missionCard = (m, historical=false) => {
     const p=progress.get(m.id)||{value:0,completed:false};
@@ -3054,7 +3055,7 @@ async function missionsTpl() {
 
   const assignedGroups = groupByWeek(assignedMissions);
   const completedGroups = groupByWeek(completedMissions);
-  const currentWeekItems = visible.filter(m => isCurrentWeek(m.week_start, m.week_end));
+  const currentWeekItems = visible.filter(m => m.published!==false && isCurrentWeek(m.week_start, m.week_end));
   const currentWeekComplete = currentWeekItems.length > 0 && currentWeekItems.every(m => pct(m)>=100);
   const congratulations = currentWeekComplete ? `<div class="card mission-congrats"><div style="font-size:34px">🎉</div><div><h3 style="margin:0 0 5px">¡Felicidades!</h3><p class="muted" style="margin:0">Has completado todas las misiones para esta semana. 🖤</p></div></div>` : '';
   const section = (title,icon,groups,type,emptyText) => `<section class="mission-section"><div class="mission-section-head"><div><div class="eyebrow">${icon} ${title.toUpperCase()}</div><p class="muted small">${type==='assigned'?'Abre una semana para ver todas sus misiones y completar tus objetivos.':'Abre una semana para consultar las misiones que completaste o cuya semana ya terminó.'}</p></div><span class="mission-count">${groups.length}</span></div><div class="mission-weeks-list">${groupDetails(groups,type) || `<div class="card mission-empty compact"><h3>${emptyText}</h3><p class="muted small">${type==='assigned'?'Cuando Grayxon te asigne nuevas misiones aparecerán aquí.':'Cuando completes misiones o termine una semana, aparecerán aquí.'}</p></div>`}</div></section>`;
@@ -3087,8 +3088,9 @@ async function missionsTpl() {
       const value=pct(m);
       const expired=!!m.week_end&&m.week_end<today&&value<100;
       const submitted=!!p.completed||value>=100;
-      const statusText=submitted?'✓ Objetivos completados':expired?'Periodo finalizado':'En seguimiento por Grayxon';
-      const statusClass=submitted?'':expired?'expired':'mission-following';
+      const archived=m.published===false;
+      const statusText=archived?'Archivada por Grayxon':submitted?'✓ Objetivos completados':expired?'Periodo finalizado':'En seguimiento por Grayxon';
+      const statusClass=archived||expired?'expired':submitted?'':'mission-following';
       const blocks=descriptionBlocks(m.description);
       const metricMarkup=metrics.map((metric,index)=>{
         const summary=window.GXMissionCalculations.metricSummary(metric,p,m.week_start,m.week_end,today,index);
