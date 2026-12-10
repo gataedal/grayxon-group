@@ -10172,6 +10172,11 @@ function gxEventsDashboardCardMarkup(variant){
   if(variant==='admin')return `<button type="button" class="admin-dashboard-card gx-events-dashboard-card" data-gx-open-events><span class="admin-dashboard-card-icon">🎉</span><span class="admin-dashboard-card-copy"><strong>Eventos Matrix</strong><small>Administra eventos, misiones, premios y ranking.</small><span class="gx-ann-unread-badge hidden" data-gx-event-unread-badge aria-live="polite"><b>0</b> publicaciones sin leer</span></span><span class="admin-dashboard-card-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></button>`;
   return `<button type="button" class="space-card card gx-events-dashboard-card" data-gx-open-events><span class="space-card-icon">🎉</span><div class="space-card-main"><div class="space-card-top"><strong>Eventos Grayxon</strong><span><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></div><p>Consulta eventos, misiones y clasificación.</p><div class="space-progress"><span style="width:100%"></span></div><span class="gx-ann-unread-badge hidden" data-gx-event-unread-badge><b>0</b> pendientes por revisar</span></div><span class="space-card-arrow"><svg class="gx-chevron-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></span></button>`;
 }
+function gxHandleCreatorAgendaRealtimeChange(){
+  if(profile?.role!=='creator'||current!=='space')return;
+  gxScheduleCreatorAgendaRealtimeRefresh();
+  if(!document.getElementById('gxCreatorUpcomingActivities'))refreshLiveTrainingCard().catch(error=>console.warn('Creator LIVE card refresh failed:',error));
+}
 function ensureEventsGlobalRealtime(){
   const uid=session?.user?.id;
   if(!uid)return;
@@ -10183,7 +10188,7 @@ function ensureEventsGlobalRealtime(){
       const changed=payload?.new?.id||payload?.old?.id;
       if(payload?.eventType==='DELETE'&&changed)gxEventsCache=gxEventsCache.filter(ev=>ev.id!==changed);
       else if(payload?.new?.id){const index=gxEventsCache.findIndex(ev=>ev.id===payload.new.id);if(index>=0)gxEventsCache[index]=payload.new;else gxEventsCache.push(payload.new);}
-      if(profile?.role==='creator'&&current==='space')gxScheduleCreatorAgendaRealtimeRefresh();
+      gxHandleCreatorAgendaRealtimeChange();
       if(current==='events'){
         if(gxEventsSelectedId){
           const eventId=gxEventsSelectedId;
@@ -10191,6 +10196,13 @@ function ensureEventsGlobalRealtime(){
         }else gxEventsPage().catch(e=>console.warn('Listado de eventos Realtime:',e));
       }
     })
+    .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'gx_event_matches'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'gx_event_participants'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'missions'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'gx_tasks'},gxHandleCreatorAgendaRealtimeChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'profile_details'},gxHandleCreatorAgendaRealtimeChange)
     .subscribe(state=>{if(state==='CHANNEL_ERROR'||state==='TIMED_OUT')console.warn('Eventos Realtime global:',state);});
 }
 
