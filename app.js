@@ -2641,7 +2641,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
     safe(sb.from('payment_methods').select('*').eq('user_id',uid).order('is_primary',{ascending:false}).limit(1).maybeSingle(),paymentMethod),
     safe(sb.from('lessons').select('id').eq('published',true),[]),
     safe(sb.from('lesson_progress').select('lesson_id').eq('user_id',uid),[]),
-    safe(sb.from('missions').select('id,type,target,week_start,week_end,assigned_to').eq('published',true).eq('assigned_to',uid).order('week_start',{ascending:false}),[]),
+    safe(sb.from('missions').select('id,type,target,week_start,week_end,assigned_to,mission_data').eq('published',true).eq('assigned_to',uid).order('week_start',{ascending:false}),[]),
     safe(sb.from('mission_progress').select('mission_id,value,completed,metric_values,checklist_values').eq('user_id',uid),[])
   ]);
 
@@ -2663,7 +2663,7 @@ async function creatorDashboardTpl(expectedNav = navGeneration){
   const today=new Date().toISOString().slice(0,10);
   const mp=new Map((missionProgress||[]).map(x=>[x.mission_id,x]));
   const visibleMissions=(missions||[]).filter(m=>(!m.week_start||m.week_start<=today)&&(!m.week_end||m.week_end>=today)&&m.assigned_to===uid);
-  const missionPct=m=>{const x=mp.get(m.id);if(!x)return 0;if(m.type==='checkbox')return x.completed?100:0;const target=Number(m.target||0);return target>0?Math.min(100,Math.round(Number(x.value||0)/target*100)):0;};
+  const missionPct=m=>{const x=mp.get(m.id)||{value:0,completed:false,metric_values:{},checklist_values:{}};const md=m.mission_data||{},metrics=Array.isArray(md.metrics)?md.metrics:[],checklist=Array.isArray(md.checklist)?md.checklist:[],values=x.metric_values||{},checks=x.checklist_values||{};const parts=[...metrics.map((metric,index)=>Number(metric.target)>0?Math.min(100,Math.round(Number(values[metric.id]??(index===0?x.value:0))/Number(metric.target)*100)):0),...checklist.map(item=>checks[item.id]===true?100:0)];if(parts.length)return Math.round(parts.reduce((sum,v)=>sum+v,0)/parts.length);if(m.type==='checkbox')return x.completed?100:0;const target=Number(m.target||0);return target>0?Math.min(100,Math.round(Number(x.value||0)/target*100)):0;};
   const hasActiveMissions=visibleMissions.length>0;
   const missionCompletion=hasActiveMissions?Math.round(visibleMissions.reduce((sum,m)=>sum+missionPct(m),0)/visibleMissions.length):null;
   const missionCompletionLabel=hasActiveMissions?`${missionCompletion}%`:'—';
