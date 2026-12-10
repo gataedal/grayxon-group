@@ -55,3 +55,8 @@ test('Mis creadores reuses the existing Gestión reports page instead of duplica
   assert.match(app, /gxHandleCreatorAgendaRealtimeChange/);
   assert.match(portal, /grayxon-mission-calculations\.js/);
 });
+
+
+test('the existing manager mission form closes its header before rendering recipient controls', () => {
+  assert.match(app, /id="cancelCreatorMission">Cerrar<\\/button><\\/div>'\\+creatorPicker\\+'<div id="missionBatchList">/);
+});
