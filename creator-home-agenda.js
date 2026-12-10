@@ -36,7 +36,7 @@ function ensureAgendaSection(){
  return section;
 }
 let agendaRequest=null,agendaLoadedAt=new Map(),agendaRefreshQueued=false,agendaDirty=new Set();
-const AGENDA_CACHE_TTL=45000;
+const AGENDA_CACHE_TTL=300000;
 
 function readAgendaCache(uid){
  try{const raw=localStorage.getItem('gx_creator_agenda_'+uid);if(!raw)return null;const saved=JSON.parse(raw);if(!saved||!Array.isArray(saved.items))return null;const items=saved.items.map(x=>({...x,date:dateOf(x.date)})).filter(x=>x.date);items.savedAt=Number(saved.savedAt)||0;return items;}
@@ -67,7 +67,7 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
  const cacheAge=cached?Math.max(0,Date.now()-(cached.savedAt||0)):Infinity;
  if(cached)renderUpcoming(host,cached);
  const needsRefresh=agendaDirty.has(uid)||forceRefresh;
- const cacheFresh=!!cached&&cached.length>0&&cacheAge<AGENDA_CACHE_TTL;
+ const cacheFresh=!!cached&&cacheAge<AGENDA_CACHE_TTL;
  if(cacheFresh&&!needsRefresh)return;
  if(agendaRequest){if(forceRefresh)agendaRefreshQueued=true;return agendaRequest;}
  if(!cached||!cached.length)host.innerHTML='<div class="gx-home-agenda-empty" aria-live="polite">Cargando próximas actividades…</div>';
@@ -146,61 +146,24 @@ async function loadUpcomingActivities(forceRefresh=false,silentRefresh=false){
 }
 window.loadCreatorDashboardEventHighlights=loadUpcomingActivities;
 window.loadCreatorDashboardTrainingHighlight=loadUpcomingActivities;
-function refreshAgenda(forceRefresh=false){if(!isCreatorDashboardContext())return;document.body.classList.add('grayxon-creator-session');if(session?.user?.id&&profile?.role==='creator')bindAgendaRealtime();const section=ensureAgendaSection();if(section&&current==='space'&&session?.user?.id&&isCreatorDashboardContext())loadUpcomingActivities(forceRefresh).catch(()=>{});}
-let agendaRealtimeUserId=null,agendaRealtimeRetryTimer=null,agendaFallbackTimer=null;
-function bindAgendaRealtime(){
- const uid=session?.user?.id;
- if(!uid||!sb?.channel)return;
- // La suscripción debe crearse después de autenticar al usuario. La versión
- // anterior se inicializaba al cargar el HTML, antes del login, y podía quedar
- // conectada sin el JWT del creador.
- if(window.__gxCreatorHomeAgendaRealtime&&agendaRealtimeUserId===uid)return;
- if(window.__gxCreatorHomeAgendaRealtime){
-  try{sb.removeChannel(window.__gxCreatorHomeAgendaRealtime);}catch(_){}
-  window.__gxCreatorHomeAgendaRealtime=null;
- }
- if(agendaRealtimeRetryTimer){clearTimeout(agendaRealtimeRetryTimer);agendaRealtimeRetryTimer=null;}
- agendaRealtimeUserId=uid;
- const invalidate=()=>{const activeUid=session?.user?.id;if(!activeUid)return;agendaDirty.add(activeUid);agendaLoadedAt.delete(activeUid);if(current==='space'&&profile?.role==='creator')loadUpcomingActivities(true,true).catch(()=>{});};
- try{
-  const channel=sb.channel('gx-creator-home-agenda-refresh-'+uid)
-   .on('postgres_changes',{event:'*',schema:'public',table:'live_trainings'},invalidate)
-   .on('postgres_changes',{event:'*',schema:'public',table:'live_training_audience'},invalidate)
-   .on('postgres_changes',{event:'*',schema:'public',table:'gx_events'},invalidate)
-   .on('postgres_changes',{event:'*',schema:'public',table:'gx_event_matches'},invalidate)
-   .on('postgres_changes',{event:'*',schema:'public',table:'gx_event_participants'},invalidate)
-   .on('postgres_changes',{event:'*',schema:'public',table:'missions'},invalidate)
-   .on('postgres_changes',{event:'*',schema:'public',table:'gx_tasks'},invalidate)
-   .on('postgres_changes',{event:'*',schema:'public',table:'profile_details'},invalidate);
-  window.__gxCreatorHomeAgendaRealtime=channel;
-  channel.subscribe(status=>{
-   if(status==='SUBSCRIBED')return;
-   if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
-    console.warn('Creator home agenda realtime:',status);
-    if(session?.user?.id===uid){
-     window.__gxCreatorHomeAgendaRealtime=null;
-     if(agendaRealtimeRetryTimer)clearTimeout(agendaRealtimeRetryTimer);
-     agendaRealtimeRetryTimer=setTimeout(()=>{agendaRealtimeRetryTimer=null;bindAgendaRealtime();},5000);
-    }
-   }
-  });
- }catch(error){
-  console.warn('Creator home agenda realtime:',error?.message||error);
-  window.__gxCreatorHomeAgendaRealtime=null;
-  if(agendaRealtimeRetryTimer)clearTimeout(agendaRealtimeRetryTimer);
-  agendaRealtimeRetryTimer=setTimeout(()=>{agendaRealtimeRetryTimer=null;bindAgendaRealtime();},5000);
- }
- if(!agendaFallbackTimer){
-  agendaFallbackTimer=setInterval(()=>{
-   const activeUid=session?.user?.id;
-   if(activeUid&&profile?.role==='creator'&&current==='space'&&!document.hidden){
-    agendaDirty.add(activeUid);
-    loadUpcomingActivities(true,true).catch(()=>{});
-   }
-  },30000);
- }
+let agendaFallbackTimer=null;
+function ensureAgendaFallback(){
+ if(agendaFallbackTimer)return;
+ agendaFallbackTimer=setInterval(()=>{
+  const activeUid=session?.user?.id;
+  if(activeUid&&profile?.role==='creator'&&current==='space'&&!document.hidden){
+   loadUpcomingActivities(true,true).catch(()=>{});
+  }
+ },300000);
 }
-const ANNOUNCEMENT_CACHE_TTL=10*60*1000;
+function refreshAgenda(forceRefresh=false){
+ if(!isCreatorDashboardContext())return;
+ document.body.classList.add('grayxon-creator-session');
+ if(session?.user?.id&&profile?.role==='creator')ensureAgendaFallback();
+ const section=ensureAgendaSection();
+ if(section&&current==='space'&&session?.user?.id&&isCreatorDashboardContext())loadUpcomingActivities(forceRefresh).catch(()=>{});
+}
+const ANNOUNCEMENT_CACHE_TTL=5*60*1000;
 function announcementCacheKey(uid){return 'gx_creator_announcements_v3_'+uid+'_'+String(profile?.team_id||'no-team');}
 function readAnnouncementCache(uid){
  try{const saved=JSON.parse(localStorage.getItem(announcementCacheKey(uid))||'null');if(!saved||!Array.isArray(saved.items))return null;return saved;}
@@ -213,11 +176,67 @@ function announcementAge(d){
  const h=Math.max(0,Math.floor((Date.now()-new Date(d).getTime())/3600000));
  return h<1?'Ahora':h<24?'Hace '+h+' h':h<48?'Hace 1 día':'Hace '+Math.floor(h/24)+' días';
 }
+let announcementImageObserver=null;
+const announcementImageLoads=new Map();
+function attachAnnouncementImage(item,card,index){
+ if(!card?.isConnected||card.querySelector('img')||!item.imageUrl||Number(item.imageExpiresAt||0)<=Date.now()+15000)return;
+ const img=document.createElement('img');
+ img.src=item.imageUrl;img.alt=String(item.title||'');img.loading='lazy';
+ img.fetchPriority=index===0?'high':'low';img.decoding='async';card.prepend(img);
+}
+async function loadAnnouncementImage(item,card,index,uid){
+ if(!uid||session?.user?.id!==uid||!card?.isConnected||!item.imagePath)return;
+ if(item.imageUrl&&Number(item.imageExpiresAt||0)>Date.now()+15000){attachAnnouncementImage(item,card,index);return;}
+ const key=String(uid)+':'+String(item.id);
+ let pending=announcementImageLoads.get(key);
+ if(!pending){
+  pending=(async()=>{
+   const bucket=sb.storage.from(GX_ANNOUNCEMENT_BUCKET);
+   let signedResult=await bucket.createSignedUrl(item.imagePath,3600,{transform:{width:900,height:1600,resize:'contain',quality:70}});
+   if(signedResult.error||!signedResult.data?.signedUrl)signedResult=await bucket.createSignedUrl(item.imagePath,3600,{download:false});
+   const {data:urlData,error:urlError}=signedResult;
+   if(urlError||!urlData?.signedUrl)throw urlError||new Error('No se pudo generar el enlace de la imagen.');
+   item.imageUrl=urlData.signedUrl;item.imageExpiresAt=Date.now()+3480000;
+   if(session?.user?.id!==uid)return;
+   const saved=readAnnouncementCache(uid);
+   const savedItem=saved?.items?.find(x=>String(x.id)===String(item.id));
+   if(savedItem&&savedItem.imagePath===item.imagePath){
+    savedItem.imageUrl=item.imageUrl;savedItem.imageExpiresAt=item.imageExpiresAt;
+    writeAnnouncementCache(uid,saved.items);
+   }
+  })();
+  announcementImageLoads.set(key,pending);
+ }
+ try{await pending;}finally{if(announcementImageLoads.get(key)===pending)announcementImageLoads.delete(key);}
+ if(session?.user?.id===uid)attachAnnouncementImage(item,card,index);
+}
 function renderAnnouncements(host,items){
  if(!host?.isConnected)return;
+ if(announcementImageObserver){announcementImageObserver.disconnect();announcementImageObserver=null;}
  if(!items.length){host.innerHTML='<div class="gx-recent-announcements-empty">Aquí aparecerán las novedades importantes de Grayxon.</div>';return;}
  host.innerHTML=items.map((a,i)=>{const tag=String(a.label||'').trim(),body=String(a.body||'').replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim(),category=/formaci|capacit|aprend/i.test(tag)?'gx-tag-training':/evento|battle|liga/i.test(tag)?'gx-tag-event':/recordatorio|urgente|aviso/i.test(tag)?'gx-tag-reminder':'gx-tag-general',layout=i===0?'gx-announcement-featured':'gx-announcement-compact';return '<button type="button" class="gx-recent-announcement-card '+layout+' '+category+'" data-gx-announcement-open="'+esc(a.id)+'"><span class="gx-recent-announcement-meta">'+(tag?'<span class="gx-recent-announcement-tag">'+esc(tag)+'</span>':'')+'<span class="gx-recent-announcement-age">'+announcementAge(a.created_at)+'</span></span><h3>'+esc(a.title||'Comunicado Grayxon')+'</h3><p>'+esc(body||'Conoce las novedades y avisos de Grayxon.')+'</p></button>';}).join('');
- items.forEach(a=>{if(!a.imageUrl||Number(a.imageExpiresAt||0)<=Date.now()+15000)return;const card=host.querySelector('[data-gx-announcement-open="'+CSS.escape(String(a.id))+'"]');if(card&&!card.querySelector('img')){const img=document.createElement('img');img.src=a.imageUrl;img.alt='';img.loading='eager';img.fetchPriority='high';img.decoding='async';card.prepend(img);}});
+ const uid=session?.user?.id;
+ if('IntersectionObserver' in window){
+  announcementImageObserver=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{
+    if(!entry.isIntersecting)return;
+    const card=entry.target;
+    announcementImageObserver?.unobserve(card);
+    const id=card.getAttribute('data-gx-announcement-open');
+    const index=items.findIndex(x=>String(x.id)===String(id));
+    const item=items[index];
+    if(item)loadAnnouncementImage(item,card,index,uid).catch(error=>console.warn('Imagen de comunicado:',error?.message||error));
+   });
+  },{rootMargin:'180px 0px',threshold:0.01});
+ }
+ items.forEach((item,index)=>{
+  if(!item.imagePath)return;
+  const card=host.querySelector('[data-gx-announcement-open="'+CSS.escape(String(item.id))+'"]');
+  if(!card)return;
+  if(item.imageUrl&&Number(item.imageExpiresAt||0)>Date.now()+15000){attachAnnouncementImage(item,card,index);return;}
+  if(announcementImageObserver)announcementImageObserver.observe(card);
+  else if(index===items.findIndex(x=>x.imagePath))loadAnnouncementImage(item,card,index,uid).catch(error=>console.warn('Imagen de comunicado:',error?.message||error));
+ });
 }
 let announcementRequest=null;
 window.gxLoadCreatorRecentAnnouncements=async function(){
@@ -272,9 +291,9 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
  diag('caché',cached?'items='+cached.items.length+'; edad='+Math.max(0,Math.round((Date.now()-Number(cached.savedAt||0))/1000))+'s':'sin caché');
  if(cached?.items?.length)renderAnnouncements(host,cached.items);
  const cacheFresh=!!cached&&Date.now()-cached.savedAt<ANNOUNCEMENT_CACHE_TTL;
- const cachedImagesReady=!!cached?.items?.every(item=>Object.prototype.hasOwnProperty.call(item,'imagePath')&&(!item.imagePath||(item.imageUrl&&Number(item.imageExpiresAt||0)>Date.now()+15000)));
+ const cachedImagesReady=!!cached?.items?.every(item=>Object.prototype.hasOwnProperty.call(item,'imagePath'));
  // Un caché antiguo sin metadatos de imagen no puede impedir que consultemos los adjuntos actuales.
- if(cacheFresh&&cached?.items?.length>=3&&cachedImagesReady){diag('finalizado','caché vigente; tarjetas='+cached.items.length);return;}
+ if(cacheFresh&&cachedImagesReady&&cached?.items?.length>0){diag('finalizado','caché vigente; tarjetas='+cached.items.length);return;}
  if(announcementRequest){diag('esperando solicitud compartida','hay una consulta en curso');return announcementRequest;}
  announcementRequest=(async()=>{
   try{
@@ -294,18 +313,6 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
    writeAnnouncementCache(uid,items);
    renderAnnouncements(host,items);
    diag('renderizado','tarjetas='+items.length);
-   const pendingImages=items.filter(item=>item.imagePath&&!(item.imageUrl&&item.imageExpiresAt>Date.now()+15000));
-   await Promise.all(pendingImages.map(async item=>{
-    try{
-     const {data:urlData,error:urlError}=await sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(item.imagePath,3600,{download:false});
-     if(urlError||!urlData?.signedUrl)return;
-     item.imageUrl=urlData.signedUrl;item.imageExpiresAt=Date.now()+3480000;
-     const liveHost=getHost();
-     const card=liveHost?.isConnected?liveHost.querySelector('[data-gx-announcement-open="'+CSS.escape(String(item.id))+'"]'):null;
-     if(card&&!card.querySelector('img')){const img=document.createElement('img');img.src=item.imageUrl;img.alt='';img.loading='eager';img.fetchPriority='high';img.decoding='async';card.prepend(img);}
-    }catch(imageError){console.warn('Imagen de comunicado:',imageError?.message||imageError);}
-   }));
-   writeAnnouncementCache(uid,items);
   }catch(error){diag('error',error?.message||String(error));console.warn('Comunicados recientes del dashboard:',error);const liveHost=getHost();if(!cached?.items?.length&&liveHost?.isConnected)liveHost.innerHTML='<div class="gx-recent-announcements-empty">No se pudieron cargar los comunicados ahora.</div>';diag('fin con error',error?.message||String(error));}
   finally{announcementRequest=null;diag('solicitud finalizada');}
  })();
@@ -314,7 +321,7 @@ window.gxLoadCreatorRecentAnnouncements=async function(){
 };
 window.dispatchEvent(new Event('gx:creator-announcements-loader-ready'));
 
-const start=()=>{ensureStyles();bindAgendaRealtime();const space=document.getElementById('space');if(space){const observer=new MutationObserver(()=>refreshAgenda());observer.observe(space,{childList:true});}refreshAgenda();};
+const start=()=>{ensureStyles();const space=document.getElementById('space');if(space){const observer=new MutationObserver(()=>refreshAgenda());observer.observe(space,{childList:true});}refreshAgenda();};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-window.addEventListener('focus',refreshAgenda);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAgenda();});
+window.addEventListener('focus',()=>refreshAgenda(false));document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAgenda();});
 })();
