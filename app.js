@@ -2974,6 +2974,11 @@ async function gxMissionsRefreshUnreadBadge(){
 
 async function missionsTpl() {
   if (!session) { $('#missions').innerHTML = authTpl(); return; }
+  if (profile?.role !== 'creator') {
+    const destination = profile?.role === 'admin' ? 'admin' : profile?.role === 'manager' ? 'manager' : 'space';
+    $('#missions').innerHTML = '<div class="card"><h2>Sección no disponible</h2><p class="muted">Esta vista de Misiones está disponible únicamente para creadores.</p><button type="button" class="primary" data-space-action="'+destination+'">Volver</button></div>';
+    return;
+  }
   const { data: ms, error } = await sb.from('missions')
     .select('id,title,description,type,target,week_start,week_end,assigned_to,published,link_url,created_at')
     .eq('published', true)
