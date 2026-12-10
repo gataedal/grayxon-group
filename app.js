@@ -5809,11 +5809,40 @@ async function managerMissionsModal(id){
   });
   el.querySelectorAll('[data-manager-edit-mission]').forEach(b=>b.onclick=()=>creatorMissionModal(id,b.dataset.managerEditMission,'manager-missions'));
   el.querySelectorAll('[data-manager-toggle-mission]').forEach(b=>b.onclick=async()=>{
-    const {data,error}=await sb.from('missions').select('published').eq('id',b.dataset.managerToggleMission).single();
-    if(error)return toast(error.message);
-    const {error:e}=await sb.from('missions').update({published:!data.published}).eq('id',b.dataset.managerToggleMission);
-    if(e)return toast(e.message);
-    toast(data.published?'Misión ocultada':'Misión publicada ✓');
+    const mission=(missions||[]).find(x=>x.id===b.dataset.managerToggleMission);
+    if(!mission)return toast('No se encontró la misión.');
+    const nextPublished=!mission.published;
+    const targetResult=mission.mission_group_id
+      ?await sb.from('missions').select('id,assigned_to').eq('mission_group_id',mission.mission_group_id)
+      :{data:[{id:mission.id,assigned_to:id}],error:null};
+    if(targetResult.error)return toast(targetResult.error.message);
+    const targets=targetResult.data||[];
+    let updateQuery=sb.from('missions').update({published:nextPublished});
+    updateQuery=mission.mission_group_id?updateQuery.eq('mission_group_id',mission.mission_group_id):updateQuery.eq('id',mission.id);
+    const {error:updateError}=await updateQuery;
+    if(updateError)return toast(updateError.message);
+    let deliveryErrors=0;
+    if(nextPublished&&targets.length){
+      const missionIds=targets.map(x=>x.id);
+      const body='Periodo: '+mission.week_start+' → '+mission.week_end+'. '+(mission.mission_data?.metrics||[]).map(metric=>metric.label+': '+Number(metric.target).toLocaleString('es-CO')+' '+metric.unit).join(' · ');
+      const {data:already,error:alreadyError}=await sb.from('gx_mailbox_messages').select('related_mission_id').in('related_mission_id',missionIds).eq('sender_id',session.user.id);
+      if(alreadyError)console.warn('No se pudo consultar la entrega previa:',alreadyError.message);
+      const sentIds=new Set((already||[]).map(x=>x.related_mission_id));
+      for(const target of targets){
+        try{
+          if(sentIds.has(target.id)){
+            const {error:syncError}=await sb.from('gx_mailbox_messages').update({title:'Nueva misión: '+mission.title,body})
+              .eq('related_mission_id',target.id).eq('sender_id',session.user.id);
+            if(syncError)throw syncError;
+          }else{
+            if(!window.GXMailbox?.sendMissionNotice)throw new Error('El Buzón no está disponible.');
+            await window.GXMailbox.sendMissionNotice({creatorId:target.assigned_to,title:'Nueva misión: '+mission.title,body,missionId:target.id});
+          }
+        }catch(deliveryError){deliveryErrors++;console.error('No se pudo entregar la misión publicada:',target.id,deliveryError);}
+      }
+    }
+    if(deliveryErrors)toast('Misión publicada, pero '+deliveryErrors+' entrega(s) no llegaron al Buzón.');
+    else toast(nextPublished?'Misión publicada y entregada al Buzón ✓':'Misión ocultada');
     el.remove();await managerMissionsModal(id);
   });
   el.querySelectorAll('[data-manager-delete-mission]').forEach(b=>b.onclick=async()=>{
