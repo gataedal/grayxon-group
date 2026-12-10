@@ -3050,13 +3050,13 @@ async function missionsTpl() {
   const creatorView=profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session');
   if(creatorView){
     const descriptionBlocks=raw=>{
-      const parts=String(raw||'').replace(/\r/g,'').split(/(?=(?:\*{0,2})?(?:Diamantes\s+(?:totales|faltantes)|Misión\s*:|Estrategias\b|Batalla\s+oficial\b|Batallas\s+\d|Juegos\s+de\s+concentración|Activadores\b))/i).map(x=>x.trim()).filter(Boolean);
+      const parts=String(raw||'').replace(/\r/g,'').split(/(?=(?:\*{0,2})?(?:Diamantes\s+(?:totales|faltantes)|Misión\s*:|Estrategias\s*[:*]|Batalla\s+oficial\s*:|Batallas\s+\d|Juegos\s+de\s+concentración|Activadores\s*:))/i).map(x=>x.trim()).filter(Boolean);
       return parts.map(part=>{
         const clean=part.replace(/^\*+|\*+$/g,'').trim();
         const match=clean.match(/^(Diamantes\s+totales|Diamantes\s+faltantes|Misión|Estrategias|Batalla\s+oficial|Batallas\s+\d+|Juegos\s+de\s+concentración|Activadores)\s*:?\s*([\s\S]*)$/i);
         if(!match)return {icon:'📌',label:'Información',body:clean};
         const key=match[1].toLowerCase();
-        const label=/^diamantes/.test(key)?(key.includes('faltantes')?'Diamantes faltantes':'Diamantes totales'):/^misión/.test(key)?'Objetivo diario':/^activadores/.test(key)?'Activadores':/^juegos/.test(key)?'Juegos de concentración':'Estrategias';
+        const label=/^diamantes/.test(key)?(key.includes('faltantes')?'Diamantes faltantes':'Diamantes totales'):/^misión/.test(key)?'Objetivo diario':/^activadores/.test(key)?'Activadores':/^juegos/.test(key)?'Juegos de concentración':/^batalla\s+oficial/.test(key)?'Batalla oficial':/^batallas/.test(key)?'Batallas':'Estrategias';
         const icon=/^diamantes/.test(key)?'💎':/^misión/.test(key)?'🎯':/^activadores/.test(key)?'🎭':/^juegos/.test(key)?'🎮':'⚔️';
         return {icon,label,body:match[2].replace(/^\*+|\*+$/g,'').trim()};
       }).filter(x=>x.body);
