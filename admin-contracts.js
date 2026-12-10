@@ -351,33 +351,51 @@
   function sendContractEmail(id){const c=contracts.find(x=>x.id===id);if(!c?.party_email)return alert('Este contrato no tiene un correo de destinatario.');showContractPreview(c);}
   function showSavedContract(id){const c=contracts.find(x=>x.id===id);if(c)showContractPreview(c);}
   async function showContractPreview(c){
-    root.querySelector('.gxc-preview-overlay')?.remove();
+    const previous=root.querySelector('.gxc-preview-overlay');
+    if(previous){if(previous.dataset.previewUrl)URL.revokeObjectURL(previous.dataset.previewUrl);previous.remove();}
     const signedRecord=signedDocuments.find(s=>s.contract_id===c.id);
-    let signedPdfUrl='';
-    if(signedRecord?.storage_path){
-      const {data}=await client().storage.from('gx-contract-documents').createSignedUrl(signedRecord.storage_path,120);
-      signedPdfUrl=data?.signedUrl||'';
-    }
-    let adminSignaturePreview='';
     const adminSignatureRecord=adminSignatures.find(s=>s.contract_id===c.id);
-    if(adminSignatureRecord?.storage_path&&!signedRecord){
-      const {data}=await client().storage.from('gx-contract-documents').createSignedUrl(adminSignatureRecord.storage_path,60);
-      adminSignaturePreview=data?.signedUrl||'';
-    }
     const overlay=document.createElement('div');
     overlay.className='gxc-preview-overlay';
     overlay.dataset.contractId=c.id;
-    const signedView=signedRecord&&signedPdfUrl
-      ? '<iframe title="Contrato firmado por ambas partes" src="'+esc(signedPdfUrl)+'#toolbar=1&navpanes=0" style="display:block;width:100%;height:min(82vh,1100px);border:0;background:#fff"></iframe>'
-      : '<article class="gxc-document"><header class="gxc-document-header"><img src="'+window.location.origin+'/assets/grayxon-logo.png" alt="Grayxon Group"><div class="gxc-document-nit">NIT 901.941.999-8</div></header><main class="gxc-document-content"><div class="contract-meta">Documento: '+esc(c.contract_number)+' · Generado: '+new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')+'</div>'+formatContractBody(c.rendered_body,adminSignaturePreview)+'</main><footer class="gxc-document-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer></article>';
-    overlay.innerHTML='<div class="gxc-preview-shell"><div class="gxc-preview-toolbar"><div><strong>'+(signedRecord?'Documento firmado por ambas partes':'Vista previa del contrato')+'</strong><div class="gxc-muted">'+esc(c.contract_number)+' · '+esc(c.party_name)+(signedRecord?'<br>Firma de Grayxon y del contratista verificadas':'')+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">'+(signedRecord?'<button type="button" class="gxc-btn primary" data-download-final>Descargar PDF firmado</button>':'<button type="button" class="gxc-btn primary" data-sign-send>'+(adminSignatureRecord?'Enviar invitación de firma':'Firmar como representante legal')+'</button>')+'<button type="button" class="gxc-btn" data-close-preview>Cerrar</button></div></div>'+signedView+'</div>';
+    overlay.innerHTML='<div class="gxc-preview-shell"><div class="gxc-preview-toolbar"><div><strong>'+(signedRecord?'Documento firmado por ambas partes':'Vista previa real del contrato')+'</strong><div class="gxc-muted">'+esc(c.contract_number)+' · '+esc(c.party_name)+(signedRecord?'<br>Firma de Grayxon y del contratista verificadas':'<br>Documento paginado en PDF · Aún no firmado por el contratista')+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">'+(canEditGeneratedContract(c)?'<button type="button" class="gxc-btn" data-preview-edit>Editar contrato</button>':'')+(signedRecord?'<button type="button" class="gxc-btn primary" data-download-final>Descargar PDF firmado</button>':'<button type="button" class="gxc-btn primary" data-sign-send>'+(adminSignatureRecord?'Enviar invitación de firma':'Firmar como representante legal')+'</button>')+'<button type="button" class="gxc-btn" data-close-preview>Cerrar</button></div></div><div class="gxc-document-loading" style="background:#fff;color:#333;border-radius:8px;padding:30px;text-align:center">Preparando documento PDF…</div></div>';
     root.appendChild(overlay);
-    overlay.querySelector('[data-close-preview]').onclick=()=>overlay.remove();
+    const close=()=>{if(overlay.dataset.previewUrl)URL.revokeObjectURL(overlay.dataset.previewUrl);overlay.remove();};
+    overlay.querySelector('[data-close-preview]').onclick=close;
+    overlay.querySelector('[data-preview-edit]')?.addEventListener('click',()=>{close();editGeneratedContract(c.id);});
     overlay.querySelector('[data-sign-send]')?.addEventListener('click',()=>{if(adminSignatureRecord){sendSigningInvitation(c.id,overlay.querySelector('[data-sign-send]'));}else openSignatureDialog(c,overlay);});
     overlay.querySelector('[data-download-final]')?.addEventListener('click',()=>downloadSignedDocument(c.id,overlay.querySelector('[data-download-final]')));
-    overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
-    const closeOnEscape=event=>{if(event.key==='Escape'){overlay.remove();document.removeEventListener('keydown',closeOnEscape);}};
+    overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
+    const closeOnEscape=event=>{if(event.key==='Escape'&&overlay.isConnected){close();document.removeEventListener('keydown',closeOnEscape);}};
     document.addEventListener('keydown',closeOnEscape);
+    try{
+      let pdfUrl='';
+      if(signedRecord?.storage_path){
+        const {data,error}=await client().storage.from('gx-contract-documents').createSignedUrl(signedRecord.storage_path,120);
+        if(error)throw error;
+        pdfUrl=data?.signedUrl||'';
+      }else{
+        const {data,error}=await client().functions.invoke('grayxon-sign-preview',{body:{contract_id:c.id}});
+        if(error)throw error;
+        if(data?.error)throw new Error(data.error);
+        if(!data?.pdf_base64)throw new Error('No recibimos el PDF de vista previa.');
+        const binary=atob(data.pdf_base64),bytes=new Uint8Array(binary.length);
+        for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+        pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+        overlay.dataset.previewUrl=pdfUrl;
+      }
+      if(!pdfUrl)throw new Error('No se pudo preparar el documento PDF.');
+      const frame=document.createElement('iframe');
+      frame.title=signedRecord?'Contrato firmado por ambas partes':'Vista previa PDF del contrato';
+      frame.src=pdfUrl+(signedRecord?'#toolbar=1&navpanes=0':'#toolbar=1&navpanes=0');
+      frame.style.cssText='display:block;width:100%;height:min(82vh,1100px);border:0;background:#fff;border-radius:8px';
+      overlay.querySelector('.gxc-document-loading')?.replaceWith(frame);
+    }catch(error){
+      const message=document.createElement('div');
+      message.className='gxc-empty';
+      message.textContent='No fue posible generar la vista previa PDF: '+(error.message||'Error desconocido');
+      overlay.querySelector('.gxc-document-loading')?.replaceWith(message);
+    }
   }
   function openSignatureDialog(c,previewOverlay){
     const modal=document.createElement('div');modal.className='gxc-preview-overlay';modal.style.zIndex='10002';
