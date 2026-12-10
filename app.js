@@ -3050,14 +3050,14 @@ async function missionsTpl() {
   const creatorView=profile?.role==='creator'||document.body.classList.contains('grayxon-creator-session');
   if(creatorView){
     const descriptionBlocks=raw=>{
-      const parts=String(raw||'').replace(/\r/g,'').split(/(?=(?:\*{0,2})?(?:Diamantes\s+(?:totales|faltantes)|Misión\s*:|Estrategias\s*[:*]|Batalla\s+oficial\s*:|Batallas\s+\d|Juegos\s+de\s+concentración|Activadores\s*:))/i).map(x=>x.trim()).filter(Boolean);
+      const parts=String(raw||'').replace(/\r/g,'').split(/(?=(?:\*{0,2})?(?:Días\s+en\s+la\s+agencia|Para\s+graduarte|Diamantes\s+(?:totales|faltantes)|Misión\s*:|Estrategias\s*[:*]|Batalla\s+oficial\s*:|Batallas\s+\d|Juegos\s+de\s+concentración|Activadores\s*:))/i).map(x=>x.trim()).filter(Boolean);
       return parts.map(part=>{
         const clean=part.replace(/^\*+|\*+$/g,'').trim();
-        const match=clean.match(/^(Diamantes\s+totales|Diamantes\s+faltantes|Misión|Estrategias|Batalla\s+oficial|Batallas\s+\d+|Juegos\s+de\s+concentración|Activadores)\s*:?\s*([\s\S]*)$/i);
+        const match=clean.match(/^(Días\s+en\s+la\s+agencia|Para\s+graduarte|Diamantes\s+totales|Diamantes\s+faltantes|Misión|Estrategias|Batalla\s+oficial|Batallas\s+\d+|Juegos\s+de\s+concentración|Activadores)\s*:?\s*([\s\S]*)$/i);
         if(!match)return {icon:'📌',label:'Información',body:clean};
         const key=match[1].toLowerCase();
-        const label=/^diamantes/.test(key)?(key.includes('faltantes')?'Diamantes faltantes':'Diamantes totales'):/^misión/.test(key)?'Objetivo diario':/^activadores/.test(key)?'Activadores':/^juegos/.test(key)?'Juegos de concentración':/^batalla\s+oficial/.test(key)?'Batalla oficial':/^batallas/.test(key)?'Batallas':'Estrategias';
-        const icon=/^diamantes/.test(key)?'💎':/^misión/.test(key)?'🎯':/^activadores/.test(key)?'🎭':/^juegos/.test(key)?'🎮':'⚔️';
+        const label=/^días\s+en/.test(key)?'Días en la agencia':/^para\s+graduarte/.test(key)?'Días para graduarte':/^diamantes/.test(key)?(key.includes('faltantes')?'Diamantes faltantes':'Diamantes totales'):/^misión/.test(key)?'Objetivo diario':/^activadores/.test(key)?'Activadores':/^juegos/.test(key)?'Juegos de concentración':/^batalla\s+oficial/.test(key)?'Batalla oficial':/^batallas/.test(key)?'Batallas':'Estrategias';
+        const icon=/^días\s+en/.test(key)?'📆':/^para\s+graduarte/.test(key)?'🎓':/^diamantes/.test(key)?'💎':/^misión/.test(key)?'🎯':/^activadores/.test(key)?'🎭':/^juegos/.test(key)?'🎮':'⚔️';
         return {icon,label,body:match[2].replace(/^\*+|\*+$/g,'').trim()};
       }).filter(x=>x.body);
     };
@@ -3073,9 +3073,10 @@ async function missionsTpl() {
       const statusText=submitted?'✓ Registrada por Grayxon':expired?'Semana finalizada':'En seguimiento por Grayxon';
       const statusClass=submitted?'':expired?'expired':'mission-following';
       const blocks=descriptionBlocks(m.description);
-      const totalDiamonds=metric(m.description,'Diamantes\\s+totales');
+      const agencyDays=metric(m.description,'Días\s+en\s+la\s+agencia');
+      const graduationDays=metric(m.description,'Para\s+graduarte');
       const missingDiamonds=metric(m.description,'Diamantes\\s+faltantes');
-      const stats=(totalDiamonds||missingDiamonds)?'<div class="gx-mission-metrics">'+(totalDiamonds?'<div class="gx-mission-metric"><span>💎 Diamantes totales</span><strong>'+esc(totalDiamonds)+'</strong></div>':'')+(missingDiamonds?'<div class="gx-mission-metric"><span>💎 Diamantes faltantes</span><strong>'+esc(missingDiamonds)+'</strong></div>':'')+'</div>':'';
+      const stats=(totalDiamonds||missingDiamonds||agencyDays||graduationDays)?'<div class="gx-mission-metrics">'+(totalDiamonds?'<div class="gx-mission-metric"><span>💎 Diamantes totales</span><strong>'+esc(totalDiamonds)+'</strong></div>':'')+(missingDiamonds?'<div class="gx-mission-metric"><span>💎 Diamantes faltantes</span><strong>'+esc(missingDiamonds)+'</strong></div>':'')+(agencyDays?'<div class="gx-mission-metric"><span>📆 Días en la agencia</span><strong>'+esc(agencyDays)+'</strong></div>':'')+(graduationDays?'<div class="gx-mission-metric"><span>🎓 Días para graduarte</span><strong>'+esc(graduationDays)+'</strong></div>':'')+'</div>':' ';
       const target=m.type!=='checkbox'&&Number(m.target)>0?'<div class="gx-mission-target">💎 Objetivo: <strong>'+fmt(m.target)+' diamantes</strong></div>':'';
       const detail=blocks.length?'<details class="gx-mission-details"><summary><span>Ver detalles de la misión</span><span class="gx-mission-details-hint">Más información⌄</span></summary><div class="gx-mission-detail-list">'+blocks.map(item=>'<div class="gx-mission-detail-item"><strong><span>'+item.icon+'</span>'+esc(item.label)+'</strong><p>'+esc(item.body)+'</p></div>').join('')+'</div></details>':'';
       return '<article class="mission-card gx-mission-card '+(submitted?'mission-complete':'')+' '+(expired?'mission-expired':'')+'" data-mission-card-id="'+esc(m.id)+'">'+
