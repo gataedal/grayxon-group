@@ -52,8 +52,8 @@ create index if not exists mission_progress_history_creator_mission_idx
   on public.mission_progress_history (user_id, mission_id, created_at desc);
 
 alter table public.mission_progress_history enable row level security;
-revoke all on public.mission_progress_history from anon, public;
-grant select, insert on public.mission_progress_history to authenticated;
+revoke all on public.mission_progress_history from anon, public, authenticated;
+grant select on public.mission_progress_history to authenticated;
 
 drop policy if exists mission_progress_history_select_related
   on public.mission_progress_history;
@@ -76,25 +76,6 @@ create policy mission_progress_history_select_related
 
 drop policy if exists mission_progress_history_insert_related
   on public.mission_progress_history;
-create policy mission_progress_history_insert_related
-  on public.mission_progress_history
-  for insert to authenticated
-  with check (
-    changed_by = (select auth.uid())
-    and (
-      user_id = (select auth.uid())
-      or public.is_admin()
-      or exists (
-        select 1
-        from public.profiles p
-        join public.missions m on m.assigned_to = p.id
-        where p.id = mission_progress_history.user_id
-          and p.role = 'creator'
-          and p.manager_id = public.current_manager_id()
-          and m.id = mission_progress_history.mission_id
-      )
-    )
-  );
 
 drop policy if exists managers_insert_creator_mission_progress
   on public.mission_progress;
@@ -142,11 +123,13 @@ create policy managers_update_creator_mission_progress
   );
 
 -- Every meaningful progress change is recorded by the same transaction.
--- The function runs as the caller so the history table's RLS remains enforced.
+-- This trigger is the only writer: SECURITY DEFINER lets it append history while
+-- authenticated clients have no INSERT privilege on the audit table.
+-- The fixed search_path and revoked function EXECUTE privileges limit its surface.
 create or replace function public.gx_record_mission_progress_history()
 returns trigger
 language plpgsql
-security invoker
+security definer
 set search_path = pg_catalog, public
 as $function$
 begin
