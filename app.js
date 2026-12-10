@@ -429,6 +429,13 @@ let paymentMethod = null;
 let notifications = [];
 let pendingNotificationTarget = null;
 
+window.addEventListener('gx:open-mission', event => {
+  const missionId = String(event.detail?.missionId || '');
+  if (!GRAYXON_UUID_RE.test(missionId)) return;
+  pendingNotificationTarget = { type:'missions', missionId, weekStart:null, weekEnd:null };
+  nav('missions');
+});
+
 const fallback = {
   home: {
     eyebrow: 'GRAYXON GROUP · TIKTOK LIVE',
@@ -695,6 +702,11 @@ async function openNotification(id) {
   if (!n) return;
   await markNotificationRead(id);
   $('#notificationsPanel')?.classList.add('hidden');
+  if (n.link_page === 'mailbox' && n.link_target) {
+    if (window.GXMailbox?.open) await window.GXMailbox.open(String(n.link_target));
+    else toast('El Buzón todavía se está cargando. Inténtalo nuevamente.');
+    return;
+  }
   // Batallas: abre el evento y desplaza directamente al cruce asignado.
   if (n.type === 'event_match' || ['event-match','event_match'].includes(String(n.link_page || ''))) {
     const matchId = String(n.link_target || '');
@@ -7659,7 +7671,7 @@ function bind() {
   $$('[data-lesson]').forEach(b => b.onclick = () => openLesson(b.dataset.lesson));
   $$('[data-complete-mission]').forEach(b => b.onclick = () => completeMission(b.dataset.completeMission));
   $$('[data-save-mission]').forEach(b => b.onclick = () => saveMissionProgress(b.dataset.saveMission));
-  $('[data-mission-week]').forEach(b => b.onclick = () => { const id = b.dataset.missionWeek; const panel = $('#details-' + id); if (panel) panel.classList.toggle('hidden'); b.classList.toggle('open'); if(b.classList.contains('gx-mission-week-card')) b.setAttribute('aria-expanded',panel&&!panel.classList.contains('hidden')?'true':'false'); });
+  $$('[data-mission-week]').forEach(b => b.onclick = () => { const id = b.dataset.missionWeek; const panel = $('#details-' + id); if (panel) panel.classList.toggle('hidden'); b.classList.toggle('open'); if(b.classList.contains('gx-mission-week-card')) b.setAttribute('aria-expanded',panel&&!panel.classList.contains('hidden')?'true':'false'); });
   $$('[data-creator-training-toggle]').forEach(b=>b.onclick=()=>{const id=b.dataset.creatorTrainingToggle;const panel=$('#creator-training-detail-'+id);if(!panel)return;const open=panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);b.classList.toggle('open',open);b.setAttribute('aria-expanded',open?'true':'false');});
   if (pendingNotificationTarget?.type === 'missions') {
     const target = pendingNotificationTarget;
@@ -7675,16 +7687,16 @@ function bind() {
         setTimeout(() => {
           card.scrollIntoView({ behavior:'smooth', block:'center' });
           const previous = card.style.outline;
-          card.style.outline = '2px solid #c7a35b';
+          card.style.outline = '2px solid #25f4ee';
           card.style.outlineOffset = '4px';
           setTimeout(() => { card.style.outline = previous; card.style.outlineOffset = ''; }, 3200);
         }, 80);
       } else {
-        const btn = $('[data-mission-week]').find(b => (b.dataset.weekStart || '') === (target.weekStart || '') && (b.dataset.weekEnd || '') === (target.weekEnd || ''));
+        const btn = $$('[data-mission-week]').find(b => (b.dataset.weekStart || '') === (target.weekStart || '') && (b.dataset.weekEnd || '') === (target.weekEnd || ''));
         if (btn) { const panel = $('#details-' + btn.dataset.missionWeek); if (panel) { panel.classList.remove('hidden'); btn.classList.add('open'); setTimeout(() => btn.scrollIntoView({ behavior:'smooth', block:'center' }), 60); } }
       }
     } else {
-      const btn = $('[data-mission-week]').find(b => (b.dataset.weekStart || '') === (target.weekStart || '') && (b.dataset.weekEnd || '') === (target.weekEnd || ''));
+      const btn = $$('[data-mission-week]').find(b => (b.dataset.weekStart || '') === (target.weekStart || '') && (b.dataset.weekEnd || '') === (target.weekEnd || ''));
       if (btn) { const panel = $('#details-' + btn.dataset.missionWeek); if (panel) { panel.classList.remove('hidden'); btn.classList.add('open'); setTimeout(() => btn.scrollIntoView({ behavior:'smooth', block:'center' }), 60); } }
     }
   }
