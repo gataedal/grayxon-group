@@ -8588,8 +8588,8 @@ async function updateGrayxonPresence(){
 }
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && session) { updateGrayxonPresence(); loadNotifications(); if(profile?.role==='creator' && current==='space') refreshLiveTrainingCard(); refreshGrayxonPwaPreferenceUI(); if(['admin','manager','creator'].includes(profile?.role)) { registerGrayxonPush({requestPermission:false}).catch(()=>{}); setTimeout(()=>showGrayxonPushPrompt(),500); } } });
-// Realtime es la vía principal; este intervalo de 60 s solo recupera cambios si se pierde algún evento.
-setInterval(() => { if (!document.hidden && session) { loadNotifications(); if(profile?.role==='manager' && managerView==='dashboard') refreshManagerLiveDashboardCard(); if(current==='space'||current==='manager'||current==='admin') refreshMyPendingPaymentsBadge(); } }, 60000);
+// Realtime es la vía principal; este respaldo de 5 min recupera cambios si se pierde algún evento.
+setInterval(() => { if (!document.hidden && session) { loadNotifications(); if(profile?.role==='manager' && managerView==='dashboard') refreshManagerLiveDashboardCard(); if(current==='space'||current==='manager'||current==='admin') refreshMyPendingPaymentsBadge(); } }, 300000);
 
 window.addEventListener('popstate', () => {
   const hashPage = window.location.hash.replace(/^#/, '');
