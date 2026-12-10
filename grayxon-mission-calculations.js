@@ -37,6 +37,17 @@
     return Math.ceil(target / span);
   }
 
+  function metricIcon(metric = {}) {
+    const text = (String(metric.label || '') + ' ' + String(metric.unit || '')).toLowerCase();
+    if (/diamant|diamond|moneda|coin/.test(text)) return '💎';
+    if (/\bd[ií]as?\b|days?|jornadas?/.test(text)) return '📅';
+    if (/\bhoras?\b|hours?|tiempo/.test(text)) return '⏱️';
+    if (/club|fans?|miembros|followers|seguidores/.test(text)) return '👥';
+    if (/live|transmisi|directo|stream/.test(text)) return '🎥';
+    if (/batalla|battle/.test(text)) return '⚔️';
+    return '🎯';
+  }
+
   function metricSummary(metric, progress = {}, start, end, today, index = 0) {
     const totalDays = Math.max(1, dateSpanDays(start, end) || 1);
     const startMs = dateMs(start), endMs = dateMs(end);
@@ -86,5 +97,5 @@
     return target > 0 ? Math.min(100, Math.round((Number(progress.value) || 0) / target * 100)) : 0;
   }
 
-  return Object.freeze({ dateSpanDays, dailyTarget, todayInBogota, metricSummary, progressPercent });
+  return Object.freeze({ dateSpanDays, dailyTarget, todayInBogota, metricIcon, metricSummary, progressPercent });
 });
