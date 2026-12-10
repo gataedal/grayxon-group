@@ -7921,6 +7921,7 @@ function bind() {
     if (target.missionId) {
       const card = document.querySelector('[data-mission-card-id="' + target.missionId + '"]');
       if (card) {
+        card.querySelector('details.gx-mission-details')?.setAttribute('open','');
         const panel = card.closest('.mission-week-details');
         if (panel) {
           panel.classList.remove('hidden');
