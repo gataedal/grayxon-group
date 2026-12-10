@@ -171,6 +171,61 @@ BEGIN
 END;
 $$;
 
+-- Admin-only cancellation preserves the signed-by-Grayxon evidence and revokes all signer credentials.
+CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
+AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE
+AS $$ SELECT coalesce(current_setting('test.is_admin', true) = 'true', false) $$;
+DO $$
+DECLARE
+  v_admin uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  v_contract uuid;
+  v_invitation uuid;
+  v_status text;
+  v_invitation_status text;
+  v_consumed timestamptz;
+  v_count integer;
+BEGIN
+  INSERT INTO auth.users(id) VALUES (v_admin) ON CONFLICT DO NOTHING;
+  INSERT INTO public.gx_contracts (template_name,contract_number,party_name,party_document,party_email,rendered_body,status)
+  VALUES ('Integration','GX-TEST-CANCEL-001','Signer Cancel','TEST-CANCEL-001','cancel@example.test','Contrato de prueba','admin_signed')
+  RETURNING id INTO v_contract;
+  INSERT INTO public.gx_contract_admin_signatures (contract_id,admin_user_id,signer_name,verified_email,storage_path,signature_sha256,signature_method,accepted_at,otp_verified_at)
+  VALUES (v_contract,v_admin,'Grayxon Admin','admin@example.test','admin/test/signature.png',repeat('a',64),'draw',now(),now());
+  INSERT INTO public.gx_contract_signing_invitations (contract_id,recipient_name,recipient_email,token_hash,expires_at)
+  VALUES (v_contract,'Signer Cancel','cancel@example.test',repeat('5',64),now()+interval '7 days') RETURNING id INTO v_invitation;
+  INSERT INTO public.gx_contract_signing_otps (invitation_id,code_hash,expires_at,sent_at,resend_after)
+  VALUES (v_invitation,repeat('6',64),now()+interval '5 minutes',now(),now()+interval '60 seconds');
+  PERFORM set_config('request.jwt.claim.sub','',true);
+  PERFORM set_config('test.is_admin','false',true);
+  BEGIN
+    PERFORM public.gx_admin_cancel_contract(v_contract);
+    RAISE EXCEPTION 'Unauthenticated/non-admin cancellation must be rejected';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM set_config('request.jwt.claim.sub',v_admin::text,true);
+  PERFORM set_config('test.is_admin','true',true);
+  PERFORM public.gx_admin_cancel_contract(v_contract);
+  SELECT status INTO v_status FROM public.gx_contracts WHERE id=v_contract;
+  SELECT status INTO v_invitation_status FROM public.gx_contract_signing_invitations WHERE id=v_invitation;
+  SELECT consumed_at INTO v_consumed FROM public.gx_contract_signing_otps WHERE invitation_id=v_invitation;
+  SELECT count(*) INTO v_count FROM public.gx_contract_signing_events
+   WHERE contract_id=v_contract AND event_type IN ('invitation_revoked','contract_cancelled');
+  IF v_status <> 'cancelled' THEN RAISE EXCEPTION 'Contract must be cancelled'; END IF;
+  IF v_invitation_status <> 'revoked' THEN RAISE EXCEPTION 'Pending invitation must be revoked'; END IF;
+  IF v_consumed IS NULL THEN RAISE EXCEPTION 'Existing OTP must be invalidated'; END IF;
+  IF v_count <> 2 THEN RAISE EXCEPTION 'Cancellation and revocation audit events must be retained'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.gx_contract_admin_signatures WHERE contract_id = v_contract) THEN
+    RAISE EXCEPTION 'Grayxon signature evidence must be preserved';
+  END IF;
+  BEGIN
+    PERFORM public.gx_admin_cancel_contract(v_contract);
+    RAISE EXCEPTION 'A cancelled contract must not be cancellable again';
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN
+    NULL;
+  END;
+END;
+$$;
 -- Anonymous and authenticated client roles must not read OTP data or call privileged RPCs.
 DO $$
 BEGIN
