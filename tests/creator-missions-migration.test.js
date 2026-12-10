@@ -19,7 +19,12 @@ test('migration adds progress history with RLS and an audit trigger', () => {
   assert.match(sql, /create table if not exists public\.mission_progress_history/);
   assert.match(sql, /enable row level security/);
   assert.match(sql, /mission_progress_history_select_related/);
-  assert.match(sql, /mission_progress_history_insert_related/);
+  assert.match(sql, /revoke all on public\.mission_progress_history from anon, public, authenticated/);
+  assert.match(sql, /grant select on public\.mission_progress_history to authenticated/);
+  assert.match(sql, /security definer\s+set search_path = pg_catalog, public[\s\S]*?gx_record_mission_progress_history/);
+  assert.match(sql, /drop policy if exists mission_progress_history_insert_related/);
+  assert.doesNotMatch(sql, /create policy mission_progress_history_insert_related/);
+  assert.match(sql, /revoke all on function public\.gx_record_mission_progress_history\(\)[\s\S]*?from public, anon, authenticated/);
   assert.match(sql, /gx_record_mission_progress_history/);
   assert.match(sql, /managers_insert_creator_mission_progress/);
   assert.match(sql, /managers_update_creator_mission_progress/);
