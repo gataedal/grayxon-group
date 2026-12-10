@@ -6887,7 +6887,6 @@ async function teamManagerModal(existing=null){
     :null;
   const managerOptionLabel=m=>{
     const p=managerProfiles.get(m.user_id);
-    const current=m.id===existing?.manager_id;
     const unavailable=m.active!==true||!p||p.role!=='manager'||p.active!==true;
     return (m.name||p?.full_name||m.username||'Manager')+(unavailable?' · Inactivo': '');
   };
@@ -6983,6 +6982,11 @@ async function teamManagerModal(existing=null){
       if(needsAccess&&(!username||!password||password.length<8)){ $('#tmErr').textContent='Define usuario y una contraseña de mínimo 8 caracteres para el manager.';btn.disabled=false;return; }
       let managerId=existing?.manager_id||null;
       let userId=existing?.manager?.user_id||null;
+      // If this manager has no portal access yet, the Edge Function creates
+      // BOTH the Auth user and the linked manager/profile records atomically
+      // from the portal's point of view. Do not insert/update those records
+      // again here; doing so used to create duplicate manager rows or hit the
+      // creator-assignment protection trigger.
       if(needsAccess){
         const data=await createManagerAccess({username,full_name:mn,password,phone,email,manager_id:managerId});
         userId=data?.user?.id||data?.profile?.id||data?.id;
