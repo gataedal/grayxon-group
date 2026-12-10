@@ -3136,7 +3136,7 @@ async function missionsTpl() {
     };
     const avgAssigned=assignedMissions.length?Math.round(assignedMissions.reduce((sum,m)=>sum+pct(m),0)/assignedMissions.length):0;
     $('#missions').innerHTML='<div class="gx-missions-page">'+
-      '<header class="gx-missions-header"><div class="eyebrow">TUS MISIONES</div><h1 class="gx-missions-title">Tus objetivos</h1><p class="gx-missions-description">Organiza tus objetivos semanales, consulta los detalles y sigue tu progreso.</p></header>'+
+      '<header class="gx-missions-header"><button type="button" class="gx-missions-back" data-missions-back aria-label="Volver a Mi espacio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="gx-missions-header-copy"><div class="eyebrow">GRAYXON · MISIONES</div><h1 class="gx-missions-title">Tus objetivos</h1><p class="gx-missions-description">Organiza tus objetivos, consulta los detalles y sigue tu progreso.</p></div></header>'+
       '<section class="gx-missions-overview"><div class="gx-missions-overview-card"><span>🎯 Misiones activas</span><strong>'+assignedMissions.length+'</strong><small>Asignadas actualmente</small></div><div class="gx-missions-overview-card"><span>📚 En historial</span><strong>'+completedMissions.length+'</strong><small>Completadas o finalizadas</small></div><div class="gx-missions-overview-card"><span>📈 Avance promedio</span><strong>'+avgAssigned+'%</strong><small>De tus misiones activas</small></div></section>'+
       congratulations+
       creatorSection('Misiones asignadas','🎯',assignedGroups,'assigned','No tienes misiones asignadas',assignedMissions)+
@@ -7944,6 +7944,7 @@ function bind() {
   $$('[data-complete-mission]').forEach(b => b.onclick = () => completeMission(b.dataset.completeMission));
   $('[data-save-mission]').forEach(b => b.onclick = () => saveMissionProgress(b.dataset.saveMission));
   $('[data-mission-checklist-toggle]').forEach(input => input.onchange = () => saveMissionChecklistItem(input.dataset.missionChecklistToggle,input.dataset.checklistId,input.checked));
+  $('[data-missions-back]').forEach(button=>button.onclick=()=>nav('space'));
   $$('[data-mission-week]').forEach(b => b.onclick = () => { const id = b.dataset.missionWeek; const panel = $('#details-' + id); if (panel) panel.classList.toggle('hidden'); b.classList.toggle('open'); if(b.classList.contains('gx-mission-week-card')) b.setAttribute('aria-expanded',panel&&!panel.classList.contains('hidden')?'true':'false'); });
   $$('[data-creator-training-toggle]').forEach(b=>b.onclick=()=>{const id=b.dataset.creatorTrainingToggle;const panel=$('#creator-training-detail-'+id);if(!panel)return;const open=panel.classList.contains('hidden');panel.classList.toggle('hidden',!open);b.classList.toggle('open',open);b.setAttribute('aria-expanded',open?'true':'false');});
   if (pendingNotificationTarget?.type === 'missions') {
