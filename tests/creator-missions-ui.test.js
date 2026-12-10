@@ -58,5 +58,5 @@ test('Mis creadores reuses the existing Gestión reports page instead of duplica
 
 
 test('the existing manager mission form closes its header before rendering recipient controls', () => {
-  assert.match(app, /id="cancelCreatorMission">Cerrar<\\/button><\\/div>'\\+creatorPicker\\+'<div id="missionBatchList">/);
+  assert.ok(app.includes("id=\"cancelCreatorMission\">Cerrar</button></div>'+creatorPicker+'<div id=\"missionBatchList\">"));
 });
