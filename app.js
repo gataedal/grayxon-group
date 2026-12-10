@@ -3005,7 +3005,7 @@ async function missionsTpl() {
     const checklist=Array.isArray(md.checklist)?md.checklist:[];
     const metricValues=p.metric_values||{},checklistValues=p.checklist_values||{};
     const parts=[
-      ...metrics.map((metric,index)=>Number(metric.target)>0?Math.min(100,Math.round(Number(metricValues[metric.id]??(index===0?p.value:0)||0)/Number(metric.target)*100)):0),
+      ...metrics.map((metric,index)=>Number(metric.target)>0?Math.min(100,Math.round(Number(metricValues[metric.id] ?? (index===0?p.value:0))/Number(metric.target)*100)):0),
       ...checklist.map(item=>checklistValues[item.id]===true?100:0)
     ];
     if(parts.length)return Math.round(parts.reduce((sum,value)=>sum+value,0)/parts.length);
