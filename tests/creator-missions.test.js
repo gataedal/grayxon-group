@@ -55,3 +55,12 @@ test('mantiene compatibilidad con misiones heredadas', () => {
   assert.equal(mission.progressPercent({ type: 'checkbox' }, { completed: true }), 100);
   assert.equal(mission.progressPercent({ type: 'checkbox' }, { completed: false }), 0);
 });
+
+test('asigna iconos según el tipo de métrica', () => {
+  assert.equal(mission.metricIcon({ label: 'Diamantes' }), '💎');
+  assert.equal(mission.metricIcon({ label: 'Días válidos' }), '📅');
+  assert.equal(mission.metricIcon({ label: 'Horas válidas' }), '⏱️');
+  assert.equal(mission.metricIcon({ label: 'Miembros del club de fans' }), '👥');
+  assert.equal(mission.metricIcon({ label: 'Sesiones LIVE' }), '🎥');
+  assert.equal(mission.metricIcon({ label: 'Objetivo personalizado' }), '🎯');
+});
