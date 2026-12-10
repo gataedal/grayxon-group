@@ -224,7 +224,7 @@
     return `<div class="gxc-panel"><div class="gxc-note">El contrato se generará y podrás revisarlo directamente aquí en el portal. La generación no equivale a firma electrónica.</div><form id="gxc-new-form"><div class="gxc-grid"><div class="gxc-field full"><label>Plantilla contractual</label><select name="template_id" required>${activeTemplates.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select></div>${field('party_name','Nombre completo','text',false,true)}${field('party_document','Documento de identidad','text',false,true)}${field('party_nationality','Nacionalidad (si aplica)')}${field('party_tax_id','CUIT/CUIL (si aplica)')}${field('party_email','Correo electrónico','email')}${field('party_address','Dirección','text')}${field('cargo','Cargo / servicio')}${field('start_date','Fecha de inicio','date',false,true,today())}${field('end_date','Fecha de finalización (si aplica)','date')}${field('ciudad_firma','Ciudad de firma','text',false,false,'Medellín, Antioquia')}${field('vigencia','Vigencia','text',false,false,'Indefinida, salvo terminación conforme al contrato')}${field('remuneracion','Remuneración y forma de pago','text',true)}<div class="gxc-field full"><label>Obligaciones específicas / condiciones particulares</label><textarea name="obligaciones_especificas" placeholder="Incluye las condiciones particulares de este contrato"></textarea></div><div class="gxc-field full"><label>Texto de la plantilla</label><div class="gxc-muted">Los campos se reemplazan automáticamente. Variables disponibles: ${vars.map(v=>'{{'+v+'}}').join(', ')}</div></div></div><div class="gxc-actions"><button class="gxc-btn primary" type="submit">Generar contrato</button></div></form></div>`;
   }
   function templatesView(){return `<div class="gxc-panel"><h3 style="margin-top:0">Crear o editar plantilla</h3><form id="gxc-template-form"><input type="hidden" name="id"><div class="gxc-grid"><div class="gxc-field"><label>Nombre de la plantilla</label><input name="name" required value="Contrato de prestación de servicios — Manager (base editable)"></div><div class="gxc-field"><label>Descripción</label><input name="description" value="Plantilla inicial editable. Revisar y ajustar contra el contrato aprobado antes de usar."></div><div class="gxc-field full"><label>Contenido contractual</label><textarea class="gxc-template-body" name="body" required placeholder="Escribe aquí el contrato e incluye variables como {{NOMBRE_COMPLETO}} y {{DOCUMENTO}}">${esc(defaultBody)}</textarea></div></div><div class="gxc-actions"><button type="button" class="gxc-btn" data-reset-template>Limpiar</button><button class="gxc-btn primary" type="submit">Guardar plantilla</button></div></form></div><div class="gxc-panel"><h3 style="margin-top:0">Plantillas guardadas</h3><div class="gxc-list">${templates.length?templates.map(t=>`<div class="gxc-row"><div><strong>${esc(t.name)}</strong><small>${esc(t.description||'Sin descripción')} · ${t.active?'Activa':'Inactiva'}</small></div><div class="gxc-actions" style="margin:0"><button class="gxc-btn" data-edit-template="${t.id}">Editar</button><button class="gxc-btn" data-delete-template="${t.id}">Eliminar</button><button class="gxc-btn" data-toggle-template="${t.id}">${t.active?'Desactivar':'Activar'}</button></div></div>`).join(''):'<div class="gxc-empty">Aún no hay plantillas.</div>'}</div></div>`;}
-  function historyView(){return `<div class="gxc-panel"><h3 style="margin-top:0">Contratos generados</h3><div class="gxc-list">${contracts.length?contracts.map(c=>{const signed=signedDocuments.some(d=>d.contract_id===c.id);const adminSigned=adminSignatures.some(d=>d.contract_id===c.id);const status=signed?'Firmado por ambas partes':adminSigned?'Firmado por Grayxon · Pendiente contratista':c.status;return `<div class="gxc-row"><div><strong>${esc(c.contract_number)} · ${esc(c.party_name)}</strong><small>${esc(c.template_name)} · ${esc(c.party_document)} · ${new Date(c.created_at).toLocaleDateString('es-CO')} · ${adminSigned?'Firma de Grayxon verificada':''}</small></div><div class="gxc-actions" style="margin:0"><span class="gxc-status">${esc(status)}</span><button class="gxc-btn" data-view-contract="${c.id}">Ver contrato</button>${signed?`<button class="gxc-btn" data-download-signed="${c.id}">Abrir firmado</button>`:!adminSigned?`<button class="gxc-btn" data-delete-contract="${c.id}">Eliminar</button>`:''}</div></div>`}).join(''):'<div class="gxc-empty">Todavía no se han generado contratos.</div>'}</div></div>`;}
+  function historyView(){return `<div class="gxc-panel"><h3 style="margin-top:0">Contratos generados</h3><div class="gxc-list">${contracts.length?contracts.map(c=>{const signed=signedDocuments.some(d=>d.contract_id===c.id);const adminSigned=adminSignatures.some(d=>d.contract_id===c.id);const status=signed?'Firmado por ambas partes':adminSigned?'Firmado por Grayxon · Pendiente contratista':c.status;return `<div class="gxc-row"><div><strong>${esc(c.contract_number)} · ${esc(c.party_name)}</strong><small>${esc(c.template_name)} · ${esc(c.party_document)} · ${new Date(c.created_at).toLocaleDateString('es-CO')} · ${adminSigned?'Firma de Grayxon verificada':''}</small></div><div class="gxc-actions" style="margin:0"><span class="gxc-status">${esc(status)}</span><button class="gxc-btn" data-view-contract="${c.id}">Ver contrato</button>${!signed&&!adminSigned&&c.status==='generated'?`<button class="gxc-btn" data-edit-contract="${c.id}">Editar</button>`:''}${signed?`<button class="gxc-btn" data-download-signed="${c.id}">Abrir firmado</button>`:!adminSigned?`<button class="gxc-btn" data-delete-contract="${c.id}">Eliminar</button>`:''}</div></div>`}).join(''):'<div class="gxc-empty">Todavía no se han generado contratos.</div>'}</div></div>`;}
   function bindTab(){
     $(root,'[data-go-templates]')?.addEventListener('click',()=>{activeTab='templates';renderTab()});
     $(root,'[data-reset-template]')?.addEventListener('click',()=>{$(root,'#gxc-template-form').reset();$(root,'#gxc-template-form [name=id]').value=''});
@@ -235,12 +235,60 @@
     root.querySelectorAll('[data-delete-contract]').forEach(b=>b.onclick=()=>deleteContract(b.dataset.deleteContract));
     $(root,'#gxc-new-form')?.addEventListener('submit',generateContract);
     root.querySelectorAll('[data-view-contract]').forEach(b=>b.onclick=()=>showSavedContract(b.dataset.viewContract));
+    root.querySelectorAll('[data-edit-contract]').forEach(b=>b.onclick=()=>editGeneratedContract(b.dataset.editContract));
     root.querySelectorAll('[data-download-signed]').forEach(b=>b.onclick=()=>downloadSignedDocument(b.dataset.downloadSigned,b));
     root.querySelectorAll('[data-send-contract]').forEach(b=>b.onclick=()=>sendContractEmail(b.dataset.sendContract));
   }
   async function saveTemplate(e){e.preventDefault();const f=new FormData(e.currentTarget),id=f.get('id');const payload={name:f.get('name').trim(),description:f.get('description').trim()||null,body:f.get('body'),updated_at:new Date().toISOString()};const q=id?client().from('gx_contract_templates').update(payload).eq('id',id):client().from('gx_contract_templates').insert(payload);const {error}=await q;if(error)return alert(error.message);await refresh();alert('Plantilla guardada correctamente.');}
   function editTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const f=$(root,'#gxc-template-form');for(const k of ['id','name','description','body'])f.elements[k].value=t[k]||'';f.scrollIntoView({behavior:'smooth',block:'start'});}
   async function toggleTemplate(id){const t=templates.find(x=>x.id===id);if(!t)return;const {error}=await client().from('gx_contract_templates').update({active:!t.active,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert(error.message);await refresh();}
+  function canEditGeneratedContract(c){
+    return !!c&&c.status==='generated'&&!signedDocuments.some(d=>d.contract_id===c.id)&&!adminSignatures.some(d=>d.contract_id===c.id);
+  }
+  function editGeneratedContract(id){
+    const c=contracts.find(x=>x.id===id);
+    if(!canEditGeneratedContract(c))return alert('Este contrato ya inició el proceso de firma y no puede modificarse. Genera una nueva versión si necesitas cambiarlo.');
+    root.querySelector('.gxc-preview-overlay')?.remove();
+    const modal=document.createElement('div');modal.className='gxc-preview-overlay';modal.style.zIndex='10001';
+    modal.innerHTML=`<div class="gxc-panel" style="width:min(100%,900px);margin:auto;max-height:92vh;overflow:auto">
+      <div class="gxc-top"><div><h3 style="margin:0 0 5px">Editar contrato generado</h3><div class="gxc-muted">${esc(c.contract_number)} · Los cambios solo se guardan antes de iniciar la firma.</div></div><button type="button" class="gxc-btn" data-edit-close>Cerrar</button></div>
+      <form data-contract-edit-form><div class="gxc-grid" style="margin-top:16px">
+        <div class="gxc-field"><label>Nombre completo</label><input name="party_name" required value="${esc(c.party_name)}"></div>
+        <div class="gxc-field"><label>Documento</label><input name="party_document" required value="${esc(c.party_document)}"></div>
+        <div class="gxc-field"><label>Correo del contratista</label><input name="party_email" type="email" value="${esc(c.party_email||'')}"></div>
+        <div class="gxc-field"><label>Domicilio</label><input name="party_address" value="${esc(c.party_address||'')}"></div>
+        <div class="gxc-field full"><label>Contenido completo del contrato</label><textarea name="rendered_body" class="gxc-template-body" style="min-height:52vh" required>${esc(c.rendered_body||'')}</textarea><div class="gxc-muted">Puedes corregir cláusulas, nombres, datos y redacción. Revisa el documento completo antes de guardar.</div></div>
+      </div><div class="gxc-actions"><button type="button" class="gxc-btn" data-edit-cancel>Cancelar</button><button type="submit" class="gxc-btn primary">Guardar cambios</button></div></form></div>`;
+    root.appendChild(modal);
+    const close=()=>modal.remove();
+    modal.querySelector('[data-edit-close]').onclick=close;
+    modal.querySelector('[data-edit-cancel]').onclick=close;
+    modal.addEventListener('click',event=>{if(event.target===modal)close();});
+    modal.querySelector('[data-contract-edit-form]').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const form=event.currentTarget,fd=new FormData(form),save=form.querySelector('button[type="submit"]');
+      const partyName=String(fd.get('party_name')||'').trim(),partyDocument=String(fd.get('party_document')||'').trim();
+      const body=String(fd.get('rendered_body')||'').trim();
+      if(!partyName||!partyDocument||!body)return alert('Completa el nombre, documento y contenido del contrato.');
+      save.disabled=true;
+      try{
+        const {data,error}=await client().functions.invoke('grayxon-sign-edit',{body:{
+          contract_id:id,
+          party_name:partyName,
+          party_document:partyDocument,
+          party_email:String(fd.get('party_email')||'').trim(),
+          party_address:String(fd.get('party_address')||'').trim(),
+          rendered_body:body
+        }});
+        if(error)throw error;
+        if(data?.error)throw new Error(data.error);
+        if(!data?.ok)throw new Error('El servidor no confirmó el guardado.');
+        close();await refresh();
+        const updated=contracts.find(item=>item.id===id);if(updated)showContractPreview(updated);
+      }catch(error){alert('No fue posible guardar los cambios: '+(error.message||'Error desconocido'));}
+      finally{save.disabled=false;}
+    });
+  }
   async function deleteContract(id){
     const c=contracts.find(x=>x.id===id);if(!c)return;
     if(!confirm('¿Eliminar DEFINITIVAMENTE el contrato '+c.contract_number+' de '+c.party_name+' y todos sus datos de prueba en Grayxon Sign? Se borrarán invitaciones, códigos OTP, eventos, firmas y PDF asociados. Esta acción no se puede deshacer.'))return;
@@ -302,33 +350,51 @@
   function sendContractEmail(id){const c=contracts.find(x=>x.id===id);if(!c?.party_email)return alert('Este contrato no tiene un correo de destinatario.');showContractPreview(c);}
   function showSavedContract(id){const c=contracts.find(x=>x.id===id);if(c)showContractPreview(c);}
   async function showContractPreview(c){
-    root.querySelector('.gxc-preview-overlay')?.remove();
+    const previous=root.querySelector('.gxc-preview-overlay');
+    if(previous){if(previous.dataset.previewUrl)URL.revokeObjectURL(previous.dataset.previewUrl);previous.remove();}
     const signedRecord=signedDocuments.find(s=>s.contract_id===c.id);
-    let signedPdfUrl='';
-    if(signedRecord?.storage_path){
-      const {data}=await client().storage.from('gx-contract-documents').createSignedUrl(signedRecord.storage_path,120);
-      signedPdfUrl=data?.signedUrl||'';
-    }
-    let adminSignaturePreview='';
     const adminSignatureRecord=adminSignatures.find(s=>s.contract_id===c.id);
-    if(adminSignatureRecord?.storage_path&&!signedRecord){
-      const {data}=await client().storage.from('gx-contract-documents').createSignedUrl(adminSignatureRecord.storage_path,60);
-      adminSignaturePreview=data?.signedUrl||'';
-    }
     const overlay=document.createElement('div');
     overlay.className='gxc-preview-overlay';
     overlay.dataset.contractId=c.id;
-    const signedView=signedRecord&&signedPdfUrl
-      ? '<iframe title="Contrato firmado por ambas partes" src="'+esc(signedPdfUrl)+'#toolbar=1&navpanes=0" style="display:block;width:100%;height:min(82vh,1100px);border:0;background:#fff"></iframe>'
-      : '<article class="gxc-document"><header class="gxc-document-header"><img src="'+window.location.origin+'/assets/grayxon-logo.png" alt="Grayxon Group"><div class="gxc-document-nit">NIT 901.941.999-8</div></header><main class="gxc-document-content"><div class="contract-meta">Documento: '+esc(c.contract_number)+' · Generado: '+new Date(c.created_at||Date.now()).toLocaleDateString('es-CO')+'</div>'+formatContractBody(c.rendered_body,adminSignaturePreview)+'</main><footer class="gxc-document-footer">Correo: gerencia@grayxongroup.com&nbsp;&nbsp; | &nbsp;&nbsp;Tel: 301 749 9132</footer></article>';
-    overlay.innerHTML='<div class="gxc-preview-shell"><div class="gxc-preview-toolbar"><div><strong>'+(signedRecord?'Documento firmado por ambas partes':'Vista previa del contrato')+'</strong><div class="gxc-muted">'+esc(c.contract_number)+' · '+esc(c.party_name)+(signedRecord?'<br>Firma de Grayxon y del contratista verificadas':'')+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">'+(signedRecord?'<button type="button" class="gxc-btn primary" data-download-final>Descargar PDF firmado</button>':'<button type="button" class="gxc-btn primary" data-sign-send>'+(adminSignatureRecord?'Enviar invitación de firma':'Firmar como representante legal')+'</button>')+'<button type="button" class="gxc-btn" data-close-preview>Cerrar</button></div></div>'+signedView+'</div>';
+    overlay.innerHTML='<div class="gxc-preview-shell"><div class="gxc-preview-toolbar"><div><strong>'+(signedRecord?'Documento firmado por ambas partes':'Vista previa real del contrato')+'</strong><div class="gxc-muted">'+esc(c.contract_number)+' · '+esc(c.party_name)+(signedRecord?'<br>Firma de Grayxon y del contratista verificadas':'<br>Documento paginado en PDF · Aún no firmado por el contratista')+'</div></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">'+(canEditGeneratedContract(c)?'<button type="button" class="gxc-btn" data-preview-edit>Editar contrato</button>':'')+(signedRecord?'<button type="button" class="gxc-btn primary" data-download-final>Descargar PDF firmado</button>':'<button type="button" class="gxc-btn primary" data-sign-send>'+(adminSignatureRecord?'Enviar invitación de firma':'Firmar como representante legal')+'</button>')+'<button type="button" class="gxc-btn" data-close-preview>Cerrar</button></div></div><div class="gxc-document-loading" style="background:#fff;color:#333;border-radius:8px;padding:30px;text-align:center">Preparando documento PDF…</div></div>';
     root.appendChild(overlay);
-    overlay.querySelector('[data-close-preview]').onclick=()=>overlay.remove();
+    const close=()=>{if(overlay.dataset.previewUrl)URL.revokeObjectURL(overlay.dataset.previewUrl);overlay.remove();};
+    overlay.querySelector('[data-close-preview]').onclick=close;
+    overlay.querySelector('[data-preview-edit]')?.addEventListener('click',()=>{close();editGeneratedContract(c.id);});
     overlay.querySelector('[data-sign-send]')?.addEventListener('click',()=>{if(adminSignatureRecord){sendSigningInvitation(c.id,overlay.querySelector('[data-sign-send]'));}else openSignatureDialog(c,overlay);});
     overlay.querySelector('[data-download-final]')?.addEventListener('click',()=>downloadSignedDocument(c.id,overlay.querySelector('[data-download-final]')));
-    overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
-    const closeOnEscape=event=>{if(event.key==='Escape'){overlay.remove();document.removeEventListener('keydown',closeOnEscape);}};
+    overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
+    const closeOnEscape=event=>{if(event.key==='Escape'&&overlay.isConnected){close();document.removeEventListener('keydown',closeOnEscape);}};
     document.addEventListener('keydown',closeOnEscape);
+    try{
+      let pdfUrl='';
+      if(signedRecord?.storage_path){
+        const {data,error}=await client().storage.from('gx-contract-documents').createSignedUrl(signedRecord.storage_path,120);
+        if(error)throw error;
+        pdfUrl=data?.signedUrl||'';
+      }else{
+        const {data,error}=await client().functions.invoke('grayxon-sign-preview',{body:{contract_id:c.id}});
+        if(error)throw error;
+        if(data?.error)throw new Error(data.error);
+        if(!data?.pdf_base64)throw new Error('No recibimos el PDF de vista previa.');
+        const binary=atob(data.pdf_base64),bytes=new Uint8Array(binary.length);
+        for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+        pdfUrl=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+        overlay.dataset.previewUrl=pdfUrl;
+      }
+      if(!pdfUrl)throw new Error('No se pudo preparar el documento PDF.');
+      const frame=document.createElement('iframe');
+      frame.title=signedRecord?'Contrato firmado por ambas partes':'Vista previa PDF del contrato';
+      frame.src=pdfUrl+(signedRecord?'#toolbar=1&navpanes=0':'#toolbar=1&navpanes=0');
+      frame.style.cssText='display:block;width:100%;height:min(82vh,1100px);border:0;background:#fff;border-radius:8px';
+      overlay.querySelector('.gxc-document-loading')?.replaceWith(frame);
+    }catch(error){
+      const message=document.createElement('div');
+      message.className='gxc-empty';
+      message.textContent='No fue posible generar la vista previa PDF: '+(error.message||'Error desconocido');
+      overlay.querySelector('.gxc-document-loading')?.replaceWith(message);
+    }
   }
   function openSignatureDialog(c,previewOverlay){
     const modal=document.createElement('div');modal.className='gxc-preview-overlay';modal.style.zIndex='10002';
