@@ -240,7 +240,20 @@ Deno.serve(async (req: Request) => {
     const contractorHeading = signatureLines[contractorLineIndex]?.trim() || "EL CONTRATISTA";
     const adminSigner = detailAfter(companyLineIndex, "Representante Legal:").replace(/^Representante Legal:\s*/i, "") || adminSignature.signer_name;
     const contractorSigner = detailAfter(contractorLineIndex, "Nombre:").replace(/^Nombre:\s*/i, "") || signerName;
-    const contractorIdText = detailAfter(contractorLineIndex, "C.C.").replace(/^C.C.\s*/i, "") || String(contract.variables?.DOCUMENTO || "").trim();
+    // Prefer the document label and value already rendered in the selected contract template.
+    // This preserves country-specific labels (for example, DNI in Argentina) without
+    // changing the template, contract body, or the administrator's Colombian C.C.
+    const contractorDocumentLine = detailAfter(contractorLineIndex, "Documento:");
+    const contractorDocumentValue = contractorDocumentLine.replace(/^Documento:\s*/i, "").trim();
+    const legacyContractorIdLine = detailAfter(contractorLineIndex, "C.C.");
+    const legacyContractorIdValue = legacyContractorIdLine.replace(/^C.C.\s*/i, "").trim();
+    const contractorIdLabel = contractorDocumentValue
+      ? contractorDocumentValue
+      : legacyContractorIdValue
+        ? "C.C. " + legacyContractorIdValue
+        : String(contract.variables?.DOCUMENTO || "").trim()
+          ? "C.C. " + String(contract.variables.DOCUMENTO).trim()
+          : "";
     const colGap = 28;
     const colWidth = (pageWidth - margin * 2 - colGap) / 2;
     const leftX = margin;
@@ -300,7 +313,7 @@ Deno.serve(async (req: Request) => {
     );
     drawSignatureColumn(
       rightX, contractorHeading, contractorSigner,
-      contractorIdText ? "C.C. " + contractorIdText : "",
+      contractorIdLabel,
       invitation.recipient_email, contractorSignatureImage, signerImage.type === "typed",
     );
     y = signatureLineY - 48;
