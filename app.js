@@ -5884,7 +5884,7 @@ async function createLiveTrainingModal(){
 
   if(isAdmin){
     const [teamResult,managerResult,creatorResult]=await Promise.all([
-      sb.from('teams').select('id,name').order('name'),
+      sb.from('teams').select('id,name,manager_id').order('name'),
       sb.from('managers').select('id,name,username,active').eq('active',true).order('name'),
       sb.from('profiles').select('id,username,full_name,active,team_id,manager_id').eq('role','creator').eq('active',true).order('full_name')
     ]);
@@ -5892,6 +5892,7 @@ async function createLiveTrainingModal(){
     if(managerResult.error)throw managerResult.error;
     if(creatorResult.error)throw creatorResult.error;
     audienceState.teams=teamResult.data||[];
+    audienceState.managersById=Object.fromEntries((managerResult.data||[]).map(m=>[m.id,m]));
     audienceState.people=[
       ...(managerResult.data||[]).map(m=>({id:m.id,name:m.name||m.username||'Manager',username:m.username||'',role:'manager'})),
       ...(creatorResult.data||[]).map(c=>({id:c.id,name:c.full_name||c.username||'Creador',username:c.username||'',role:'creator'}))
@@ -5936,11 +5937,13 @@ async function createLiveTrainingModal(){
     const chips=$('#ltAudienceChips'),options=$('#ltAudienceOptions'),search=$('#ltAudienceSearch');
     if(!chips||!options||!search)return;
     const allChip=audienceState.allAgency?'<span class="live-training-audience-chip is-all">Toda la agencia<button type="button" data-lt-remove-all aria-label="Quitar toda la agencia">×</button></span>':'';
+    const teamManagerIds=[...new Set(audienceState.teams.filter(t=>audienceState.selectedTeams.includes(t.id)&&t.manager_id&&audienceState.managersById[t.manager_id]).map(t=>t.manager_id))];
     const teamChips=audienceState.teams.filter(t=>audienceState.selectedTeams.includes(t.id)).map(t=>
       '<span class="live-training-audience-chip is-team">'+esc(t.name)+'<button type="button" data-lt-remove-team="'+esc(t.id)+'" aria-label="Quitar equipo">×</button></span>').join('');
-    const personChips=audienceState.people.filter(p=>audienceState.selectedPeople.some(x=>x.id===p.id&&x.type===p.role)).map(p=>
+    const teamManagerChips=teamManagerIds.map(id=>{const m=audienceState.managersById[id];return '<span class="live-training-audience-chip">'+esc(m.name||m.username||'Manager')+'<small>Manager del equipo</small></span>';}).join('');
+    const personChips=audienceState.people.filter(p=>audienceState.selectedPeople.some(x=>x.id===p.id&&x.type===p.role)&&!(p.role==='manager'&&teamManagerIds.includes(p.id))).map(p=>
       '<span class="live-training-audience-chip">'+esc(p.name)+'<small>'+ (p.role==='manager'?'Manager':'Creador') +'</small><button type="button" data-lt-remove-person="'+esc(p.id)+'" data-lt-person-type="'+p.role+'" aria-label="Quitar persona">×</button></span>').join('');
-    chips.innerHTML=allChip+teamChips+personChips;
+    chips.innerHTML=allChip+teamChips+teamManagerChips+personChips;
     const q=normalize(audienceState.query);
     let html='';
     if(!q&&!audienceState.allAgency){
@@ -5959,7 +5962,7 @@ async function createLiveTrainingModal(){
     if(people.length){
       html+='<div class="live-training-audience-section">Personas</div>';
       html+=people.map(p=>{
-        const selected=audienceState.selectedPeople.some(x=>x.id===p.id&&x.type===p.role);
+        const selected=audienceState.selectedPeople.some(x=>x.id===p.id&&x.type===p.role)||(p.role==='manager'&&teamManagerIds.includes(p.id));
         return '<button type="button" class="live-training-audience-option" data-lt-person="'+esc(p.id)+'" data-lt-person-type="'+p.role+'"><span><strong>'+esc(p.name)+'</strong><small>@'+esc(p.username||'sin_usuario')+' · '+(p.role==='manager'?'Manager':'Creador')+'</small></span><span class="live-training-audience-option-mark">'+(selected?'✓':'＋')+'</span></button>';
       }).join('');
     }
@@ -6030,10 +6033,15 @@ async function createLiveTrainingModal(){
           {target_type:'all_creators',target_id:null},
           {target_type:'all_managers',target_id:null}
         ];
-        else audienceTargets=[
-          ...audienceState.selectedTeams.map(id=>({target_type:'team',target_id:id})),
-          ...audienceState.selectedPeople.map(p=>({target_type:p.type,target_id:p.id}))
-        ];
+        else {
+          const teamManagerIds=[...new Set(audienceState.teams.filter(t=>audienceState.selectedTeams.includes(t.id)&&t.manager_id&&audienceState.managersById[t.manager_id]).map(t=>t.manager_id))];
+          const targets=[
+            ...audienceState.selectedTeams.map(id=>({target_type:'team',target_id:id})),
+            ...audienceState.selectedPeople.map(p=>({target_type:p.type,target_id:p.id})),
+            ...teamManagerIds.map(id=>({target_type:'manager',target_id:id}))
+          ];
+          audienceTargets=[...new Map(targets.map(x=>[x.target_type+':'+x.target_id,x])).values()];
+        }
         if(!audienceTargets.length)throw new Error('Selecciona toda la agencia, uno o varios equipos, o al menos una persona.');
       }
       const {data:created,error}=await sb.from('live_trainings').insert({title,description,scheduled_at:scheduled}).select('id').single();
