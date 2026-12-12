@@ -1369,20 +1369,22 @@ function updateCreatorBackButton(page=current) {
         else window.grayxonPrepareCreatorDeliveriesNavigation?.();
         return;
       }
-      if(state?.gxPortalNav===true&&state.from&&window.history.length>1){
-        window.history.back();
-        return;
-      }
-      if((activeRole==='admin'&&activePage==='admin'&&adminView!=='dashboard')||
-         (activeRole==='manager'&&activePage==='manager'&&managerView!=='dashboard')){
-        window.grayxonNavigateToDashboard?.();
-        return;
-      }
+      // Para usuarios autenticados, regresar siempre al dashboard de su rol.
+      // No usar history.back(): el historial puede apuntar a la portada pública antigua.
       if(session){
+        if(typeof window.grayxonNavigateToDashboard==='function'){
+          window.grayxonNavigateToDashboard();
+          return;
+        }
         const destination=activeRole==='admin'?'admin':activeRole==='manager'?'manager':'space';
         if(destination==='admin')adminView='dashboard';
         if(destination==='manager')managerView='dashboard';
-        if(activePage!==destination||current!==destination){nav(destination);return;}
+        nav(destination);
+        return;
+      }
+      if(state?.gxPortalNav===true&&state.from&&window.history.length>1){
+        window.history.back();
+        return;
       }
       nav('home');
     });
