@@ -5966,6 +5966,34 @@ async function createLiveTrainingModal(){
     if(!html)html='<div class="live-training-audience-empty">No encontramos coincidencias.</div>';
     options.innerHTML=html;
     options.hidden=!audienceState.open;
+    // Bind selection directly to each freshly rendered option. This avoids
+    // relying on delegated bubbling after the options list is re-rendered.
+    options.querySelectorAll('[data-lt-all-agency],[data-lt-team],[data-lt-person]').forEach(option=>{
+      option.addEventListener('click',()=>{
+        if(option.hasAttribute('data-lt-all-agency')){
+          audienceState.allAgency=true;
+          audienceState.selectedTeams=[];
+          audienceState.selectedPeople=[];
+          audienceState.open=false;
+          search.value='';
+          audienceState.query='';
+        }else if(option.hasAttribute('data-lt-team')){
+          audienceState.allAgency=false;
+          const id=option.dataset.ltTeam;
+          audienceState.selectedTeams=audienceState.selectedTeams.includes(id)
+            ?audienceState.selectedTeams.filter(x=>x!==id)
+            :[...audienceState.selectedTeams,id];
+        }else if(option.hasAttribute('data-lt-person')){
+          audienceState.allAgency=false;
+          const item={id:option.dataset.ltPerson,type:option.dataset.ltPersonType};
+          const exists=audienceState.selectedPeople.some(x=>x.id===item.id&&x.type===item.type);
+          audienceState.selectedPeople=exists
+            ?audienceState.selectedPeople.filter(x=>!(x.id===item.id&&x.type===item.type))
+            :[...audienceState.selectedPeople,item];
+        }
+        renderAudiencePicker();
+      });
+    });
   };
 
   if(isAdmin){
@@ -5980,12 +6008,6 @@ async function createLiveTrainingModal(){
       if(removeTeam){audienceState.selectedTeams=audienceState.selectedTeams.filter(id=>id!==removeTeam.dataset.ltRemoveTeam);renderAudiencePicker();return;}
       const removePerson=e.target.closest('[data-lt-remove-person]');
       if(removePerson){audienceState.selectedPeople=audienceState.selectedPeople.filter(x=>!(x.id===removePerson.dataset.ltRemovePerson&&x.type===removePerson.dataset.ltPersonType));renderAudiencePicker();return;}
-      const all=e.target.closest('[data-lt-all-agency]');
-      if(all){audienceState.allAgency=true;audienceState.selectedTeams=[];audienceState.selectedPeople=[];audienceState.open=false;search.value='';audienceState.query='';renderAudiencePicker();return;}
-      const team=e.target.closest('[data-lt-team]');
-      if(team){audienceState.allAgency=false;const id=team.dataset.ltTeam;audienceState.selectedTeams=audienceState.selectedTeams.includes(id)?audienceState.selectedTeams.filter(x=>x!==id):[...audienceState.selectedTeams,id];renderAudiencePicker();return;}
-      const person=e.target.closest('[data-lt-person]');
-      if(person){audienceState.allAgency=false;const item={id:person.dataset.ltPerson,type:person.dataset.ltPersonType};const exists=audienceState.selectedPeople.some(x=>x.id===item.id&&x.type===item.type);audienceState.selectedPeople=exists?audienceState.selectedPeople.filter(x=>!(x.id===item.id&&x.type===item.type)):[...audienceState.selectedPeople,item];renderAudiencePicker();return;}
     });
     el.addEventListener('click',e=>{
       // Selecting an option re-renders the list and detaches the clicked node
