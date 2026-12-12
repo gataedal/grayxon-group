@@ -5999,7 +5999,7 @@ async function createLiveTrainingModal(){
   if(isAdmin){
     const control=$('#ltAudienceControl');
     const search=$('#ltAudienceSearch');
-    control.addEventListener('focusin',()=>{audienceState.open=true;renderAudiencePicker();});
+    search.addEventListener('focus',()=>{if(!audienceState.open){audienceState.open=true;renderAudiencePicker();}});
     search.addEventListener('input',()=>{audienceState.query=search.value;audienceState.open=true;renderAudiencePicker();});
     control.addEventListener('click',e=>{
       const removeAll=e.target.closest('[data-lt-remove-all]');
