@@ -21,7 +21,18 @@
   }
   function isRoleHomePage() {
     const homeByRole={creator:'space',manager:'manager',admin:'admin'};
-    return document.body?.dataset?.grayxonPage===homeByRole[role()];
+    const activePage=document.body?.dataset?.grayxonPage;
+    if(activePage!==homeByRole[role()])return false;
+
+    // Admin y manager mantienen la ruta principal mientras muestran subsecciones.
+    // El Buzón solo pertenece al dashboard, no a esas vistas internas.
+    if(role()==='admin')return typeof adminView!=='undefined'&&adminView==='dashboard';
+    if(role()==='manager')return typeof managerView!=='undefined'&&managerView==='dashboard';
+
+    // Algunas pantallas del creador se muestran como overlay sin cambiar la ruta.
+    const deliveries=document.getElementById('gxCreatorDeliveriesScreen');
+    if(deliveries&&!deliveries.hidden)return false;
+    return role()==='creator';
   }
   function ensureButton() {
     if (!state.backendReady || !authorized() || !isRoleHomePage()) { $('#gxMailboxOpen')?.remove(); return; }
@@ -359,8 +370,18 @@
   }
   async function boot() {
     injectStyles();
-    const observer=new MutationObserver(()=>{openIfAuthChanged();});
-    observer.observe(document.body,{attributes:true,attributeFilter:['class','data-grayxon-page']});
+    let syncQueued=false;
+    const scheduleButtonSync=()=>{
+      if(syncQueued)return;
+      syncQueued=true;
+      Promise.resolve().then(()=>{syncQueued=false;openIfAuthChanged();});
+    };
+    const observer=new MutationObserver(scheduleButtonSync);
+    // También detecta cambios de subsección que no modifican grayxonPage
+    // (por ejemplo, dashboard → gestión dentro de admin o manager).
+    observer.observe(document.body,{attributes:true,attributeFilter:['class','data-grayxon-page'],childList:true,subtree:true});
+    window.addEventListener('popstate',scheduleButtonSync);
+    window.addEventListener('hashchange',scheduleButtonSync);
     let tries=0; const timer=setInterval(()=>{openIfAuthChanged();if(++tries>120)clearInterval(timer);},250);
     window.addEventListener('grayxon:mailbox-refresh',refreshBadge);
     openIfAuthChanged();
