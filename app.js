@@ -5988,7 +5988,11 @@ async function createLiveTrainingModal(){
       if(person){audienceState.allAgency=false;const item={id:person.dataset.ltPerson,type:person.dataset.ltPersonType};const exists=audienceState.selectedPeople.some(x=>x.id===item.id&&x.type===item.type);audienceState.selectedPeople=exists?audienceState.selectedPeople.filter(x=>!(x.id===item.id&&x.type===item.type)):[...audienceState.selectedPeople,item];renderAudiencePicker();return;}
     });
     el.addEventListener('click',e=>{
-      if(!control.contains(e.target)&&audienceState.open){audienceState.open=false;renderAudiencePicker();}
+      // Selecting an option re-renders the list and detaches the clicked node
+      // before this bubbling listener runs. Use the original event path so an
+      // internal selection is not mistaken for a click outside the picker.
+      const eventPath=typeof e.composedPath==='function'?e.composedPath():[];
+      if(!eventPath.includes(control)&&!control.contains(e.target)&&audienceState.open){audienceState.open=false;renderAudiencePicker();}
     });
     renderAudiencePicker();
   }
