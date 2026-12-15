@@ -9073,9 +9073,35 @@ let gxUnifiedFiles = [];
 const GX_ANNOUNCEMENT_BUCKET = 'announcement-media';
 const GX_POLL_BUCKET = 'poll-media';
 
-// Reutiliza enlaces firmados de medios privados durante su vigencia.
-// La caché vive solo en memoria y está aislada por usuario, bucket y ruta.
+// Reutiliza enlaces firmados privados durante su vigencia.
+// Memoria para navegación y localStorage por usuario para sobrevivir recargas.
 const gxSignedMediaUrlCache = new Map();
+const GX_SIGNED_MEDIA_STORAGE_KEY='gx_signed_media_urls_v1';
+function gxReadPersistentSignedMediaUrl(key,now){
+  try{
+    const saved=JSON.parse(localStorage.getItem(GX_SIGNED_MEDIA_STORAGE_KEY)||'{}');
+    const item=saved[key];
+    if(item?.signedUrl&&Number(item.expiresAt)>now+30000)return item;
+    if(item){delete saved[key];localStorage.setItem(GX_SIGNED_MEDIA_STORAGE_KEY,JSON.stringify(saved));}
+  }catch(_){}
+  return null;
+}
+function gxWritePersistentSignedMediaUrl(key,item){
+  try{
+    const saved=JSON.parse(localStorage.getItem(GX_SIGNED_MEDIA_STORAGE_KEY)||'{}');
+    const now=Date.now();
+    for(const [savedKey,value] of Object.entries(saved)){
+      if(!value?.signedUrl||Number(value.expiresAt)<=now+30000)delete saved[savedKey];
+    }
+    saved[key]=item;
+    const keys=Object.keys(saved);
+    if(keys.length>240){
+      keys.sort((a,b)=>Number(saved[a]?.expiresAt||0)-Number(saved[b]?.expiresAt||0));
+      for(const oldKey of keys.slice(0,keys.length-240))delete saved[oldKey];
+    }
+    localStorage.setItem(GX_SIGNED_MEDIA_STORAGE_KEY,JSON.stringify(saved));
+  }catch(_){}
+}
 async function gxGetCachedSignedMediaUrl(bucket,path,expiresIn=300){
   const uid=session?.user?.id||'anonymous';
   const key=uid+'|'+bucket+'|'+path+'|'+expiresIn;
@@ -9087,6 +9113,11 @@ async function gxGetCachedSignedMediaUrl(bucket,path,expiresIn=300){
     return {data:{signedUrl:cached.signedUrl},error:null};
   }
   if(cached?.promise)return cached.promise;
+  const persisted=gxReadPersistentSignedMediaUrl(key,now);
+  if(persisted){
+    gxSignedMediaUrlCache.set(key,{...persisted,promise:null});
+    return {data:{signedUrl:persisted.signedUrl},error:null};
+  }
   const entry={signedUrl:null,expiresAt:0,promise:null};
   gxSignedMediaUrlCache.set(key,entry);
   entry.promise=(async()=>{
@@ -9099,6 +9130,7 @@ async function gxGetCachedSignedMediaUrl(bucket,path,expiresIn=300){
       entry.signedUrl=result.data.signedUrl;
       entry.expiresAt=Date.now()+Math.max(0,expiresIn*1000-45000);
       entry.promise=null;
+      gxWritePersistentSignedMediaUrl(key,{signedUrl:entry.signedUrl,expiresAt:entry.expiresAt});
       return result;
     }catch(error){
       if(gxSignedMediaUrlCache.get(key)===entry)gxSignedMediaUrlCache.delete(key);
