@@ -8033,10 +8033,10 @@ async function uploadProfileAvatar(){
     const uid=session.user.id;
     path=`${uid}/${Date.now()}.jpg`;
     showStatus('Subiendo foto optimizada…');
-    const {error:uploadErr}=await sb.storage.from('profile-avatars').upload(path,file,{upsert:false,contentType:'image/jpeg',cacheControl:'0'});
+    const {error:uploadErr}=await sb.storage.from('profile-avatars').upload(path,file,{upsert:false,contentType:'image/jpeg',cacheControl:'31536000'});
     if(uploadErr) throw new Error('No se pudo subir la foto: '+uploadErr.message);
     const publicUrl=sb.storage.from('profile-avatars').getPublicUrl(path).data.publicUrl;
-    const url=publicUrl+(publicUrl.includes('?')?'&':'?')+'v='+Date.now();
+    const url=publicUrl;
     const {error:saveErr}=await sb.from('profile_details').upsert({user_id:uid,avatar_path:path,avatar_url:url,updated_at:new Date().toISOString()},{onConflict:'user_id'});
     if(saveErr) throw new Error('La imagen se subió, pero no se pudo guardar el perfil: '+saveErr.message);
     profileDetails={...(profileDetails||{}),avatar_path:path,avatar_url:url};
@@ -9072,6 +9072,42 @@ let gxAnnouncementFiles = [];
 let gxUnifiedFiles = [];
 const GX_ANNOUNCEMENT_BUCKET = 'announcement-media';
 const GX_POLL_BUCKET = 'poll-media';
+
+// Reutiliza enlaces firmados de medios privados durante su vigencia.
+// La caché vive solo en memoria y está aislada por usuario, bucket y ruta.
+const gxSignedMediaUrlCache = new Map();
+async function gxGetCachedSignedMediaUrl(bucket,path,expiresIn=300){
+  const uid=session?.user?.id||'anonymous';
+  const key=uid+'|'+bucket+'|'+path;
+  const now=Date.now();
+  const cached=gxSignedMediaUrlCache.get(key);
+  if(cached?.signedUrl&&cached.expiresAt>now+30000){
+    gxSignedMediaUrlCache.delete(key);
+    gxSignedMediaUrlCache.set(key,cached);
+    return {data:{signedUrl:cached.signedUrl},error:null};
+  }
+  if(cached?.promise)return cached.promise;
+  const entry={signedUrl:null,expiresAt:0,promise:null};
+  entry.promise=(async()=>{
+    try{
+      const result=await sb.storage.from(bucket).createSignedUrl(path,expiresIn,{download:false});
+      if(result.error||!result.data?.signedUrl){
+        if(gxSignedMediaUrlCache.get(key)===entry)gxSignedMediaUrlCache.delete(key);
+        return result;
+      }
+      entry.signedUrl=result.data.signedUrl;
+      entry.expiresAt=Date.now()+Math.max(0,expiresIn*1000-45000);
+      entry.promise=null;
+      return result;
+    }catch(error){
+      if(gxSignedMediaUrlCache.get(key)===entry)gxSignedMediaUrlCache.delete(key);
+      throw error;
+    }
+  })();
+  gxSignedMediaUrlCache.set(key,entry);
+  while(gxSignedMediaUrlCache.size>240)gxSignedMediaUrlCache.delete(gxSignedMediaUrlCache.keys().next().value);
+  return entry.promise;
+}
 function gxAnnouncementCanPublish(){ return !!session && ['admin','manager'].includes(profile?.role); }
 function gxAnnouncementEsc(v){ return esc(String(v ?? '')); }
 
@@ -9226,7 +9262,7 @@ function gxLoadCreatorRecentAnnouncementsLegacy(){
       for(const a of visible){
         const file=(a.announcement_attachments||[]).find(f=>f.mime_type?.startsWith('image/'));
         if(!file)continue;
-        const {data:urlData}=await withTimeout(sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(file.storage_path,300,{download:false}),8000);
+        const {data:urlData}=await withTimeout(gxGetCachedSignedMediaUrl(GX_ANNOUNCEMENT_BUCKET,file.storage_path,300),8000);
         if(!urlData?.signedUrl)continue;
         host=getLiveHost();
         if(!host?.isConnected)continue;
@@ -9461,7 +9497,7 @@ async function gxLoadPolls(){
   feed.querySelectorAll('[data-edit-poll]').forEach(b=>b.addEventListener('click',()=>gxEditPoll(b.dataset.editPoll)));
   if(profile?.role==='admin') feed.querySelectorAll('[data-poll-participation]').forEach(b=>b.addEventListener('click',()=>gxShowPollParticipation(b.dataset.pollParticipation)));
   gxTrackVisiblePollCards(feed);
-  for(const node of feed.querySelectorAll('[data-poll-inline-path]')){const path=node.dataset.pollInlinePath,mime=node.dataset.pollInlineMime,name=node.dataset.pollInlineName;const {data:d,error:signErr}=await sb.storage.from(GX_POLL_BUCKET).createSignedUrl(path,300,{download:false});if(signErr||!d?.signedUrl){node.innerHTML=`<span class="gx-ann-preview-error">No se pudo cargar ${gxAnnouncementEsc(name)}.</span>`;continue;}if(mime?.startsWith('image/')){node.innerHTML=`<button type="button" class="gx-ann-image-open" aria-label="Ampliar imagen"><img src="${d.signedUrl}" alt="${gxAnnouncementEsc(name)}" loading="lazy" draggable="false"><span>Ampliar imagen ⤢</span></button>`;node.querySelector('button')?.addEventListener('click',()=>gxOpenAnnouncementPreview(d.signedUrl,'image',name));}else if(mime?.startsWith('video/'))node.innerHTML=`<video controls controlsList="nodownload noremoteplayback" disablepictureinpicture playsinline preload="metadata" src="${d.signedUrl}"></video>`;else if(mime?.startsWith('audio/'))node.innerHTML=`<audio controls controlsList="nodownload noremoteplayback" preload="metadata" src="${d.signedUrl}"></audio>`;else if(mime==='application/pdf')node.innerHTML=`<div class="gx-ann-pdf-wrap"><div class="gx-ann-pdf-label">📄 ${gxAnnouncementEsc(name)} · Vista previa</div><iframe title="Vista previa de ${gxAnnouncementEsc(name)}" src="${d.signedUrl}#toolbar=0&navpanes=0&scrollbar=0" loading="lazy"></iframe></div>`;else node.innerHTML=`<span class="gx-ann-preview-error">${gxAnnouncementEsc(name)} · Formato no compatible.</span>`;}
+  for(const node of feed.querySelectorAll('[data-poll-inline-path]')){const path=node.dataset.pollInlinePath,mime=node.dataset.pollInlineMime,name=node.dataset.pollInlineName;const {data:d,error:signErr}=await gxGetCachedSignedMediaUrl(GX_POLL_BUCKET,path,300);if(signErr||!d?.signedUrl){node.innerHTML=`<span class="gx-ann-preview-error">No se pudo cargar ${gxAnnouncementEsc(name)}.</span>`;continue;}if(mime?.startsWith('image/')){node.innerHTML=`<button type="button" class="gx-ann-image-open" aria-label="Ampliar imagen"><img src="${d.signedUrl}" alt="${gxAnnouncementEsc(name)}" loading="lazy" draggable="false"><span>Ampliar imagen ⤢</span></button>`;node.querySelector('button')?.addEventListener('click',()=>gxOpenAnnouncementPreview(d.signedUrl,'image',name));}else if(mime?.startsWith('video/'))node.innerHTML=`<video controls controlsList="nodownload noremoteplayback" disablepictureinpicture playsinline preload="metadata" src="${d.signedUrl}"></video>`;else if(mime?.startsWith('audio/'))node.innerHTML=`<audio controls controlsList="nodownload noremoteplayback" preload="metadata" src="${d.signedUrl}"></audio>`;else if(mime==='application/pdf')node.innerHTML=`<div class="gx-ann-pdf-wrap"><div class="gx-ann-pdf-label">📄 ${gxAnnouncementEsc(name)} · Vista previa</div><iframe title="Vista previa de ${gxAnnouncementEsc(name)}" src="${d.signedUrl}#toolbar=0&navpanes=0&scrollbar=0" loading="lazy"></iframe></div>`;else node.innerHTML=`<span class="gx-ann-preview-error">${gxAnnouncementEsc(name)} · Formato no compatible.</span>`;}
 }
 // Registra una visualización solo cuando la tarjeta entra en pantalla.
 function gxTrackVisiblePollCards(feed){
@@ -9704,7 +9740,7 @@ async function gxLoadAnnouncements({silent=false}={}){
   const unread=ids.filter(id=>!readSet.has(id)); if(!silent&&unread.length) await sb.from('announcement_reads').upsert(unread.map(announcement_id=>({announcement_id,user_id:session.user.id})),{onConflict:'announcement_id,user_id',ignoreDuplicates:true});
   await gxRefreshAnnouncementUnreadCount();
   if(silent)window.scrollTo(0,priorScroll);
-  for(const node of feed.querySelectorAll('[data-ann-inline-path]')){const path=node.dataset.annInlinePath;const mime=node.dataset.annInlineMime;const name=node.dataset.annInlineName;const {data:d}=await sb.storage.from(GX_ANNOUNCEMENT_BUCKET).createSignedUrl(path,300,{download:false});if(!d?.signedUrl){node.innerHTML='<span class="gx-ann-preview-error">No se pudo cargar la vista previa.</span>';continue;}if(mime?.startsWith('image/')){node.innerHTML=`<button type="button" class="gx-ann-image-open" aria-label="Ampliar imagen"><img src="${d.signedUrl}" alt="${gxAnnouncementEsc(name)}" loading="lazy" draggable="false" oncontextmenu="return false"><span>Ampliar imagen ⤢</span></button>`;node.querySelector('button')?.addEventListener('click',()=>gxOpenAnnouncementPreview(d.signedUrl,'image',name));}else if(mime?.startsWith('video/'))node.innerHTML=`<video controls controlsList="nodownload noremoteplayback" disablepictureinpicture playsinline preload="metadata" oncontextmenu="return false" src="${d.signedUrl}"></video>`;else if(mime?.startsWith('audio/'))node.innerHTML=`<audio controls controlsList="nodownload noremoteplayback" preload="metadata" oncontextmenu="return false" src="${d.signedUrl}"></audio>`;else if(mime==='application/pdf')node.innerHTML=`<div class="gx-ann-pdf-wrap"><div class="gx-ann-pdf-label">📄 ${gxAnnouncementEsc(name)} · Vista previa</div><iframe title="Vista previa de ${gxAnnouncementEsc(name)}" src="${d.signedUrl}#toolbar=0&navpanes=0&scrollbar=0" loading="lazy" oncontextmenu="return false"></iframe></div>`;else node.innerHTML=`<div class="gx-ann-preview-error">${gxAnnouncementEsc(name)} · Este formato no admite vista previa integrada. Adjunta una imagen, video, audio o PDF para que el contenido se vea aquí sin un botón de descarga.</div>`;}
+  for(const node of feed.querySelectorAll('[data-ann-inline-path]')){const path=node.dataset.annInlinePath;const mime=node.dataset.annInlineMime;const name=node.dataset.annInlineName;const {data:d}=await gxGetCachedSignedMediaUrl(GX_ANNOUNCEMENT_BUCKET,path,300);if(!d?.signedUrl){node.innerHTML='<span class="gx-ann-preview-error">No se pudo cargar la vista previa.</span>';continue;}if(mime?.startsWith('image/')){node.innerHTML=`<button type="button" class="gx-ann-image-open" aria-label="Ampliar imagen"><img src="${d.signedUrl}" alt="${gxAnnouncementEsc(name)}" loading="lazy" draggable="false" oncontextmenu="return false"><span>Ampliar imagen ⤢</span></button>`;node.querySelector('button')?.addEventListener('click',()=>gxOpenAnnouncementPreview(d.signedUrl,'image',name));}else if(mime?.startsWith('video/'))node.innerHTML=`<video controls controlsList="nodownload noremoteplayback" disablepictureinpicture playsinline preload="metadata" oncontextmenu="return false" src="${d.signedUrl}"></video>`;else if(mime?.startsWith('audio/'))node.innerHTML=`<audio controls controlsList="nodownload noremoteplayback" preload="metadata" oncontextmenu="return false" src="${d.signedUrl}"></audio>`;else if(mime==='application/pdf')node.innerHTML=`<div class="gx-ann-pdf-wrap"><div class="gx-ann-pdf-label">📄 ${gxAnnouncementEsc(name)} · Vista previa</div><iframe title="Vista previa de ${gxAnnouncementEsc(name)}" src="${d.signedUrl}#toolbar=0&navpanes=0&scrollbar=0" loading="lazy" oncontextmenu="return false"></iframe></div>`;else node.innerHTML=`<div class="gx-ann-preview-error">${gxAnnouncementEsc(name)} · Este formato no admite vista previa integrada. Adjunta una imagen, video, audio o PDF para que el contenido se vea aquí sin un botón de descarga.</div>`;}
   feed.querySelectorAll('[data-ann-react]').forEach(b=>b.onclick=()=>gxToggleAnnouncementReaction(b.dataset.annReact,b.dataset.annEmoji));
   feed.querySelectorAll('[data-ann-delete]').forEach(b=>b.onclick=()=>gxDeleteAnnouncement(b.dataset.annDelete));
 }
