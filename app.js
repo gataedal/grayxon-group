@@ -9079,16 +9079,16 @@ const gxSignedMediaUrlCache = new Map();
 const GX_SIGNED_MEDIA_STORAGE_KEY='gx_signed_media_urls_v1';
 function gxReadPersistentSignedMediaUrl(key,now){
   try{
-    const saved=JSON.parse(localStorage.getItem(GX_SIGNED_MEDIA_STORAGE_KEY)||'{}');
+    const saved=JSON.parse(sessionStorage.getItem(GX_SIGNED_MEDIA_STORAGE_KEY)||'{}');
     const item=saved[key];
     if(item?.signedUrl&&Number(item.expiresAt)>now+30000)return item;
-    if(item){delete saved[key];localStorage.setItem(GX_SIGNED_MEDIA_STORAGE_KEY,JSON.stringify(saved));}
+    if(item){delete saved[key];sessionStorage.setItem(GX_SIGNED_MEDIA_STORAGE_KEY,JSON.stringify(saved));}
   }catch(_){}
   return null;
 }
 function gxWritePersistentSignedMediaUrl(key,item){
   try{
-    const saved=JSON.parse(localStorage.getItem(GX_SIGNED_MEDIA_STORAGE_KEY)||'{}');
+    const saved=JSON.parse(sessionStorage.getItem(GX_SIGNED_MEDIA_STORAGE_KEY)||'{}');
     const now=Date.now();
     for(const [savedKey,value] of Object.entries(saved)){
       if(!value?.signedUrl||Number(value.expiresAt)<=now+30000)delete saved[savedKey];
@@ -9099,7 +9099,7 @@ function gxWritePersistentSignedMediaUrl(key,item){
       keys.sort((a,b)=>Number(saved[a]?.expiresAt||0)-Number(saved[b]?.expiresAt||0));
       for(const oldKey of keys.slice(0,keys.length-240))delete saved[oldKey];
     }
-    localStorage.setItem(GX_SIGNED_MEDIA_STORAGE_KEY,JSON.stringify(saved));
+    sessionStorage.setItem(GX_SIGNED_MEDIA_STORAGE_KEY,JSON.stringify(saved));
   }catch(_){}
 }
 async function gxGetCachedSignedMediaUrl(bucket,path,expiresIn=300){
