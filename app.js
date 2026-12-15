@@ -9078,7 +9078,7 @@ const GX_POLL_BUCKET = 'poll-media';
 const gxSignedMediaUrlCache = new Map();
 async function gxGetCachedSignedMediaUrl(bucket,path,expiresIn=300){
   const uid=session?.user?.id||'anonymous';
-  const key=uid+'|'+bucket+'|'+path;
+  const key=uid+'|'+bucket+'|'+path+'|'+expiresIn;
   const now=Date.now();
   const cached=gxSignedMediaUrlCache.get(key);
   if(cached?.signedUrl&&cached.expiresAt>now+30000){
@@ -9088,6 +9088,7 @@ async function gxGetCachedSignedMediaUrl(bucket,path,expiresIn=300){
   }
   if(cached?.promise)return cached.promise;
   const entry={signedUrl:null,expiresAt:0,promise:null};
+  gxSignedMediaUrlCache.set(key,entry);
   entry.promise=(async()=>{
     try{
       const result=await sb.storage.from(bucket).createSignedUrl(path,expiresIn,{download:false});
@@ -9104,7 +9105,6 @@ async function gxGetCachedSignedMediaUrl(bucket,path,expiresIn=300){
       throw error;
     }
   })();
-  gxSignedMediaUrlCache.set(key,entry);
   while(gxSignedMediaUrlCache.size>240)gxSignedMediaUrlCache.delete(gxSignedMediaUrlCache.keys().next().value);
   return entry.promise;
 }
