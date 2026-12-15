@@ -9074,7 +9074,7 @@ const GX_ANNOUNCEMENT_BUCKET = 'announcement-media';
 const GX_POLL_BUCKET = 'poll-media';
 
 // Reutiliza enlaces firmados privados durante su vigencia.
-// Memoria para navegación y localStorage por usuario para sobrevivir recargas.
+// Memoria para navegación y sessionStorage por usuario para sobrevivir recargas de la pestaña.
 const gxSignedMediaUrlCache = new Map();
 const GX_SIGNED_MEDIA_STORAGE_KEY='gx_signed_media_urls_v1';
 function gxReadPersistentSignedMediaUrl(key,now){
