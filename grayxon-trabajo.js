@@ -990,7 +990,7 @@
       return [...form.querySelectorAll('.gx-wp-period-objective')].map((card,i)=>{
         const n=card.dataset.wpMission,kind=card.dataset.kind;
         const mission={letter:String.fromCharCode(65+i),type:kind,title:card.dataset.title||'',objective:kind==='predefined'?(card.dataset.title||''):(card.dataset.objective||''),description:card.querySelector('[data-wp-description]')?.value??card.dataset.description??'',links:String(card.querySelector('[data-wp-links]')?.value??card.dataset.links??'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),attachments:[]};
-        if(kind==='predefined'){mission.target_key=card.dataset.targetKey;mission.target=Number(card.dataset.target||0);}
+        if(kind==='predefined'){mission.target_key=card.dataset.targetKey;mission.target=Number(card.querySelector('[data-wp-target-value]')?.value??card.dataset.target??0);}
         if(includeFormIndex)mission.formIndex=Number(n);
         return mission;
       });
