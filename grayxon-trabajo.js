@@ -99,11 +99,12 @@
       return;
     }
 
-    if (profile?.role === 'manager' && profile.active === true && profile.manager_id) {
+    if (profile?.role === 'manager' && profile.active === true) {
+      // profiles.manager_id identifica al manager asignado a un creador;
+      // no es el ID propio del registro de managers. Resolver por user_id.
       const { data: managerRow, error: managerError } = await sb
         .from('managers')
         .select('id,user_id,name,active')
-        .eq('id', profile.manager_id)
         .eq('user_id', user.id)
         .eq('active', true)
         .maybeSingle();
