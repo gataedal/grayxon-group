@@ -126,7 +126,7 @@
     if(error){console.error('[Mis entregas]',error);listRoot.innerHTML='<div class="gx-delivery-empty">No pudimos cargar tus entregas. Intenta nuevamente.</div>';return;}
     deliveries=data||[];
     const {data:plans,error:plansError}=await sb.from('gx_creator_action_plans')
-      .select('id,title,objective,success_criteria,status,start_date,target_date,targets,source_period_start,source_period_end,created_at')
+      .select('id,title,objective,description,missions,reward,success_criteria,status,start_date,target_date,targets,source_period_start,source_period_end,created_at')
       .eq('creator_user_id',currentUserId).neq('status','cancelled').order('created_at',{ascending:false});
     if(plansError)console.warn('[Mis entregas · planes]',plansError.message);
     actionPlans=plans||[];
@@ -225,7 +225,7 @@
     detailRoot.hidden=false;
   }
 
-  function openActionPlan(id){
+  async function openActionPlan(id){
     const plan=actionPlans.find(item=>item.id===id);if(!plan)return;
     const start=plan.source_period_start||plan.start_date,end=plan.source_period_end||plan.target_date;
     const monthName=value=>value?new Intl.DateTimeFormat('es-CO',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(String(value).slice(0,10)+'T00:00:00Z')):'';
@@ -233,6 +233,11 @@
     const targets=plan.targets||{};
     const labels={diamonds:'Diamantes',live_hours:'Horas LIVE',valid_days:'Días válidos',battles:'Batallas',fan_club_members:'Miembros del club de fans'};
     const targetCards=Object.entries(labels).filter(([key])=>targets[key]!=null).map(([key,label])=>'<div class="gx-action-plan-target"><small>'+label+'</small><strong>'+esc(targets[key])+'</strong></div>').join('');
+    const missionCards=await Promise.all((plan.missions||[]).map(async(m,i)=>{
+      const links=(m.links||[]).filter(url=>/^https?:\\/\\//i.test(url)).map(url=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a>').join('<br>');
+      const files=await Promise.all((m.attachments||[]).map(async file=>{const result=await sb.storage.from(file.bucket||'gx-creator-work-plan-files').createSignedUrl(file.path,3600);return result.error?'':'<a class="gx-delivery-btn" href="'+esc(result.data.signedUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(file.name||'Ver archivo')+'</a>';}));
+      return '<section class="gx-action-plan-block"><h3>Misión '+esc(m.letter||String.fromCharCode(65+i))+': '+esc(m.title||'Misión')+'</h3><p><strong>Objetivo:</strong> '+esc(m.objective||'')+'</p>'+(m.description?'<p style="margin-top:8px">'+esc(m.description)+'</p>':'')+(links?'<p style="margin-top:8px">'+links+'</p>':'')+(files.filter(Boolean).length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+files.filter(Boolean).join('')+'</div>':'')+'</section>';
+    }));
     const updates=planUpdates.filter(item=>item.plan_id===id);
     const statusLabels={active:'En curso',paused:'En pausa',completed:'Completado'};
     const metricLabels={diamonds:'Diamantes',live_hours:'Horas LIVE',valid_days:'Días válidos',battles:'Batallas',fan_club_members:'Miembros del club de fans'};
@@ -240,10 +245,12 @@
     screen.querySelector('#gxCreatorDeliveryMeta').textContent=(plan.title||'Plan de trabajo')+' · '+(statusLabels[plan.status]||'Plan');
     const body=screen.querySelector('#gxCreatorDeliveryFiles');
     body.innerHTML='<div class="gx-action-plan-content">'+
-      '<section class="gx-action-plan-block"><h3>Objetivo y acuerdos</h3><p>'+esc(plan.objective||'Tu manager aún no ha añadido una descripción.')+'</p></section>'+
+      '<section class="gx-action-plan-block"><h3>Objetivo y acuerdos</h3><p>'+esc(plan.objective||'Tu manager aún no ha añadido una descripción.')+'</p>'+(plan.description?'<p style="margin-top:8px">'+esc(plan.description)+'</p>':'')+'</section>'+
       '<section class="gx-action-plan-block"><h3>Periodo del plan</h3><p>'+esc(period)+'</p></section>'+
       (plan.success_criteria?'<section class="gx-action-plan-block"><h3>Cómo mediremos el avance</h3><p>'+esc(plan.success_criteria)+'</p></section>':'')+
       (targetCards?'<section class="gx-action-plan-block"><h3>Metas</h3><div class="gx-action-plan-targets">'+targetCards+'</div></section>':'')+
+      missionCards.join('')+
+      (plan.reward?.enabled&&plan.reward?.label?'<section class="gx-action-plan-block"><h3>Recompensa</h3><p>'+esc(plan.reward.label)+(plan.reward.description?' · '+esc(plan.reward.description):'')+'</p></section>':'')+
       '<section class="gx-action-plan-block"><h3>Actualizaciones de tu manager</h3>'+(updates.length?updates.map(item=>{
         const metrics=item.progress_metrics||{};
         const metricCards=Object.entries(metricLabels).filter(([key])=>metrics[key]!=null).map(([key,label])=>'<div class="gx-action-plan-target"><small>'+label+'</small><strong>'+esc(metrics[key])+'</strong></div>').join('');
