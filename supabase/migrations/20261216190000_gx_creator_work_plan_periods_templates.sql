@@ -250,7 +250,7 @@ begin
   end if;
   if cardinality(p_creator_ids) <> (
     select count(distinct creator_id)::integer
-    from unnest(p_creator_ids) as creator_id
+    from unnest(p_creator_ids) as ids(creator_id)
   ) then
     raise exception 'La selección contiene creadores duplicados.';
   end if;
