@@ -32,4 +32,4 @@ begin
   ) then
     raise exception 'Work plan bucket MIME allowlist is incomplete';
   end if;
-end $;
+end $$;
