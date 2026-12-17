@@ -18,4 +18,18 @@ begin
   if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='gx_work_plan_files_read') then
     raise exception 'Missing private work plan file read policy';
   end if;
-end $$;
+  if not exists(
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='gx_create_creator_work_plan_period_v2'
+      and position('sent_to_creator_at' in pg_get_functiondef(p.oid))>0
+  ) then
+    raise exception 'New work plans must be published to creator deliveries';
+  end if;
+  if not exists(
+    select 1 from storage.buckets
+    where id='gx-creator-work-plan-files'
+      and allowed_mime_types @> array['image/jpeg','image/png','image/webp','application/pdf','text/plain','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']::text[]
+  ) then
+    raise exception 'Work plan bucket MIME allowlist is incomplete';
+  end if;
+end $;
