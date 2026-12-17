@@ -576,7 +576,8 @@
     const form=document.getElementById('gxActionPlanForm'),preview=document.getElementById('gxFollowupPlanPreview'),actions=document.getElementById('gxFollowupSavedPlanActions');if(!form||!preview||!actions)return;
     if(!plan){preview.hidden=true;actions.hidden=true;form.hidden=false;return;}
     const targets=plan.targets||{};const labels=[['Diamantes','diamonds'],['Horas LIVE','live_hours'],['Días válidos','valid_days'],['Batallas','battles'],['Miembros del club de fans','fan_club_members']];
-    preview.innerHTML='<h3>'+esc(plan.title)+'</h3><p>'+esc(plan.objective||'Sin objetivo adicional')+'</p><p><strong>Periodo:</strong> '+esc(plan.start_date)+' al '+esc(plan.target_date)+'</p><ul>'+labels.filter(x=>targets[x[1]]!=null).map(x=>'<li>'+x[0]+': '+esc(targets[x[1]])+'</li>').join('')+'</ul>'+(plan.reward?.label?'<p><strong>Incentivo:</strong> '+esc(plan.reward.label)+(plan.reward.description?' · '+esc(plan.reward.description):'')+'</p>':'')+(reminder?'<p><strong>Recordatorio:</strong> '+esc(new Date(reminder.scheduled_at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'}))+' · '+esc(reminder.note||'Sin nota')+'</p>':'<p>Sin recordatorio programado.</p>');
+    const missionHtml=(plan.missions||[]).map((m,i)=>'<section class="gxt-card"><h4>Misión '+esc(m.letter||String.fromCharCode(65+i))+': '+esc(m.title||'Misión')+'</h4><p><strong>Objetivo:</strong> '+esc(m.objective||'')+'</p>'+(m.description?'<p>'+esc(m.description)+'</p>':'')+((m.links||[]).length?'<ul>'+m.links.filter(url=>/^https?:\\/\\//i.test(url)).map(url=>'<li><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a></li>').join('')+'</ul>':'')+((m.attachments||[]).length?'<div>'+m.attachments.map(a=>'<button type="button" class="gxt-btn" data-wp-download="'+esc(a.path)+'" data-wp-file-name="'+esc(a.name)+'">'+esc(a.name)+'</button>').join('')+'</div>':'')+'</section>').join('');
+    preview.innerHTML='<h3>'+esc(plan.title)+'</h3><p>'+esc(plan.objective||'Sin objetivo adicional')+'</p>'+(plan.description?'<p>'+esc(plan.description)+'</p>':'')+'<p><strong>Periodo:</strong> '+esc(plan.start_date)+' al '+esc(plan.target_date)+'</p><ul>'+labels.filter(x=>targets[x[1]]!=null).map(x=>'<li>'+x[0]+': '+esc(targets[x[1]])+'</li>').join('')+'</ul>'+(missionHtml?'<h4>Misiones personalizadas</h4>'+missionHtml:'')+(plan.reward?.enabled&&plan.reward?.label?'<p><strong>Incentivo:</strong> '+esc(plan.reward.label)+(plan.reward.description?' · '+esc(plan.reward.description):'')+'</p>':'')+(reminder?'<p><strong>Recordatorio:</strong> '+esc(new Date(reminder.scheduled_at).toLocaleString('es-CO',{dateStyle:'medium',timeStyle:'short'}))+' · '+esc(reminder.note||'Sin nota')+'</p>':'<p>Sin recordatorio programado.</p>');
     preview.hidden=false;actions.hidden=false;form.hidden=true;const sendButton=actions.querySelector('[data-followup-send-plan]');if(sendButton){sendButton.disabled=!!plan.sent_to_creator_at;sendButton.textContent=plan.sent_to_creator_at?'Enviado a Mis entregas':'Enviar';}const advanceButton=actions.querySelector('[data-followup-open-progress]');if(advanceButton)advanceButton.disabled=!followupProgressEligibility(plan).allowed;
   }
   async function loadFollowupWorkspace() {
@@ -1769,6 +1770,19 @@
     if(toggle)return toggleDepartment(toggle.dataset.toggleDepartment,toggle.dataset.active==='true');
   });
 
+  modalRoot.addEventListener('click',event=>{
+    const add=event.target.closest('[data-wp-add-mission]');
+    if(add){const kind=add.dataset.wpAddMission,host=document.getElementById(kind==='template'?'gxWpTemplateMissions':'gxWpPeriodMissions');if(!host)return;const index=Number(host.dataset.nextIndex||host.querySelectorAll('.gx-wp-mission').length);host.insertAdjacentHTML('beforeend',wpMissionMarkup({},index));host.dataset.nextIndex=String(index+1);return;}
+    const remove=event.target.closest('[data-wp-remove-mission]');
+    if(remove){const card=remove.closest('.gx-wp-mission');card?.remove();const host=card?.parentElement;if(host){[...host.querySelectorAll('.gx-wp-mission')].forEach((node,i)=>{node.dataset.wpMission=String(i);const heading=node.querySelector('summary strong');if(heading)heading.textContent='Misión '+String.fromCharCode(65+i);});host.dataset.nextIndex=String(host.querySelectorAll('.gx-wp-mission').length);}return;}
+    const file=event.target.closest('[data-wp-download]');
+    if(file){(async()=>{const {data,error}=await sb.storage.from('gx-creator-work-plan-files').createSignedUrl(file.dataset.wpDownload,300);if(error)return toast('No se pudo abrir el archivo: '+error.message);window.open(data.signedUrl,'_blank','noopener');})();return;}
+  });
+  modalRoot.addEventListener('change',event=>{
+    const form=event.target.closest('#gxWpPeriodForm,#gxWpTemplateForm');if(!form)return;
+    if(event.target.name==='template_id'&&form.id==='gxWpPeriodForm'){wpApplyTemplate(form,event.target.value);return;}
+    if(event.target.name==='reward_enabled'){const fields=form.querySelector('[data-wp-reward-fields]');if(fields)fields.hidden=!event.target.checked;}
+  });
   modalRoot.addEventListener('submit',event=>{
     const templateForm=event.target.closest('#gxWpTemplateForm');
     if(templateForm){submitWorkPlanTemplate(templateForm,event);return;}
