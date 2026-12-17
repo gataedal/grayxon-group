@@ -216,7 +216,7 @@ returns uuid
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   v_period_id uuid;
   v_manager_id uuid;
@@ -306,7 +306,7 @@ begin
 
   return v_period_id;
 end;
-$;
+$$;
 
 revoke all on function public.gx_create_creator_work_plan_period(text,date,date,uuid,uuid[]) from public;
 grant execute on function public.gx_create_creator_work_plan_period(text,date,date,uuid,uuid[]) to authenticated;
