@@ -999,40 +999,86 @@
   function wpTargetsMarkup(targets={}){
     return wpTargetFields.map(([k,label,step])=>'<label class="gxt-field"><span>'+label+'</span><input name="'+k+'" type="number" min="0" step="'+step+'" value="'+esc(targets[k]??'')+'"></label>').join('');
   }
+  let workPlansCache={key:'',data:null,loadedAt:0,pending:null,channel:null,refreshTimer:null};
+  function invalidateWorkPlansCache(refreshVisible=false){
+    workPlansCache.loadedAt=0;
+    if(refreshVisible&&state.tab==='workplans'&&document.getElementById('gxWpContent')){
+      clearTimeout(workPlansCache.refreshTimer);
+      workPlansCache.refreshTimer=setTimeout(()=>loadWorkPlansView(document.getElementById('gxWpContent')?.dataset.wpView||'periods'),300);
+    }
+  }
+  function ensureWorkPlansRealtime(){
+    const userId=state.session?.user?.id;if(!userId)return;
+    const key=userId+':'+(state.isAdmin?'admin':'manager');
+    if(workPlansCache.channel&&workPlansCache.key===key)return;
+    if(workPlansCache.channel){sb.removeChannel(workPlansCache.channel);workPlansCache.channel=null;}
+    workPlansCache.key=key;
+    workPlansCache.channel=sb.channel('gx-workplans-'+userId)
+      .on('postgres_changes',{event:'*',schema:'public',table:'gx_creator_work_plan_periods'},()=>invalidateWorkPlansCache(true))
+      .on('postgres_changes',{event:'*',schema:'public',table:'gx_creator_work_plan_templates'},()=>invalidateWorkPlansCache(true))
+      .on('postgres_changes',{event:'*',schema:'public',table:'gx_creator_action_plans'},()=>invalidateWorkPlansCache(true))
+      .on('postgres_changes',{event:'*',schema:'public',table:'profiles',filter:state.isAdmin?undefined:'manager_id=eq.'+state.member.id},()=>invalidateWorkPlansCache(true))
+      .subscribe();
+  }
+  async function getWorkPlansData(force=false){
+    const userId=state.session?.user?.id;
+    if(!userId)throw new Error('Sesión no disponible.');
+    ensureWorkPlansRealtime();
+    const key=userId+':'+(state.isAdmin?'admin':'manager');
+    const fresh=workPlansCache.data&&workPlansCache.key===key&&Date.now()-workPlansCache.loadedAt<120000;
+    if(!force&&fresh)return workPlansCache.data;
+    if(!force&&workPlansCache.pending)return workPlansCache.pending;
+    workPlansCache.key=key;
+    workPlansCache.pending=(async()=>{
+      const [periodsResult,templatesResult,creatorsResult]=await Promise.all([
+        sb.from('gx_creator_work_plan_periods').select('id,name,description,start_date,end_date,status,manager_id,created_by,created_at').order('start_date',{ascending:false}).limit(200),
+        sb.from('gx_creator_work_plan_templates').select('id,name,description,configuration,is_global,created_by,updated_at').order('updated_at',{ascending:false}),
+        sb.from('profiles').select('id,username,full_name,tiktok_username,manager_id').eq('role','creator').eq('active',true).order('username')
+      ]);
+      if(periodsResult.error)throw periodsResult.error;
+      if(templatesResult.error)throw templatesResult.error;
+      if(creatorsResult.error)throw creatorsResult.error;
+      const periods=periodsResult.data||[];
+      const plansResult=periods.length
+        ?await sb.from('gx_creator_action_plans').select('id,period_id,creator_user_id,title,objective,description,status,start_date,target_date,targets,missions,reward,template_id').in('period_id',periods.map(p=>p.id)).order('created_at',{ascending:false})
+        :{data:[],error:null};
+      if(plansResult.error)throw plansResult.error;
+      const data={periods,templates:templatesResult.data||[],creators:(creatorsResult.data||[]).filter(x=>state.isAdmin||x.manager_id===state.member.id),plans:plansResult.data||[]};
+      workPlansCache.data=data;workPlansCache.loadedAt=Date.now();return data;
+    })();
+    try{return await workPlansCache.pending;}finally{workPlansCache.pending=null;}
+  }
   async function renderWorkPlansPage(){
     main.innerHTML=pageHead('Planes de trabajo','Organiza periodos, objetivos y misiones para tus creadores.')+
       '<div class="gxt-workplans-tabs"><button type="button" class="gxt-btn primary" data-wp-view="periods">Periodos</button><button type="button" class="gxt-btn" data-wp-view="templates">Plantillas</button></div>'+
       '<section id="gxWpContent" class="gxt-panel"><div class="gxt-empty">Cargando planes de trabajo…</div></section>';
     await loadWorkPlansView('periods');
   }
-  async function loadWorkPlansView(view='periods'){
+  async function loadWorkPlansView(view='periods',force=false){
     const host=document.getElementById('gxWpContent');if(!host)return;
-    host.innerHTML='<div class="gxt-empty">Cargando…</div>';
+    const previous=host.innerHTML;
+    if(!host.dataset.wpView||host.dataset.wpView!==view)host.innerHTML='<div class="gxt-empty">Cargando…</div>';
     main.querySelectorAll('[data-wp-view]').forEach(b=>b.classList.toggle('primary',b.dataset.wpView===view));
-    if(view==='templates'){
-      const {data:templates,error}=await sb.from('gx_creator_work_plan_templates').select('id,name,description,configuration,is_global,created_by,updated_at').order('updated_at',{ascending:false});
-      if(error){host.innerHTML='<div class="gxt-status-note">No se pudieron cargar las plantillas: '+esc(error.message)+'</div>';return;}
-      host.innerHTML='<div class="gxt-panel-head"><div><h2>Plantillas guardadas</h2><small>Objetivos y misiones reutilizables, sin creadores ni fechas.</small></div><button class="gxt-btn primary" type="button" data-wp-new-template>+ Crear plantilla</button></div>'+
-        (templates?.length?'<div class="gxt-list">'+templates.map(t=>'<article class="gxt-card"><div class="gxt-card-top"><div><h3>'+esc(t.name)+'</h3><p>'+esc(t.description||'Sin descripción')+'</p></div><span class="gxt-chip">'+(t.is_global?'Compartida':'Privada')+'</span></div><div class="gxt-card-meta">'+Object.entries(t.configuration?.targets||{}).filter(([,v])=>v!==null&&v!==''&&Number(v)>0).map(([k,v])=>'<span class="gxt-chip">'+esc(wpTargetLabels[k]||k)+': '+esc(v)+'</span>').join('')+'<span class="gxt-chip">'+(t.configuration?.missions||[]).length+' misiones</span></div><div class="gxt-actions">'+(state.isAdmin||t.created_by===state.session.user.id?'<button class="gxt-btn" type="button" data-wp-edit-template="'+t.id+'">Editar</button><button class="gxt-btn danger" type="button" data-wp-delete-template="'+t.id+'">Eliminar</button>':'')+'</div></article>').join('')+'</div>':'<div class="gxt-empty">Todavía no hay plantillas guardadas. Puedes crear periodos directamente o guardar una plantilla para reutilizarla.</div>');
-      host.dataset.wpView='templates';host.dataset.wpTemplates=JSON.stringify(templates||[]);return;
+    try{
+      const data=await getWorkPlansData(force);
+      const {periods,templates,creators,plans}=data;
+      host.dataset.wpPeriods=JSON.stringify(periods);host.dataset.wpTemplates=JSON.stringify(templates);host.dataset.wpCreators=JSON.stringify(creators);host.dataset.wpView=view;
+      window.gxWpTemplateCache=templates;
+      if(view==='templates'){
+        host.innerHTML='<div class="gxt-panel-head"><div><h2>Plantillas guardadas</h2><small>Objetivos y misiones reutilizables, sin creadores ni fechas.</small></div><button class="gxt-btn primary" type="button" data-wp-new-template>+ Crear plantilla</button></div>'+
+          (templates.length?'<div class="gxt-list">'+templates.map(t=>'<article class="gxt-card"><div class="gxt-card-top"><div><h3>'+esc(t.name)+'</h3><p>'+esc(t.description||'Sin descripción')+'</p></div><span class="gxt-chip">'+(t.is_global?'Compartida':'Privada')+'</span></div><div class="gxt-card-meta">'+Object.entries(t.configuration?.targets||{}).filter(([,v])=>v!==null&&v!==''&&Number(v)>0).map(([k,v])=>'<span class="gxt-chip">'+esc(wpTargetLabels[k]||k)+': '+esc(v)+'</span>').join('')+'<span class="gxt-chip">'+(t.configuration?.missions||[]).length+' misiones</span></div><div class="gxt-actions">'+(state.isAdmin||t.created_by===state.session.user.id?'<button class="gxt-btn" type="button" data-wp-edit-template="'+t.id+'">Editar</button><button class="gxt-btn danger" type="button" data-wp-delete-template="'+t.id+'">Eliminar</button>':'')+'</div></article>').join('')+'</div>':'<div class="gxt-empty">Todavía no hay plantillas guardadas. Puedes crear periodos directamente o guardar una plantilla para reutilizarla.</div>');
+        return;
+      }
+      const today=bogotaDateISO(),byCreator=new Map(creators.map(x=>[x.id,x]));
+      host.innerHTML='<div class="gxt-panel-head"><div><h2>Periodos de trabajo</h2><small>Cada periodo agrupa los planes individuales de los creadores seleccionados.</small></div><button class="gxt-btn primary" type="button" data-wp-new-period>+ Crear periodo</button></div>'+
+        (periods.length?'<div class="gxt-list">'+periods.map(p=>{const rows=plans.filter(x=>x.period_id===p.id);const status=p.status==='cancelled'?'Cancelado':p.status==='completed'||p.end_date<today?'Finalizado':p.start_date>today?'Programado':'Activo';return '<details class="gxt-accordion"><summary><div class="gxt-accordion-main"><strong>'+esc(p.name)+'</strong><div class="gxt-card-meta"><span class="gxt-chip">'+dateOnlyLabel(p.start_date)+' – '+dateOnlyLabel(p.end_date)+'</span><span class="gxt-chip">'+rows.length+' creadores</span><span class="gxt-chip">'+esc(status)+'</span></div></div></summary><div class="gxt-accordion-body">'+(p.description?'<p>'+esc(p.description)+'</p>':'')+(rows.length?rows.map(x=>'<article class="gxt-card"><div class="gxt-card-top"><div><h3>'+esc(byCreator.get(x.creator_user_id)?.full_name||byCreator.get(x.creator_user_id)?.tiktok_username||'Creador')+'</h3><p>'+esc(x.title)+'</p></div>'+taskChip(x.status)+'</div><p>'+esc(x.objective)+'</p><div class="gxt-card-meta">'+Object.entries(x.targets||{}).filter(([,v])=>v!==null&&v!==''&&Number(v)>0).map(([k,v])=>'<span class="gxt-chip">'+esc(wpTargetLabels[k]||k)+': '+esc(v)+'</span>').join('')+'<span class="gxt-chip">'+(x.missions||[]).length+' misiones</span></div><button type="button" class="gxt-btn primary" data-wp-open-plan="'+x.id+'" data-wp-creator="'+x.creator_user_id+'">Abrir seguimiento</button></article>').join(''):'<div class="gxt-empty">Este periodo todavía no tiene planes asignados.</div>')+'</div></details>';}).join('')+'</div>':'<div class="gxt-empty">Todavía no hay periodos. Crea uno desde cero o aplica una plantilla opcional.</div>');
+    }catch(error){
+      console.error('[Gestión · Planes de trabajo] load',error);
+      if(previous&&host.dataset.wpView===view)host.innerHTML=previous;
+      else host.innerHTML='<div class="gxt-status-note">No se pudieron cargar los planes de trabajo: '+esc(error.message||'Error inesperado')+'</div>';
     }
-    const [periodsResult,templatesResult]=await Promise.all([
-      sb.from('gx_creator_work_plan_periods').select('id,name,description,start_date,end_date,status,manager_id,created_by,created_at').order('start_date',{ascending:false}).limit(200),
-      sb.from('gx_creator_work_plan_templates').select('id,name,configuration').order('name')
-    ]);
-    if(periodsResult.error||templatesResult.error){host.innerHTML='<div class="gxt-status-note">No se pudieron cargar los periodos o las plantillas.</div>';return;}
-    const periods=periodsResult.data||[],templates=templatesResult.data||[],today=bogotaDateISO();
-    const [plansResult,creatorsResult]=await Promise.all([
-      periods.length?sb.from('gx_creator_action_plans').select('id,period_id,creator_user_id,title,objective,description,status,start_date,target_date,targets,missions,reward,template_id').in('period_id',periods.map(p=>p.id)).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null}),
-      sb.from('profiles').select('id,username,full_name,tiktok_username,manager_id').eq('role','creator').eq('active',true).order('username')
-    ]);
-    if(plansResult.error||creatorsResult.error){host.innerHTML='<div class="gxt-status-note">No se pudieron cargar los planes o creadores autorizados.</div>';return;}
-    const plans=plansResult.data||[],creators=creatorsResult.data||[],byCreator=new Map(creators.map(c=>[c.id,c]));
-    host.dataset.wpPeriods=JSON.stringify(periods);host.dataset.wpTemplates=JSON.stringify(templates);host.dataset.wpCreators=JSON.stringify(creators);
-    host.innerHTML='<div class="gxt-panel-head"><div><h2>Periodos de trabajo</h2><small>Cada periodo agrupa los planes individuales de los creadores seleccionados.</small></div><button class="gxt-btn primary" type="button" data-wp-new-period>+ Crear periodo</button></div>'+
-      (periods.length?'<div class="gxt-list">'+periods.map(p=>{const rows=plans.filter(x=>x.period_id===p.id);const status=p.status==='cancelled'?'Cancelado':p.status==='completed'||p.end_date<today?'Finalizado':p.start_date>today?'Programado':'Activo';return '<details class="gxt-accordion"><summary><div class="gxt-accordion-main"><strong>'+esc(p.name)+'</strong><div class="gxt-card-meta"><span class="gxt-chip">'+dateOnlyLabel(p.start_date)+' – '+dateOnlyLabel(p.end_date)+'</span><span class="gxt-chip">'+rows.length+' creadores</span><span class="gxt-chip">'+esc(status)+'</span></div></div></summary><div class="gxt-accordion-body">'+(p.description?'<p>'+esc(p.description)+'</p>':'')+(rows.length?rows.map(x=>'<article class="gxt-card"><div class="gxt-card-top"><div><h3>'+esc(byCreator.get(x.creator_user_id)?.full_name||byCreator.get(x.creator_user_id)?.tiktok_username||'Creador')+'</h3><p>'+esc(x.title)+'</p></div>'+taskChip(x.status)+'</div><p>'+esc(x.objective)+'</p><div class="gxt-card-meta">'+Object.entries(x.targets||{}).filter(([,v])=>v!==null&&v!==''&&Number(v)>0).map(([k,v])=>'<span class="gxt-chip">'+esc(wpTargetLabels[k]||k)+': '+esc(v)+'</span>').join('')+'<span class="gxt-chip">'+(x.missions||[]).length+' misiones</span></div><button type="button" class="gxt-btn primary" data-wp-open-plan="'+x.id+'" data-wp-creator="'+x.creator_user_id+'">Abrir seguimiento</button></article>').join(''):'<div class="gxt-empty">Este periodo todavía no tiene planes asignados.</div>')+'</div></details>';}).join('')+'</div>':'<div class="gxt-empty">Todavía no hay periodos. Crea uno desde cero o aplica una plantilla opcional.</div>');
-    host.dataset.wpView='periods';
   }
+
   function openWorkPlanTemplateForm(template=null){
     const cfg=template?.configuration||{},targets=cfg.targets||{},reward=cfg.reward||{},missions=cfg.missions||[];
     openModal(template?'Editar plantilla':'Crear plantilla','Guarda objetivos numéricos y misiones para reutilizarlos. No incluye fechas ni creadores.',
