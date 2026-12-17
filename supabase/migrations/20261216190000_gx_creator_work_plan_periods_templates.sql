@@ -167,7 +167,7 @@ create or replace function public.gx_validate_creator_action_plan_period()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 declare
   v_period public.gx_creator_work_plan_periods%rowtype;
   v_today date := (now() at time zone 'America/Bogota')::date;
@@ -189,7 +189,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists gx_validate_creator_action_plan_period on public.gx_creator_action_plans;
 create trigger gx_validate_creator_action_plan_period
