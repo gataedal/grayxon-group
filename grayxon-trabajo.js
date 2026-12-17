@@ -25,7 +25,7 @@
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[c]));
   const statusLabels = {
-    pending:'Pendiente', in_progress:'En progreso', blocked:'Bloqueada',
+    pending:'Pendiente', in_progress:'En progreso', blocked:'Bloqueada', active:'Activo', paused:'Pausado',
     submitted:'Entregada para revisión', completed:'Completada', cancelled:'Cancelada'
   };
   const requestLabels = { pending:'Pendiente', approved:'Aprobada', rejected:'Rechazada', converted:'Convertida en tarea' };
