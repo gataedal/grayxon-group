@@ -29,3 +29,6 @@ grant select on public.profiles,public.managers,public.teams to authenticated;
 
 create table public.profile_details(user_id uuid primary key,phone text,updated_at timestamptz default now());
 grant select on public.profile_details to authenticated;
+
+-- Minimal dependency for the existing manager self-assigned-task policy migration.
+create table public.manager_tasks(id uuid primary key default gen_random_uuid(),manager_id uuid,assigned_by uuid);
