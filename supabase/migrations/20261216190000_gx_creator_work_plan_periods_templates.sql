@@ -84,13 +84,17 @@ on public.gx_creator_work_plan_periods
 for update to authenticated
 using (
   public.is_admin()
-  or created_by = (select auth.uid())
-  or manager_id = public.current_manager_id()
+  or (
+    created_by = (select auth.uid())
+    and manager_id = public.current_manager_id()
+  )
 )
 with check (
   public.is_admin()
-  or created_by = (select auth.uid())
-  or manager_id = public.current_manager_id()
+  or (
+    created_by = (select auth.uid())
+    and manager_id = public.current_manager_id()
+  )
 );
 
 drop policy if exists gx_creator_work_plan_periods_delete on public.gx_creator_work_plan_periods;
