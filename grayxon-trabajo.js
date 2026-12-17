@@ -1004,9 +1004,13 @@
   let workPlansCache={key:'',data:null,loadedAt:0,pending:null,channel:null,refreshTimer:null};
   function invalidateWorkPlansCache(refreshVisible=false){
     workPlansCache.loadedAt=0;
+    clearTimeout(workPlansCache.refreshTimer);
+    workPlansCache.refreshTimer=null;
     if(refreshVisible&&state.tab==='workplans'&&document.getElementById('gxWpContent')){
-      clearTimeout(workPlansCache.refreshTimer);
-      workPlansCache.refreshTimer=setTimeout(()=>loadWorkPlansView(document.getElementById('gxWpContent')?.dataset.wpView||'periods'),300);
+      workPlansCache.refreshTimer=setTimeout(()=>{
+        workPlansCache.refreshTimer=null;
+        loadWorkPlansView(document.getElementById('gxWpContent')?.dataset.wpView||'periods');
+      },300);
     }
   }
   function ensureWorkPlansRealtime(){
@@ -1098,7 +1102,7 @@
   }
   function wpApplyTemplate(form,id){
     const t=(window.gxWpTemplateCache||[]).find(x=>x.id===id),cfg=t?.configuration||{};
-    const desc=form.elements.description;if(desc&&t?.description)desc.value=t.description;
+    const desc=form.elements.description;if(desc)desc.value=t?.description||'';
     wpTargetFields.forEach(([k])=>{if(form.elements[k])form.elements[k].value=cfg.targets?.[k]??'';});
     const host=document.getElementById('gxWpPeriodMissions');if(host){wpRenderMissions(host,cfg.missions||[]);}
     const enabled=!!cfg.reward?.enabled;form.elements.reward_enabled.checked=enabled;
@@ -1115,7 +1119,7 @@
     if(missions.some(m=>!m.title||!m.objective))return toast('Cada misión personalizada debe tener nombre y objetivo.');
     const result=id?await sb.from('gx_creator_work_plan_templates').update(payload).eq('id',id):await sb.from('gx_creator_work_plan_templates').insert({...payload,created_by:state.session.user.id});
     if(result.error)return toast('No se pudo guardar la plantilla: '+result.error.message);
-    closeModal();invalidateWorkPlansCache(false);toast('Plantilla guardada.');await loadWorkPlansView('templates',true);
+    closeModal();invalidateWorkPlansCache(true);toast('Plantilla guardada.');
   }
   async function submitWorkPlanPeriod(form,event){
     event.preventDefault();const submitButton=form.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;
@@ -1160,7 +1164,7 @@
         const updated=await sb.from('gx_creator_action_plans').update({missions:enriched}).eq('period_id',periodId);
         if(updated.error)throw new Error('El periodo se creó, pero no se pudieron asociar los archivos: '+updated.error.message);
       }
-      closeModal();invalidateWorkPlansCache(false);toast('Periodo creado y planes asignados a '+creatorIds.length+' creadores.');await loadWorkPlansView('periods',true);
+      closeModal();invalidateWorkPlansCache(true);toast('Periodo creado y planes asignados a '+creatorIds.length+' creadores.');
     }catch(error){
       console.error('[Gestión · Planes de trabajo] create period',error);
       let rollbackError=null;
@@ -1804,7 +1808,7 @@
     const wpOpenPlan=event.target.closest('[data-wp-open-plan]');if(wpOpenPlan){state.pendingWorkPlanOpen={creatorId:wpOpenPlan.dataset.wpCreator,planId:wpOpenPlan.dataset.wpOpenPlan};state.tab='followup';renderPage();return;}
     const wpView=event.target.closest('[data-wp-view]');if(wpView){loadWorkPlansView(wpView.dataset.wpView);return;}
     const wpEdit=event.target.closest('[data-wp-edit-template]');if(wpEdit){const host=document.getElementById('gxWpContent');const row=(JSON.parse(host?.dataset.wpTemplates||'[]')).find(x=>x.id===wpEdit.dataset.wpEditTemplate);if(row)openWorkPlanTemplateForm(row);return;}
-    const wpDelete=event.target.closest('[data-wp-delete-template]');if(wpDelete){if(!confirm('¿Eliminar esta plantilla? Los planes ya creados conservarán sus objetivos.'))return;const {error}=await sb.from('gx_creator_work_plan_templates').delete().eq('id',wpDelete.dataset.wpDeleteTemplate);if(error)return toast('No se pudo eliminar: '+error.message);toast('Plantilla eliminada.');invalidateWorkPlansCache(false);await loadWorkPlansView('templates',true);return;}
+    const wpDelete=event.target.closest('[data-wp-delete-template]');if(wpDelete){if(!confirm('¿Eliminar esta plantilla? Los planes ya creados conservarán sus objetivos.'))return;const {error}=await sb.from('gx_creator_work_plan_templates').delete().eq('id',wpDelete.dataset.wpDeleteTemplate);if(error)return toast('No se pudo eliminar: '+error.message);toast('Plantilla eliminada.');invalidateWorkPlansCache(true);return;}
     if(event.target.closest('[data-followup-close]')){const section=document.getElementById('gxFollowupWorkspaceSection');section?.classList.remove('is-open');if(section)section.hidden=true;return;}
     if(event.target.closest('[data-followup-back]')){if(state.followupStep===1){const activity=document.getElementById('gxFollowupOperations');if(activity)activity.hidden=false;setFollowupStep(0);const creatorId=document.getElementById('gxFollowupCreator')?.value;const plan=(window.gxFollowupPlans||[]).find(item=>item.creator_user_id===creatorId&&item.status!=='cancelled')||null;renderSavedActionPlan(plan,(window.gxFollowupReminders||[]).find(r=>r.action_plan_id===plan?.id&&r.status!=='cancelled')||null);return;}const section=document.getElementById('gxFollowupWorkspaceSection');if(section){section.classList.remove('is-open');section.hidden=true;}return;}
     const openFollowup=event.target.closest('[data-followup-open-creator]');
