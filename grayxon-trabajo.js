@@ -1713,7 +1713,14 @@
     if(toggle)return toggleDepartment(toggle.dataset.toggleDepartment,toggle.dataset.active==='true');
   });
 
-  modalRoot.addEventListener('submit',event=>{const form=event.target.closest('#gxFollowupNoveltyForm');if(form)submitFollowupRecord(form,event);});
+  modalRoot.addEventListener('submit',event=>{
+    const templateForm=event.target.closest('#gxWpTemplateForm');
+    if(templateForm){submitWorkPlanTemplate(templateForm,event);return;}
+    const periodForm=event.target.closest('#gxWpPeriodForm');
+    if(periodForm){submitWorkPlanPeriod(periodForm,event);return;}
+    const noveltyForm=event.target.closest('#gxFollowupNoveltyForm');
+    if(noveltyForm)submitFollowupRecord(noveltyForm,event);
+  });
 
   modalRoot.addEventListener('click',event=>{
     if(event.target===modalRoot){closeModal();return;}
