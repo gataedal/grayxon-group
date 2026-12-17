@@ -15,15 +15,12 @@ create policy gx_work_plan_files_read on storage.objects
 for select to authenticated
 using (
   bucket_id='gx-creator-work-plan-files'
-  and (storage.foldername(name))[1]='creators'
-  and (
-    ((storage.foldername(name))[2])::uuid = auth.uid()
-    or public.is_admin()
-    or exists (
-      select 1 from public.profiles c
-      where c.id=((storage.foldername(name))[2])::uuid
-        and c.role='creator' and c.manager_id=public.current_manager_id()
-    )
+  and (storage.foldername(name))[1]='periods'
+  and exists (
+    select 1 from public.gx_creator_action_plans p
+    join public.profiles c on c.id=p.creator_user_id
+    where p.period_id=((storage.foldername(name))[2])::uuid
+      and (c.id=auth.uid() or public.is_admin() or c.manager_id=public.current_manager_id())
   )
 );
 
@@ -32,15 +29,11 @@ create policy gx_work_plan_files_insert on storage.objects
 for insert to authenticated
 with check (
   bucket_id='gx-creator-work-plan-files'
-  and (storage.foldername(name))[1]='creators'
-  and (
-    public.is_admin()
-    or exists (
-      select 1 from public.profiles c
-      where c.id=((storage.foldername(name))[2])::uuid
-        and c.role='creator' and c.active is true
-        and c.manager_id=public.current_manager_id()
-    )
+  and (storage.foldername(name))[1]='periods'
+  and exists (
+    select 1 from public.gx_creator_work_plan_periods p
+    where p.id=((storage.foldername(name))[2])::uuid
+      and (public.is_admin() or (p.created_by=auth.uid() and p.manager_id=public.current_manager_id()))
   )
 );
 
@@ -49,14 +42,11 @@ create policy gx_work_plan_files_delete on storage.objects
 for delete to authenticated
 using (
   bucket_id='gx-creator-work-plan-files'
-  and (storage.foldername(name))[1]='creators'
-  and (
-    public.is_admin()
-    or exists (
-      select 1 from public.profiles c
-      where c.id=((storage.foldername(name))[2])::uuid
-        and c.role='creator' and c.manager_id=public.current_manager_id()
-    )
+  and (storage.foldername(name))[1]='periods'
+  and exists (
+    select 1 from public.gx_creator_work_plan_periods p
+    where p.id=((storage.foldername(name))[2])::uuid
+      and (public.is_admin() or (p.created_by=auth.uid() and p.manager_id=public.current_manager_id()))
   )
 );
 
