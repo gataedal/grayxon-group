@@ -15,6 +15,9 @@ begin
   if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='gx_create_creator_work_plan_period_v2') then
     raise exception 'Missing v2 work plan creation RPC';
   end if;
+  if not has_column_privilege('authenticated','public.gx_creator_action_plans','missions','UPDATE') then
+    raise exception 'Authenticated users need scoped UPDATE permission for mission attachment metadata';
+  end if;
   if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='gx_work_plan_files_read') then
     raise exception 'Missing private work plan file read policy';
   end if;
