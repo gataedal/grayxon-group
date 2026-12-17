@@ -27,6 +27,7 @@ on:
       - 'tests/gestion-followup-migration.test.sql'
       - 'tests/fixtures/gestion-followup-schema.sql'
       - 'supabase/migrations/20261127*.sql'
+      - 'supabase/migrations/20261217*_gx_creator_work_plan_periods_templates.sql'
       - '.github/workflows/gestion-followup-checks.yml'
 
 jobs:
