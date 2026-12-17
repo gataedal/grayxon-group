@@ -5,6 +5,7 @@ on:
     branches:
       - feature/gestion-module-2026-11-26
       - feature/internal-work-plans-clean
+      - feature/work-plans-custom-missions
     paths:
       - 'grayxon-followup-*.js'
       - 'grayxon-trabajo.js'
@@ -12,9 +13,11 @@ on:
       - 'tests/grayxon-followup-*.test.js'
       - 'tests/gestion-followup-migration.test.sql'
       - 'tests/gestion-work-plans-migration.test.sql'
+      - 'tests/gestion-work-plans-custom-missions-migration.test.sql'
       - 'tests/fixtures/gestion-followup-schema.sql'
       - 'supabase/migrations/20261127*.sql'
       - 'supabase/migrations/20261217*_gx_creator_work_plan_periods_templates.sql'
+      - 'supabase/migrations/20261218*_gx_creator_work_plan_custom_missions.sql'
       - 'docs/gestion-preflight-backup-and-release.md'
       - '.github/workflows/gestion-followup-checks.yml'
   pull_request:
@@ -23,13 +26,16 @@ on:
     paths:
       - 'grayxon-followup-*.js'
       - 'grayxon-trabajo.js'
+      - 'creator-deliveries.js'
       - 'grayxon-trabajo-entry.js'
       - 'tests/grayxon-followup-*.test.js'
       - 'tests/gestion-followup-migration.test.sql'
       - 'tests/gestion-work-plans-migration.test.sql'
+      - 'tests/gestion-work-plans-custom-missions-migration.test.sql'
       - 'tests/fixtures/gestion-followup-schema.sql'
       - 'supabase/migrations/20261127*.sql'
       - 'supabase/migrations/20261217*_gx_creator_work_plan_periods_templates.sql'
+      - 'supabase/migrations/20261218*_gx_creator_work_plan_custom_missions.sql'
       - '.github/workflows/gestion-followup-checks.yml'
 
 jobs:
@@ -69,7 +75,7 @@ jobs:
             echo "Applying $migration"
             psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f "$migration"
           done
-          for migration in $(find supabase/migrations -maxdepth 1 -name '20261217*_gx_creator_work_plan_periods_templates.sql' | sort); do
+          for migration in $(find supabase/migrations -maxdepth 1 \( -name '20261217*_gx_creator_work_plan_periods_templates.sql' -o -name '20261218*_gx_creator_work_plan_custom_missions.sql' \) | sort); do
             echo "Applying $migration"
             psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f "$migration"
           done
@@ -81,6 +87,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f tests/gestion-work-plans-migration.test.sql
+      - name: Verify custom missions and private attachments
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f tests/gestion-work-plans-custom-missions-migration.test.sql
 
   node-tests:
     runs-on: ubuntu-latest
@@ -90,7 +100,7 @@ jobs:
         with:
           node-version: 20
       - name: Check Gestión JavaScript syntax
-        run: node --check grayxon-trabajo.js && node --check grayxon-trabajo-entry.js && node --check grayxon-followup-import.js && node --check grayxon-followup-calculations.js
+        run: node --check grayxon-trabajo.js && node --check creator-deliveries.js && node --check grayxon-trabajo-entry.js && node --check grayxon-followup-import.js && node --check grayxon-followup-calculations.js
       - name: Test evaluation calculations
         run: node tests/grayxon-followup-calculations.test.js
       - name: Test Excel import parser
@@ -107,6 +117,7 @@ jobs:
           files = sorted([
               *Path("supabase/migrations").glob("20261127*.sql"),
               *Path("supabase/migrations").glob("20261217*_gx_creator_work_plan_periods_templates.sql"),
+              *Path("supabase/migrations").glob("20261218*_gx_creator_work_plan_custom_missions.sql"),
           ])
           for path in files:
               parse_sql(path.read_text(encoding="utf-8"))
