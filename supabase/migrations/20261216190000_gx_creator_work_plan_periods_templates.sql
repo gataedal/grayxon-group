@@ -184,7 +184,8 @@ begin
   if tg_op = 'INSERT' and v_period.start_date < v_today then
     raise exception 'No se pueden crear planes para un periodo cuya fecha inicial ya pasó (Colombia).';
   end if;
-  if new.start_date <> v_period.start_date or new.target_date <> v_period.end_date then
+  if new.start_date is distinct from v_period.start_date
+     or new.target_date is distinct from v_period.end_date then
     raise exception 'Las fechas del plan deben coincidir con las fechas del periodo.';
   end if;
   return new;
