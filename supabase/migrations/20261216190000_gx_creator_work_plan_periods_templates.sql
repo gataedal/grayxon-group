@@ -28,7 +28,7 @@ create table if not exists public.gx_creator_work_plan_templates (
 
 alter table public.gx_creator_action_plans
   add column if not exists period_id uuid
-    references public.gx_creator_work_plan_periods(id) on delete set null,
+    references public.gx_creator_work_plan_periods(id) on delete restrict,
   add column if not exists template_id uuid
     references public.gx_creator_work_plan_templates(id) on delete set null,
   add column if not exists reward jsonb not null default '{}'::jsonb
