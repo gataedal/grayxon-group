@@ -5,10 +5,18 @@ alter table public.gx_creator_action_plans
   add column if not exists description text,
   add column if not exists missions jsonb not null default '[]'::jsonb;
 
+-- The upload flow writes attachment metadata after the private files are stored.
+-- Keep this permission column-scoped; do not grant broad plan updates.
+grant update (missions) on table public.gx_creator_action_plans to authenticated;
+
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
 values ('gx-creator-work-plan-files','gx-creator-work-plan-files',false,20971520,
   array['image/jpeg','image/png','image/webp','application/pdf','text/plain','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/msword','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel'])
-on conflict (id) do nothing;
+on conflict (id) do update set
+  name=excluded.name,
+  public=false,
+  file_size_limit=excluded.file_size_limit,
+  allowed_mime_types=excluded.allowed_mime_types;
 
 drop policy if exists gx_work_plan_files_read on storage.objects;
 create policy gx_work_plan_files_read on storage.objects
