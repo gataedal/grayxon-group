@@ -53,7 +53,7 @@ function renderUpcoming(host,items){
  const today=new Date(),todayKey=agendaDayKey(today),todayItems=ordered.filter(x=>agendaDayKey(x.date)===todayKey);
  if(dateCard){
   const weekday=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',weekday:'long'}).format(today);
-  const month=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',month:'short'}).format(today).replace(/\\.$/,'').toUpperCase();
+  const month=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',month:'short'}).format(today).replace(/\.$/,'').toUpperCase();
   const day=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit'}).format(today);
   dateCard.querySelector('.gx-home-agenda-weekday').textContent=weekday.charAt(0).toLocaleUpperCase('es-CO')+weekday.slice(1);
   dateCard.querySelector('.gx-home-agenda-date-value').textContent=day+' '+month;
