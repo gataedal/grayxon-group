@@ -989,7 +989,7 @@
     if(form.id==='gxWpPeriodForm'){
       return [...form.querySelectorAll('.gx-wp-period-objective')].map((card,i)=>{
         const n=card.dataset.wpMission,kind=card.dataset.kind;
-        const mission={letter:String.fromCharCode(65+i),type:kind,title:card.dataset.title||'',objective:kind==='predefined'?(card.dataset.title||''):(card.dataset.objective||''),description:card.dataset.description||'',links:String(card.dataset.links||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),attachments:[]};
+        const mission={letter:String.fromCharCode(65+i),type:kind,title:card.dataset.title||'',objective:kind==='predefined'?(card.dataset.title||''):(card.dataset.objective||''),description:card.querySelector('[data-wp-description]')?.value??card.dataset.description??'',links:String(card.querySelector('[data-wp-links]')?.value??card.dataset.links??'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean),attachments:[]};
         if(kind==='predefined'){mission.target_key=card.dataset.targetKey;mission.target=Number(card.dataset.target||0);}
         if(includeFormIndex)mission.formIndex=Number(n);
         return mission;
@@ -1125,7 +1125,7 @@
     const t=(window.gxWpTemplateCache||[]).find(x=>x.id===id),cfg=t?.configuration||{};
     const desc=form.elements.description;if(desc)desc.value=t?.description||'';
     const targetsHost=form.querySelector('#gxWpPeriodObjectives');
-    if(targetsHost){targetsHost.innerHTML='';(cfg.missions||[]).forEach((m,i)=>{const kind=m.type==='predefined'?'predefined':'custom';const key=m.target_key||'';const markup=wpPeriodObjectiveCard({kind,title:kind==='predefined'?(wpTargetLabels[key]||m.title):m.title,objective:m.objective,description:m.description,links:(m.links||[]).join('\n'),targetKey:key,target:m.target??cfg.targets?.[key]??'',index:i});targetsHost.insertAdjacentHTML('beforeend',markup);});}
+    if(targetsHost){targetsHost.innerHTML='';let index=0;const addedKeys=new Set();(cfg.missions||[]).forEach(m=>{const kind=m.type==='predefined'?'predefined':'custom';const key=m.target_key||'';if(kind==='predefined')addedKeys.add(key);targetsHost.insertAdjacentHTML('beforeend',wpPeriodObjectiveCard({kind,title:kind==='predefined'?(wpTargetLabels[key]||m.title):m.title,objective:m.objective,description:m.description,links:(m.links||[]).join('\n'),targetKey:key,target:m.target??cfg.targets?.[key]??'',index:index++}));});wpTargetFields.forEach(([key,label])=>{const value=cfg.targets?.[key];if(value!==null&&value!==undefined&&value!==''&&Number(value)>0&&!addedKeys.has(key)){targetsHost.insertAdjacentHTML('beforeend',wpPeriodObjectiveCard({kind:'predefined',title:label,targetKey:key,target:value,index:index++}));}});}
     const enabled=!!cfg.reward?.enabled;form.elements.reward_enabled.checked=enabled;
     const rewardFields=form.querySelector('[data-wp-reward-fields]');if(rewardFields)rewardFields.hidden=!enabled;
     if(form.elements.reward_label)form.elements.reward_label.value=cfg.reward?.label||'';
