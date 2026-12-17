@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/gestion-module-2026-11-26
+      - feature/internal-work-plans-clean
     paths:
       - 'grayxon-followup-*.js'
       - 'grayxon-trabajo.js'
@@ -12,6 +13,7 @@ on:
       - 'tests/gestion-followup-migration.test.sql'
       - 'tests/fixtures/gestion-followup-schema.sql'
       - 'supabase/migrations/20261127*.sql'
+      - 'supabase/migrations/20261217*_gx_creator_work_plan_periods_templates.sql'
       - 'docs/gestion-preflight-backup-and-release.md'
       - '.github/workflows/gestion-followup-checks.yml'
   pull_request:
@@ -91,7 +93,10 @@ jobs:
           from pathlib import Path
           from pglast import parse_sql
 
-          files = sorted(Path("supabase/migrations").glob("20261127*.sql"))
+          files = sorted([
+              *Path("supabase/migrations").glob("20261127*.sql"),
+              *Path("supabase/migrations").glob("20261217*_gx_creator_work_plan_periods_templates.sql"),
+          ])
           for path in files:
               parse_sql(path.read_text(encoding="utf-8"))
               print(f"SQL syntax OK: {path}")
