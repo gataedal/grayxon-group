@@ -1070,7 +1070,7 @@
 
 
       closeModal();
-      toast('Periodo creado y planes asignados a '+rows.length+' creadores.');
+      toast('Periodo creado y planes asignados a '+creatorIds.length+' creadores.');
       await loadWorkPlansView('periods');
     }catch(error){
       console.error('[Gestión · Planes de trabajo] create period',error);
