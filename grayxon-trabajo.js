@@ -1059,47 +1059,15 @@
       if(!templateId)return toast('Selecciona una plantilla.');
       if(!creatorIds.length)return toast('Selecciona al menos un creador.');
 
-      const {data:template,error:templateError}=await sb.from('gx_creator_work_plan_templates')
-        .select('id,name,configuration').eq('id',templateId).single();
-      if(templateError||!template)return toast('No se pudo cargar la plantilla seleccionada.');
+      const {data:periodId,error:periodError}=await sb.rpc('gx_create_creator_work_plan_period',{
+        p_name:periodName,
+        p_start_date:startDate,
+        p_end_date:endDate,
+        p_template_id:templateId,
+        p_creator_ids:creatorIds
+      });
+      if(periodError||!periodId)return toast('No se pudo crear el periodo y asignar sus planes: '+(periodError?.message||'Error desconocido'));
 
-      const {data:creatorRows,error:creatorError}=await sb.from('profiles')
-        .select('id,manager_id,role').in('id',creatorIds).eq('role','creator').eq('active',true);
-      if(creatorError||(creatorRows||[]).length!==creatorIds.length)return toast('Uno o más creadores ya no están disponibles.');
-      if(!state.isAdmin&&creatorRows.some(x=>x.manager_id!==state.member.id))return toast('La selección incluye creadores que no pertenecen a tu equipo.');
-
-      const managerId=state.isManager?state.member.id:null;
-      const {data:period,error:periodError}=await sb.from('gx_creator_work_plan_periods')
-        .insert({name:periodName,start_date:startDate,end_date:endDate,status:startDate<=bogotaDateISO()?'active':'scheduled',manager_id:managerId,created_by:state.session.user.id})
-        .select('id').single();
-      if(periodError||!period)return toast('No se pudo crear el periodo: '+(periodError?.message||'Error desconocido'));
-
-      const config=template.configuration||{};
-      const targets=config.targets||{};
-      const reward=config.reward||{};
-      const rows=creatorRows.map(creator=>({
-        creator_user_id:creator.id,
-        manager_id:creator.manager_id,
-        created_by:state.session.user.id,
-        title:template.name,
-        objective:template.description||('Plan aplicado desde la plantilla '+template.name),
-        start_date:startDate,
-        target_date:endDate,
-        targets,
-        status:'active',
-        period_id:period.id,
-        template_id:template.id,
-        reward
-      }));
-      const {error:plansError}=await sb.from('gx_creator_action_plans').insert(rows);
-      if(plansError){
-        const {error:rollbackError}=await sb.from('gx_creator_work_plan_periods').delete().eq('id',period.id);
-        if(rollbackError){
-          console.error('[Gestión · Planes de trabajo] period rollback failed',rollbackError);
-          return toast('No se asignaron los planes y tampoco se pudo retirar el periodo vacío. Contacta a administración con este ID: '+period.id);
-        }
-        return toast('No se pudo asignar el periodo; se revirtió su creación. Detalle: '+plansError.message);
-      }
 
       closeModal();
       toast('Periodo creado y planes asignados a '+rows.length+' creadores.');
