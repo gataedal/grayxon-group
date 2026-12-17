@@ -162,6 +162,41 @@ grant select, insert, update, delete
 on public.gx_creator_work_plan_periods, public.gx_creator_work_plan_templates
 to authenticated;
 
+
+create or replace function public.gx_validate_creator_action_plan_period()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+declare
+  v_period public.gx_creator_work_plan_periods%rowtype;
+  v_today date := (now() at time zone 'America/Bogota')::date;
+begin
+  if new.period_id is null then
+    return new;
+  end if;
+  select * into v_period
+  from public.gx_creator_work_plan_periods
+  where id = new.period_id;
+  if not found then
+    raise exception 'El periodo seleccionado no existe o no está disponible.';
+  end if;
+  if tg_op = 'INSERT' and v_period.start_date < v_today then
+    raise exception 'No se pueden crear planes para un periodo cuya fecha inicial ya pasó (Colombia).';
+  end if;
+  if new.start_date <> v_period.start_date or new.target_date <> v_period.end_date then
+    raise exception 'Las fechas del plan deben coincidir con las fechas del periodo.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists gx_validate_creator_action_plan_period on public.gx_creator_action_plans;
+create trigger gx_validate_creator_action_plan_period
+before insert or update of period_id, start_date, target_date
+on public.gx_creator_action_plans
+for each row execute function public.gx_validate_creator_action_plan_period();
+
 grant select, insert
 on public.gx_creator_action_plans
 to authenticated;
