@@ -546,11 +546,12 @@
   }
 
   function followupProgressEligibility(plan){
-    if(!plan||['cancelled','completed'].includes(plan.status))return {allowed:false,end:plan?.target_date||''};
-    const end=String(plan.target_date||'');
-    if(!end)return {allowed:false,end};
+    if(!plan)return {allowed:false,reason:'missing_plan'};
+    if(['cancelled','completed'].includes(plan.status))return {allowed:false,reason:plan.status};
+    const start=String(plan.start_date||'');
+    if(!start)return {allowed:false,reason:'missing_start'};
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    return {allowed:today>=end,end};
+    return {allowed:today>=start,reason:today>=start?'available':'not_started',start,end:String(plan.target_date||'')};
   }
   function updateFollowupProgressGate(plan){
     const form=document.getElementById('gxActionPlanUpdateForm');
@@ -561,7 +562,7 @@
     form.elements.plan_id.value=plan?.id||'';
     form.querySelectorAll('input:not([type="hidden"]),textarea,select,button').forEach(control=>{control.disabled=!gate.allowed;});
     if(button)button.disabled=!gate.allowed;
-    if(status)status.textContent=!plan?'Primero debes crear un plan de trabajo.':plan.status==='cancelled'?'No se pueden registrar avances en un plan cancelado.':'Puedes registrar avances durante el desarrollo del plan, sin esperar a la fecha final.';
+    if(status)status.textContent=gate.reason==='missing_plan'?'Primero debes crear un plan de trabajo.':gate.reason==='cancelled'?'No se pueden registrar avances en un plan cancelado.':gate.reason==='completed'?'Este plan ya está completado; no admite nuevos avances.':gate.reason==='missing_start'?'El plan no tiene una fecha de inicio válida.':gate.reason==='not_started'?'Podrás registrar avances a partir de la fecha de inicio del plan.':'Puedes registrar avances durante todo el desarrollo del plan, sin esperar a la fecha final.';
     form.classList.toggle('is-locked',!gate.allowed);
   }
 
