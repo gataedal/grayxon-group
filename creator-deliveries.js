@@ -234,7 +234,7 @@
     const labels={diamonds:'Diamantes',live_hours:'Horas LIVE',valid_days:'Días válidos',battles:'Batallas',fan_club_members:'Miembros del club de fans'};
     const targetCards=Object.entries(labels).filter(([key])=>targets[key]!=null).map(([key,label])=>'<div class="gx-action-plan-target"><small>'+label+'</small><strong>'+esc(targets[key])+'</strong></div>').join('');
     const missionCards=await Promise.all((plan.missions||[]).map(async(m,i)=>{
-      const links=(m.links||[]).filter(url=>/^https?:\\/\\//i.test(url)).map(url=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a>').join('<br>');
+      const links=(m.links||[]).filter(url=>/^https?:\/\//i.test(url)).map(url=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a>').join('<br>');
       const files=await Promise.all((m.attachments||[]).map(async file=>{const result=await sb.storage.from(file.bucket||'gx-creator-work-plan-files').createSignedUrl(file.path,3600);return result.error?'':'<a class="gx-delivery-btn" href="'+esc(result.data.signedUrl)+'" target="_blank" rel="noopener noreferrer">'+esc(file.name||'Ver archivo')+'</a>';}));
       return '<section class="gx-action-plan-block"><h3>Misión '+esc(m.letter||String.fromCharCode(65+i))+': '+esc(m.title||'Misión')+'</h3><p><strong>Objetivo:</strong> '+esc(m.objective||'')+'</p>'+(m.description?'<p style="margin-top:8px">'+esc(m.description)+'</p>':'')+(links?'<p style="margin-top:8px">'+links+'</p>':'')+(files.filter(Boolean).length?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">'+files.filter(Boolean).join('')+'</div>':'')+'</section>';
     }));
