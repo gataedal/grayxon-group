@@ -1119,6 +1119,7 @@
   }
   async function submitWorkPlanPeriod(form,event){
     event.preventDefault();const submitButton=form.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;
+    let createdPeriodId=null;const uploadedPaths=[];
     try{
       const d=new FormData(form),periodName=String(d.get('name')||'').trim(),startDate=String(d.get('start_date')||''),endDate=String(d.get('end_date')||''),templateId=String(d.get('template_id')||'')||null;
       const creatorIds=[...new Set(d.getAll('creator_ids').map(String))],missionsWithFormIndex=wpReadMissions(form,true),missions=missionsWithFormIndex.map(({formIndex,...mission})=>mission);
@@ -1138,6 +1139,7 @@
         p_objective:String(d.get('description')||'').trim()||'Objetivos del periodo '+periodName,p_targets:targets,p_missions:missions,p_reward:reward
       });
       if(error||!periodId)return toast('No se pudo crear el periodo: '+(error?.message||'Error desconocido'));
+      createdPeriodId=periodId;
       const attachments=[];
       for(const item of filesByMission)for(const file of item.files){
         if(file.size>20*1024*1024)throw new Error('El archivo '+file.name+' supera el límite de 20 MB.');
@@ -1145,6 +1147,7 @@
         const path='periods/'+periodId+'/'+crypto.randomUUID()+'-'+safeName;
         const uploaded=await sb.storage.from('gx-creator-work-plan-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
         if(uploaded.error)throw new Error('No se pudo adjuntar '+file.name+': '+uploaded.error.message);
+        uploadedPaths.push(path);
         attachments.push({missionIndex:item.index,name:file.name,path,bucket:'gx-creator-work-plan-files',mime_type:file.type||'application/octet-stream',size:file.size});
       }
       if(attachments.length){
@@ -1153,7 +1156,24 @@
         if(updated.error)throw new Error('El periodo se creó, pero no se pudieron asociar los archivos: '+updated.error.message);
       }
       closeModal();invalidateWorkPlansCache(false);toast('Periodo creado y planes asignados a '+creatorIds.length+' creadores.');await loadWorkPlansView('periods',true);
-    }catch(error){console.error('[Gestión · Planes de trabajo] create period',error);toast('Ocurrió un error: '+(error?.message||'Error inesperado'));}
+    }catch(error){
+      console.error('[Gestión · Planes de trabajo] create period',error);
+      let rollbackError=null;
+      if(uploadedPaths.length){
+        const removed=await sb.storage.from('gx-creator-work-plan-files').remove(uploadedPaths);
+        if(removed.error)rollbackError=removed.error;
+      }
+      if(createdPeriodId){
+        const plansDeleted=await sb.from('gx_creator_action_plans').delete().eq('period_id',createdPeriodId);
+        if(plansDeleted.error)rollbackError=rollbackError||plansDeleted.error;
+        if(!plansDeleted.error){
+          const periodDeleted=await sb.from('gx_creator_work_plan_periods').delete().eq('id',createdPeriodId);
+          if(periodDeleted.error)rollbackError=rollbackError||periodDeleted.error;
+        }
+      }
+      const detail=error?.message||'Error inesperado';
+      toast(rollbackError?'No se completó la creación ('+detail+'). La limpieza automática no terminó: '+rollbackError.message+'. Contacta a administración.':'No se pudo completar el periodo. Se revirtieron los registros y archivos creados: '+detail);
+    }
     finally{if(submitButton?.isConnected)submitButton.disabled=false;}
   }
 
