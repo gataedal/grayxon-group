@@ -992,7 +992,7 @@
       const mission={letter:String.fromCharCode(65+i),title:String(form.elements['mission_title_'+n]?.value||'').trim(),objective:String(form.elements['mission_objective_'+n]?.value||'').trim(),description:String(form.elements['mission_description_'+n]?.value||'').trim(),links,attachments:[]};
       if(includeFormIndex)mission.formIndex=Number(n);
       return mission;
-    }).filter(m=>m.title||m.objective||m.description||m.links.length||m.attachments.length);
+    }).filter(m=>m.title||m.objective||m.description||m.links.length||m.attachments.length).map((m,i)=>({...m,letter:String.fromCharCode(65+i)}));
   }
   function wpRenderMissions(host,missions=[]){
     host.innerHTML=(missions.length?missions:[{}]).map((m,i)=>wpMissionMarkup(m,i)).join('');
@@ -1127,7 +1127,10 @@
       if(periodName.length<2||periodName.length>160)return toast('El nombre del periodo debe tener entre 2 y 160 caracteres.');
       if(!startDate||!endDate||endDate<startDate||startDate<bogotaDateISO())return toast('Define un rango de fechas válido desde hoy o una fecha futura.');
       if(!creatorIds.length)return toast('Selecciona al menos un creador.');
-      const incompleteMission=missionsWithFormIndex.find(m=>(m.title||m.objective||m.description||m.links.length||[...(form.querySelector('.gx-wp-mission[data-wp-mission="'+m.formIndex+'"] input[type=file]')?.files||[])].length)&&(!m.title||!m.objective));
+      const incompleteMission=[...form.querySelectorAll('.gx-wp-mission')].some(card=>{
+        const n=card.dataset.wpMission,title=String(form.elements['mission_title_'+n]?.value||'').trim(),objective=String(form.elements['mission_objective_'+n]?.value||'').trim(),description=String(form.elements['mission_description_'+n]?.value||'').trim(),links=String(form.elements['mission_links_'+n]?.value||'').trim(),hasFiles=!!card.querySelector('input[type=file]')?.files?.length;
+        return (title||objective||description||links||hasFiles)&&(!title||!objective);
+      });
       if(incompleteMission)return toast('Completa el nombre y objetivo de cada misión personalizada.');
       const filesByMission=missionsWithFormIndex.map(m=>({index:missionsWithFormIndex.filter(x=>x.formIndex<m.formIndex).length,files:[...(form.querySelector('.gx-wp-mission[data-wp-mission="'+m.formIndex+'"] input[type=file]')?.files||[])]})).filter(x=>x.files.length);
       const {data:periodId,error}=await sb.rpc('gx_create_creator_work_plan_period_v2',{
