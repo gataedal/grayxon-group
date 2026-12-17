@@ -10,6 +10,13 @@
   <link rel="stylesheet" href="grayxon-trabajo.css?v=30">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
+<style id="gxWorkPlansStyles">
+.gxt-workplans-tabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.gxt-workplans-creators{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:280px;overflow:auto;padding:2px}
+.gxt-workplans-creator{display:flex;align-items:center;gap:9px;border:1px solid #303944;border-radius:10px;background:#10151b;padding:9px;min-width:0;cursor:pointer}
+.gxt-workplans-creator span{display:grid;gap:3px;min-width:0}.gxt-workplans-creator strong{font-size:11px;overflow:hidden;text-overflow:ellipsis}.gxt-workplans-creator small{font-size:9px;color:#8994a2}
+@media(max-width:560px){.gxt-workplans-creators{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
   <section id="gxLogin" class="gxt-login-wrap">
@@ -46,6 +53,6 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="grayxon-followup-import.js?v=2"></script>
   <script src="grayxon-followup-calculations.js?v=1"></script>
-  <script src="grayxon-trabajo.js?v=50"></script>
+  <script src="grayxon-trabajo.js?v=51"></script>
 </body>
 </html>
