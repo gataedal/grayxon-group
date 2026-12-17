@@ -990,7 +990,7 @@
       sb.from('gx_creator_work_plan_templates').select('id,name,configuration').order('name')
     ]);
     if(periodsResult.error||templatesResult.error){host.innerHTML='<div class="gxt-status-note">No se pudieron cargar los periodos o las plantillas. '+esc(periodsResult.error?.message||templatesResult.error?.message)+'</div>';return;}
-    const periods=periodsResult.data||[], templates=templatesResult.data||[];
+    const periods=periodsResult.data||[], templates=templatesResult.data||[], today=bogotaDateISO();
     const [plansResult,creatorsResult]=await Promise.all([
       periods.length?sb.from('gx_creator_action_plans').select('id,period_id,creator_user_id,title,objective,status,start_date,target_date,targets,reward,template_id').in('period_id',periods.map(p=>p.id)).order('created_at',{ascending:false}):Promise.resolve({data:[],error:null}),
       sb.from('profiles').select('id,username,full_name,tiktok_username,manager_id').eq('role','creator').eq('active',true).order('username')
@@ -999,7 +999,7 @@
     const plans=plansResult.data||[], creators=creatorsResult.data||[];
     host.dataset.wpPeriods=JSON.stringify(periods);host.dataset.wpTemplates=JSON.stringify(templates);host.dataset.wpCreators=JSON.stringify(creators);
     host.innerHTML='<div class="gxt-panel-head"><div><h2>Periodos de trabajo</h2><small>Cada periodo agrupa los planes individuales creados a partir de una plantilla.</small></div><button class="gxt-btn primary" type="button" data-wp-new-period>+ Crear periodo</button></div>'+
-      (periods.length?'<div class="gxt-list">'+periods.map(p=>{const rows=plans.filter(x=>x.period_id===p.id);const byCreator=new Map(creators.map(c=>[c.id,c]));return '<details class="gxt-accordion"><summary><div class="gxt-accordion-main"><strong>'+esc(p.name)+'</strong><div class="gxt-card-meta"><span class="gxt-chip">'+dateLabel(p.start_date)+' – '+dateLabel(p.end_date)+'</span><span class="gxt-chip">'+rows.length+' creadores</span><span class="gxt-chip">'+esc(p.status)+'</span></div></div><span class="gxt-accordion-chevron">⌄</span></summary><div class="gxt-accordion-body">'+(rows.length?rows.map(x=>{const c=byCreator.get(x.creator_user_id);return '<article class="gxt-card"><div class="gxt-card-top"><div><h3>'+esc(c?(c.full_name||c.tiktok_username||c.username):'Creador')+'</h3><p>'+esc(x.title)+'</p></div>'+taskChip(x.status)+'</div><p>'+esc(x.objective)+'</p><div class="gxt-card-meta">'+Object.entries(x.targets||{}).filter(([,v])=>v!==null&&v!==''&&Number(v)>0).map(([k,v])=>'<span class="gxt-chip">'+esc(({diamonds:'Diamantes',live_hours:'Horas LIVE',valid_days:'Días válidos',battles:'Batallas',fan_club_members:'Club de fans'})[k]||k)+': '+esc(v)+'</span>').join('')+'</div><div class="gxt-actions"><button type="button" class="gxt-btn primary" data-wp-open-plan="'+x.id+'" data-wp-creator="'+x.creator_user_id+'">Abrir seguimiento</button></div></article>';}).join(''):'<div class="gxt-empty">Este periodo todavía no tiene planes asignados.</div>')+'</div></details>';}).join('')+'</div>':'<div class="gxt-empty">Todavía no hay periodos. Crea uno y aplica una plantilla para asignar planes a varios creadores.</div>');
+      (periods.length?'<div class="gxt-list">'+periods.map(p=>{const rows=plans.filter(x=>x.period_id===p.id);const byCreator=new Map(creators.map(c=>[c.id,c]));const periodStatus=p.status==='cancelled'?'Cancelado':p.status==='completed'||p.end_date<today?'Finalizado':p.start_date>today?'Programado':'Activo';return '<details class="gxt-accordion"><summary><div class="gxt-accordion-main"><strong>'+esc(p.name)+'</strong><div class="gxt-card-meta"><span class="gxt-chip">'+dateLabel(p.start_date)+' – '+dateLabel(p.end_date)+'</span><span class="gxt-chip">'+rows.length+' creadores</span><span class="gxt-chip">'+esc(p.status)+'</span></div></div><span class="gxt-accordion-chevron">⌄</span></summary><div class="gxt-accordion-body">'+(rows.length?rows.map(x=>{const c=byCreator.get(x.creator_user_id);return '<article class="gxt-card"><div class="gxt-card-top"><div><h3>'+esc(c?(c.full_name||c.tiktok_username||c.username):'Creador')+'</h3><p>'+esc(x.title)+'</p></div>'+taskChip(x.status)+'</div><p>'+esc(x.objective)+'</p><div class="gxt-card-meta">'+Object.entries(x.targets||{}).filter(([,v])=>v!==null&&v!==''&&Number(v)>0).map(([k,v])=>'<span class="gxt-chip">'+esc(({diamonds:'Diamantes',live_hours:'Horas LIVE',valid_days:'Días válidos',battles:'Batallas',fan_club_members:'Club de fans'})[k]||k)+': '+esc(v)+'</span>').join('')+'</div><div class="gxt-actions"><button type="button" class="gxt-btn primary" data-wp-open-plan="'+x.id+'" data-wp-creator="'+x.creator_user_id+'">Abrir seguimiento</button></div></article>';}).join(''):'<div class="gxt-empty">Este periodo todavía no tiene planes asignados.</div>')+'</div></details>';}).join('')+'</div>':'<div class="gxt-empty">Todavía no hay periodos. Crea uno y aplica una plantilla para asignar planes a varios creadores.</div>');
     host.dataset.wpView='periods';
   }
 
@@ -1033,8 +1033,9 @@
   }
 
   async function submitWorkPlanPeriod(form,event){
-    event.preventDefault();const d=new FormData(form),start=String(d.get('start_date')||''),end=String(d.get('end_date')||''),templateId=String(d.get('template_id')||''),creatorIds=d.getAll('creator_ids');
-    if(!start||!end||end<start)return toast('Define un rango de fechas válido.');
+    event.preventDefault();const d=new FormData(form),periodName=String(d.get('name')||'').trim(),start=String(d.get('start_date')||''),end=String(d.get('end_date')||''),templateId=String(d.get('template_id')||''),creatorIds=[...new Set(d.getAll('creator_ids').map(String))];
+    if(periodName.length<2||periodName.length>160)return toast('El nombre del periodo debe tener entre 2 y 160 caracteres.');
+    if(!start||!end||end<start||start<bogotaDateISO())return toast('Define un rango de fechas válido desde hoy o una fecha futura.');
     if(!creatorIds.length)return toast('Selecciona al menos un creador.');
     const {data:template,error:templateError}=await sb.from('gx_creator_work_plan_templates').select('id,name,configuration').eq('id',templateId).single();
     if(templateError||!template)return toast('No se pudo cargar la plantilla seleccionada.');
@@ -1042,7 +1043,7 @@
     if(creatorError||(creatorRows||[]).length!==creatorIds.length)return toast('Uno o más creadores ya no están disponibles.');
     if(!state.isAdmin&&creatorRows.some(x=>x.manager_id!==state.member.id))return toast('La selección incluye creadores que no pertenecen a tu equipo.');
     const managerId=state.isManager?state.member.id:null;
-    const {data:period,error:periodError}=await sb.from('gx_creator_work_plan_periods').insert({name:String(d.get('name')||'').trim(),start_date:start,end_date:end,status:start<=bogotaDateISO()?'active':'scheduled',manager_id:managerId,created_by:state.session.user.id}).select('id').single();
+    const {data:period,error:periodError}=await sb.from('gx_creator_work_plan_periods').insert({name:periodName,start_date:start,end_date:end,status:start<=bogotaDateISO()?'active':'scheduled',manager_id:managerId,created_by:state.session.user.id}).select('id').single();
     if(periodError||!period)return toast('No se pudo crear el periodo: '+(periodError?.message||'Error desconocido'));
     const config=template.configuration||{}, targets=config.targets||{}, reward=config.reward||{};
     const rows=(creatorRows||[]).map(c=>({creator_user_id:c.id,manager_id:c.manager_id,created_by:state.session.user.id,title:template.name,objective:template.description||('Plan aplicado desde la plantilla '+template.name),start_date:start,target_date:end,targets,status:'active',period_id:period.id,template_id:template.id,reward}));
