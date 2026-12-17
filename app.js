@@ -1581,20 +1581,22 @@ if(!window.__gxInternalDashboardCalendarBound){
 function gxInternalAgendaMarkup(items,emptyText){
   const valid=(items||[]).map(x=>({...x,date:x.date instanceof Date?x.date:new Date(x.date)})).filter(x=>Number.isFinite(x.date.getTime())&&(x.isLive||x.date.getTime()>=Date.now()-60000)).sort((a,b)=>a.date-b.date);
   const dayKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
-  const dateCard=(weekday,date,count)=>'<div class="gx-internal-agenda-date-card"><p>'+weekday+'</p><strong>'+date+'</strong><span><b>'+count+'</b> actividades</span></div>';
-  if(!valid.length)return dateCard('Sin actividades','—',0)+'<div class="gx-internal-agenda-items"><div class="gx-internal-empty">'+esc(emptyText||'No hay actividades próximas programadas.')+'</div></div>';
-  const firstDay=dayKey(valid[0].date),dayItems=valid.filter(x=>dayKey(x.date)===firstDay),d=dayItems[0].date;
-  const weekday=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',weekday:'long'}).format(d);
-  const day=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit'}).format(d);
-  const month=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',month:'short'}).format(d).replace(/\.$/,'').toUpperCase();
+  const today=new Date(),todayKey=dayKey(today),todayItems=valid.filter(x=>dayKey(x.date)===todayKey);
+  const weekday=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',weekday:'long'}).format(today);
+  const day=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit'}).format(today);
+  const month=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',month:'short'}).format(today).replace(/\.$/,'').toUpperCase();
+  const dateCard='<div class="gx-internal-agenda-date-card"><p>'+weekday.charAt(0).toLocaleUpperCase('es-CO')+weekday.slice(1)+'</p><strong>'+day+' '+month+'</strong>'+(todayItems.length?'<span><b>'+todayItems.length+'</b> actividades</span>':'')+'</div>';
+  if(!valid.length)return dateCard+'<div class="gx-internal-agenda-items"><div class="gx-internal-empty">'+esc(emptyText||'No hay actividades próximas programadas.')+'</div></div>';
+  const dayItems=valid.slice(0,3);
   const icons={training:'🎥',event:'🎉',battle:'⚔️',task:'▣',birthday:'🎂'};
   const colors={training:'#25d8d1',event:'#25f4ee',battle:'#fe2c55',task:'#c7a35b',birthday:'#b6a0ff'};
   const rows=dayItems.map(x=>{
     const type=x.agendaType||'event',icon=icons[type]||'▦',accent=colors[type]||'#25d8d1';
+    const date=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',weekday:'short',day:'numeric',month:'short'}).format(x.date);
     const time=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',hour:'numeric',minute:'2-digit'}).format(x.date);
-    return '<button type="button" class="gx-internal-agenda-item" data-gx-internal-agenda-type="'+esc(type)+'" data-gx-internal-agenda-id="'+esc(x.id||'')+'" data-gx-internal-agenda-event="'+esc(x.eventId||'')+'" style="--gx-internal-agenda-accent:'+accent+'"><span class="gx-internal-agenda-item-icon" aria-hidden="true">'+icon+'</span><span class="gx-internal-agenda-item-copy"><strong>'+esc(x.title)+'</strong><small>'+esc(time+(x.meta?' · '+x.meta:''))+'</small></span><span class="gx-internal-agenda-item-arrow" aria-hidden="true">›</span></button>';
+    return '<button type="button" class="gx-internal-agenda-item" data-gx-internal-agenda-type="'+esc(type)+'" data-gx-internal-agenda-id="'+esc(x.id||'')+'" data-gx-internal-agenda-event="'+esc(x.eventId||'')+'" style="--gx-internal-agenda-accent:'+accent+'"><span class="gx-internal-agenda-item-icon" aria-hidden="true">'+icon+'</span><span class="gx-internal-agenda-item-copy"><strong>'+esc(x.title)+'</strong><small>'+esc(date+' · '+time+(x.meta?' · '+x.meta:''))+'</small></span><span class="gx-internal-agenda-item-arrow" aria-hidden="true">›</span></button>';
   }).join('');
-  return dateCard(weekday.charAt(0).toLocaleUpperCase('es-CO')+weekday.slice(1),day+' '+month,dayItems.length)+'<div class="gx-internal-agenda-items" aria-label="Actividades de la próxima fecha">'+rows+'</div>';
+  return dateCard+'<div class="gx-internal-agenda-items" aria-label="Próximas actividades">'+rows+'</div>';
 }
 if(!window.__gxInternalAgendaItemBound){
   window.__gxInternalAgendaItemBound=true;
