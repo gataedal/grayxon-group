@@ -11,6 +11,7 @@ on:
       - 'grayxon-trabajo-entry.js'
       - 'tests/grayxon-followup-*.test.js'
       - 'tests/gestion-followup-migration.test.sql'
+      - 'tests/gestion-work-plans-migration.test.sql'
       - 'tests/fixtures/gestion-followup-schema.sql'
       - 'supabase/migrations/20261127*.sql'
       - 'supabase/migrations/20261217*_gx_creator_work_plan_periods_templates.sql'
@@ -67,10 +68,18 @@ jobs:
             echo "Applying $migration"
             psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f "$migration"
           done
+          for migration in $(find supabase/migrations -maxdepth 1 -name '20261217*_gx_creator_work_plan_periods_templates.sql' | sort); do
+            echo "Applying $migration"
+            psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f "$migration"
+          done
       - name: Verify manager import persistence and duplicate protection
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f tests/gestion-followup-migration.test.sql
+      - name: Verify work plans schema and security
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f tests/gestion-work-plans-migration.test.sql
 
   node-tests:
     runs-on: ubuntu-latest
