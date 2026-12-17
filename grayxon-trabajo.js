@@ -1778,13 +1778,16 @@
     if(add){const kind=add.dataset.wpAddMission,host=document.getElementById(kind==='template'?'gxWpTemplateMissions':'gxWpPeriodMissions');if(!host)return;const index=Number(host.dataset.nextIndex||host.querySelectorAll('.gx-wp-mission').length);host.insertAdjacentHTML('beforeend',wpMissionMarkup({},index,kind!=='template'));host.dataset.nextIndex=String(index+1);return;}
     const remove=event.target.closest('[data-wp-remove-mission]');
     if(remove){const card=remove.closest('.gx-wp-mission');card?.remove();const host=card?.parentElement;if(host){[...host.querySelectorAll('.gx-wp-mission')].forEach((node,i)=>{const heading=node.querySelector('summary strong');if(heading)heading.textContent='Misión '+String.fromCharCode(65+i);});}return;}
-    const file=event.target.closest('[data-wp-download]');
-    if(file){(async()=>{const {data,error}=await sb.storage.from('gx-creator-work-plan-files').createSignedUrl(file.dataset.wpDownload,300);if(error)return toast('No se pudo abrir el archivo: '+error.message);window.open(data.signedUrl,'_blank','noopener');})();return;}
   });
   modalRoot.addEventListener('change',event=>{
     const form=event.target.closest('#gxWpPeriodForm,#gxWpTemplateForm');if(!form)return;
     if(event.target.name==='template_id'&&form.id==='gxWpPeriodForm'){wpApplyTemplate(form,event.target.value);return;}
     if(event.target.name==='reward_enabled'){const fields=form.querySelector('[data-wp-reward-fields]');if(fields)fields.hidden=!event.target.checked;}
+  });
+  document.addEventListener('click',event=>{
+    const file=event.target.closest('[data-wp-download]');if(!file)return;
+    event.preventDefault();
+    (async()=>{const {data,error}=await sb.storage.from('gx-creator-work-plan-files').createSignedUrl(file.dataset.wpDownload,300);if(error)return toast('No se pudo abrir el archivo: '+error.message);window.open(data.signedUrl,'_blank','noopener');})();
   });
   modalRoot.addEventListener('submit',event=>{
     const templateForm=event.target.closest('#gxWpTemplateForm');
