@@ -621,7 +621,7 @@
       };
       const [notes,plans,planUpdates,reminders]=await Promise.all([
         sb.from('gx_creator_followup_notes').select('id,creator_user_id,manager_id,note_type,body,created_at').order('created_at',{ascending:false}).limit(1000),
-        sb.from('gx_creator_action_plans').select('id,creator_user_id,title,objective,status,start_date,target_date,targets,reward,created_at,manager_id,sent_to_creator_at').order('created_at',{ascending:false}).limit(1000),
+        sb.from('gx_creator_action_plans').select('id,creator_user_id,title,objective,description,missions,status,start_date,target_date,targets,reward,created_at,manager_id,sent_to_creator_at').order('created_at',{ascending:false}).limit(1000),
         sb.from('gx_creator_action_plan_updates').select('id,plan_id,progress_summary,proposed_changes,status,created_at,review_note').order('created_at',{ascending:false}).limit(30),
         sb.from('gx_creator_followup_reminders').select('id,creator_user_id,action_plan_id,scheduled_at,status,note').order('scheduled_at',{ascending:true}).limit(30)
       ]);
@@ -1774,7 +1774,7 @@
     const add=event.target.closest('[data-wp-add-mission]');
     if(add){const kind=add.dataset.wpAddMission,host=document.getElementById(kind==='template'?'gxWpTemplateMissions':'gxWpPeriodMissions');if(!host)return;const index=Number(host.dataset.nextIndex||host.querySelectorAll('.gx-wp-mission').length);host.insertAdjacentHTML('beforeend',wpMissionMarkup({},index));host.dataset.nextIndex=String(index+1);return;}
     const remove=event.target.closest('[data-wp-remove-mission]');
-    if(remove){const card=remove.closest('.gx-wp-mission');card?.remove();const host=card?.parentElement;if(host){[...host.querySelectorAll('.gx-wp-mission')].forEach((node,i)=>{node.dataset.wpMission=String(i);const heading=node.querySelector('summary strong');if(heading)heading.textContent='Misión '+String.fromCharCode(65+i);});host.dataset.nextIndex=String(host.querySelectorAll('.gx-wp-mission').length);}return;}
+    if(remove){const card=remove.closest('.gx-wp-mission');card?.remove();const host=card?.parentElement;if(host){[...host.querySelectorAll('.gx-wp-mission')].forEach((node,i)=>{const heading=node.querySelector('summary strong');if(heading)heading.textContent='Misión '+String.fromCharCode(65+i);});}return;}
     const file=event.target.closest('[data-wp-download]');
     if(file){(async()=>{const {data,error}=await sb.storage.from('gx-creator-work-plan-files').createSignedUrl(file.dataset.wpDownload,300);if(error)return toast('No se pudo abrir el archivo: '+error.message);window.open(data.signedUrl,'_blank','noopener');})();return;}
   });
