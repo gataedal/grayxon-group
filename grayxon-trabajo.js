@@ -258,7 +258,7 @@
           ['team','♙','Equipo'],['departments','▦','Áreas y cargos'],['activity','◷','Actividad']
         ]
       : [
-          ['home','⌂','Resumen'],['tasks','▤','Tareas'],['requests','↗','Solicitudes'],['followup','◎','Seguimiento'],['reports','▥','Reportes']
+          ['home','⌂','Resumen'],['tasks','▤','Tareas'],['requests','↗','Solicitudes'],['followup','◎','Seguimiento'],['workplans','▣','Planes de trabajo'],['reports','▥','Reportes']
         ];
     nav.innerHTML = '<button type="button" class="gxt-nav-portal" data-open-main-portal><span class="gxt-nav-ico">⌂</span><span class="gxt-nav-label">Volver al portal principal</span></button><button type="button" class="gxt-nav-toggle" data-nav-toggle aria-label="Contraer o expandir menú"><span class="gxt-nav-ico">☰</span><span class="gxt-nav-label">Contraer menú</span></button>' + items.map(([key,icon,label]) =>
       '<button type="button" data-tab="'+key+'" class="'+(state.tab===key?'active':'')+'"><span class="gxt-nav-ico">'+icon+'</span><span class="gxt-nav-label">'+label+'</span></button>'
