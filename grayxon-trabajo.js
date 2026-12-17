@@ -985,12 +985,14 @@
     const letter=String.fromCharCode(65+i);
     return '<details class="gxt-card gx-wp-mission" data-wp-mission="'+i+'" open><summary><strong>Misión '+letter+'</strong><span class="gxt-chip">Personalizada</span></summary><div class="gxt-form-grid"><label class="gxt-field"><span>Nombre de la misión</span><input name="mission_title_'+i+'" maxlength="140" value="'+esc(m.title||'')+'" placeholder="Ej. LIVE temático"></label><label class="gxt-field"><span>Objetivo de la misión</span><input name="mission_objective_'+i+'" maxlength="240" value="'+esc(m.objective||'')+'" placeholder="Qué debe lograr el creador"></label></div><label class="gxt-field"><span>Descripción e instrucciones</span><textarea name="mission_description_'+i+'" maxlength="3000" placeholder="Explica cómo debe realizarla, condiciones y evidencias…">'+esc(m.description||'')+'</textarea></label><label class="gxt-field"><span>Enlaces (uno por línea)</span><textarea name="mission_links_'+i+'" maxlength="3000" placeholder="https://…">'+esc((m.links||[]).join('\n'))+'</textarea></label>'+(allowFiles?'<label class="gxt-field"><span>Archivos adjuntos</span><input type="file" name="mission_files_'+i+'" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"><small>Archivos privados disponibles para los creadores asignados.</small></label>':'')+'<button type="button" class="gxt-btn danger" data-wp-remove-mission>Eliminar misión</button></details>';
   }
-  function wpReadMissions(form){
+  function wpReadMissions(form,includeFormIndex=false){
     return [...form.querySelectorAll('.gx-wp-mission')].map((card,i)=>{
       const n=card.dataset.wpMission;
       const links=String(form.elements['mission_links_'+n]?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-      return {letter:String.fromCharCode(65+i),title:String(form.elements['mission_title_'+n]?.value||'').trim(),objective:String(form.elements['mission_objective_'+n]?.value||'').trim(),description:String(form.elements['mission_description_'+n]?.value||'').trim(),links,attachments:[]};
-    }).filter(m=>m.title||m.objective||m.description||m.links.length);
+      const mission={letter:String.fromCharCode(65+i),title:String(form.elements['mission_title_'+n]?.value||'').trim(),objective:String(form.elements['mission_objective_'+n]?.value||'').trim(),description:String(form.elements['mission_description_'+n]?.value||'').trim(),links,attachments:[]};
+      if(includeFormIndex)mission.formIndex=Number(n);
+      return mission;
+    }).filter(m=>m.title||m.objective||m.description||m.links.length||m.attachments.length);
   }
   function wpRenderMissions(host,missions=[]){
     host.innerHTML=(missions.length?missions:[{}]).map((m,i)=>wpMissionMarkup(m,i)).join('');
@@ -1119,14 +1121,15 @@
     event.preventDefault();const submitButton=form.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;
     try{
       const d=new FormData(form),periodName=String(d.get('name')||'').trim(),startDate=String(d.get('start_date')||''),endDate=String(d.get('end_date')||''),templateId=String(d.get('template_id')||'')||null;
-      const creatorIds=[...new Set(d.getAll('creator_ids').map(String))],missions=wpReadMissions(form);
+      const creatorIds=[...new Set(d.getAll('creator_ids').map(String))],missionsWithFormIndex=wpReadMissions(form,true),missions=missionsWithFormIndex.map(({formIndex,...mission})=>mission);
       const targets=Object.fromEntries(wpTargetFields.map(([k])=>[k,d.get(k)===''?null:Number(d.get(k))]));
       const enabled=d.get('reward_enabled')==='on',reward=enabled?{enabled:true,label:String(d.get('reward_label')||'').trim(),description:String(d.get('reward_description')||'').trim()}:{enabled:false};
       if(periodName.length<2||periodName.length>160)return toast('El nombre del periodo debe tener entre 2 y 160 caracteres.');
       if(!startDate||!endDate||endDate<startDate||startDate<bogotaDateISO())return toast('Define un rango de fechas válido desde hoy o una fecha futura.');
       if(!creatorIds.length)return toast('Selecciona al menos un creador.');
-      if(missions.some(m=>!m.title||!m.objective))return toast('Completa el nombre y objetivo de cada misión personalizada.');
-      const filesByMission=[...form.querySelectorAll('.gx-wp-mission')].map((card,i)=>({index:i,files:[...(card.querySelector('input[type=file]')?.files||[])]})).filter(x=>x.files.length);
+      const incompleteMission=missionsWithFormIndex.find(m=>(m.title||m.objective||m.description||m.links.length||[...(form.querySelector('.gx-wp-mission[data-wp-mission="'+m.formIndex+'"] input[type=file]')?.files||[])].length)&&(!m.title||!m.objective));
+      if(incompleteMission)return toast('Completa el nombre y objetivo de cada misión personalizada.');
+      const filesByMission=missionsWithFormIndex.map(m=>({index:missionsWithFormIndex.filter(x=>x.formIndex<m.formIndex).length,files:[...(form.querySelector('.gx-wp-mission[data-wp-mission="'+m.formIndex+'"] input[type=file]')?.files||[])]})).filter(x=>x.files.length);
       const {data:periodId,error}=await sb.rpc('gx_create_creator_work_plan_period_v2',{
         p_name:periodName,p_description:String(d.get('description')||'').trim(),p_start_date:startDate,p_end_date:endDate,p_template_id:templateId,p_creator_ids:creatorIds,
         p_objective:String(d.get('description')||'').trim()||'Objetivos del periodo '+periodName,p_targets:targets,p_missions:missions,p_reward:reward
@@ -1815,7 +1818,7 @@
 
   modalRoot.addEventListener('click',event=>{
     const add=event.target.closest('[data-wp-add-mission]');
-    if(add){const kind=add.dataset.wpAddMission,host=document.getElementById(kind==='template'?'gxWpTemplateMissions':'gxWpPeriodMissions');if(!host)return;const index=Number(host.dataset.nextIndex||host.querySelectorAll('.gx-wp-mission').length);host.insertAdjacentHTML('beforeend',wpMissionMarkup({},index,kind!=='template'));host.dataset.nextIndex=String(index+1);return;}
+    if(add){const kind=add.dataset.wpAddMission,host=document.getElementById(kind==='template'?'gxWpTemplateMissions':'gxWpPeriodMissions');if(!host)return;const used=[...host.querySelectorAll('.gx-wp-mission')].map(node=>Number(node.dataset.wpMission)).filter(Number.isFinite);const index=Math.max(-1,...used)+1;host.insertAdjacentHTML('beforeend',wpMissionMarkup({},index,kind!=='template'));host.dataset.nextIndex=String(index+1);return;}
     const remove=event.target.closest('[data-wp-remove-mission]');
     if(remove){const card=remove.closest('.gx-wp-mission');card?.remove();const host=card?.parentElement;if(host){[...host.querySelectorAll('.gx-wp-mission')].forEach((node,i)=>{const heading=node.querySelector('summary strong');if(heading)heading.textContent='Misión '+String.fromCharCode(65+i);});}return;}
   });
