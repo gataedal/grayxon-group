@@ -1579,9 +1579,10 @@ if(!window.__gxInternalDashboardCalendarBound){
   });
 }
 function gxInternalAgendaMarkup(items,emptyText){
-  const valid=(items||[]).map(x=>({...x,date:x.date instanceof Date?x.date:new Date(x.date)})).filter(x=>Number.isFinite(x.date.getTime())&&(x.isLive||x.date.getTime()>=Date.now()-60000)).sort((a,b)=>a.date-b.date);
   const dayKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
-  const today=new Date(),todayKey=dayKey(today),todayItems=valid.filter(x=>dayKey(x.date)===todayKey);
+  const today=new Date(),todayKey=dayKey(today);
+  const valid=(items||[]).map(x=>({...x,date:x.date instanceof Date?x.date:new Date(x.date)})).filter(x=>Number.isFinite(x.date.getTime())&&dayKey(x.date)>=todayKey).sort((a,b)=>a.date-b.date);
+  const todayItems=valid.filter(x=>dayKey(x.date)===todayKey);
   const weekday=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',weekday:'long'}).format(today);
   const day=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit'}).format(today);
   const month=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',month:'short'}).format(today).replace(/\.$/,'').toUpperCase();
