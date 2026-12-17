@@ -103,7 +103,7 @@ begin
 
   insert into public.gx_creator_action_plans(
     creator_user_id,manager_id,created_by,title,objective,description,start_date,target_date,
-    targets,missions,status,period_id,template_id,reward
+    targets,missions,status,period_id,template_id,reward,sent_to_creator_at
   )
   select c.id,c.manager_id,auth.uid(),v_plan_title,
     coalesce(nullif(btrim(p_objective),''),'Plan de trabajo del periodo '||btrim(p_name)),
@@ -111,7 +111,8 @@ begin
     p_start_date,p_end_date,coalesce(p_targets,'{}'::jsonb),coalesce(p_missions,'[]'::jsonb),
     'active',v_period_id,p_template_id,
     case when coalesce((p_reward->>'enabled')::boolean,false)
-      then coalesce(p_reward,'{}'::jsonb) else jsonb_build_object('enabled',false) end
+      then coalesce(p_reward,'{}'::jsonb) else jsonb_build_object('enabled',false) end,
+    now()
   from public.profiles c
   where c.id=any(p_creator_ids) and c.role='creator' and c.active is true
     and (public.is_admin() or c.manager_id=v_manager_id);
