@@ -520,8 +520,12 @@
     select.value=creatorId;
     if(select.value!==creatorId)return toast('No se encontró el creador en la lista autorizada.');
     if(typeof select.onchange==='function')await select.onchange();
-    if(planId){const planSelect=document.getElementById('gxActionPlanSelect');if(planSelect)planSelect.value=planId;}
-    const plan=(window.gxFollowupPlans||[]).find(item=>item.id===planId)||(window.gxFollowupPlans||[]).find(item=>item.creator_user_id===creatorId&&item.status!=='completed'&&item.status!=='cancelled')||(window.gxFollowupPlans||[]).find(item=>item.creator_user_id===creatorId);
+    const creatorPlans=(window.gxFollowupPlans||[]).filter(item=>item.creator_user_id===creatorId);
+    const requestedPlan=planId?creatorPlans.find(item=>item.id===planId):null;
+    if(planId&&!requestedPlan)return toast('El plan seleccionado no pertenece a este creador o ya no está disponible.');
+    const plan=requestedPlan||creatorPlans.find(item=>item.status!=='completed'&&item.status!=='cancelled')||creatorPlans.find(item=>item.status!=='cancelled')||creatorPlans[0]||null;
+    const planSelect=document.getElementById('gxActionPlanSelect');
+    if(planSelect){planSelect.innerHTML='<option value="">Selecciona un plan</option>'+creatorPlans.map(item=>'<option value="'+esc(item.id)+'">'+esc(item.title)+'</option>').join('');planSelect.value=plan?.id||'';}
     const form=document.getElementById('gxActionPlanForm');
     if(form&&plan){
       form.elements.plan_id.value=plan.id;form.elements.title.value=plan.title||'';form.elements.objective.value=plan.objective||'';
@@ -529,6 +533,9 @@
       const targets=plan.targets||{};['diamonds','live_hours','valid_days','battles','fan_club_members'].forEach(key=>form.elements[key].value=targets[key]??'');
       form.querySelector('button[type=submit]').textContent='Guardar cambios del plan';
     }
+    state.followupHasPlan=!!plan;
+    const reminder=(window.gxFollowupReminders||[]).find(item=>item.action_plan_id===plan?.id&&item.status!=='cancelled')||null;
+    renderSavedActionPlan(plan,reminder);
     const advance=document.getElementById('gxActionPlanUpdateForm');
     if(advance)updateFollowupProgressGate(plan);
     setFollowupStep(0);
