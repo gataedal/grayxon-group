@@ -983,7 +983,7 @@
   const wpTargetLabels={diamonds:'Diamantes',live_hours:'Horas LIVE',valid_days:'Días válidos',battles:'Batallas',fan_club_members:'Club de fans'};
   function wpMissionMarkup(m={},i=0,allowFiles=true){
     const letter=String.fromCharCode(65+i);
-    return '<details class="gxt-card gx-wp-mission" data-wp-mission="'+i+'" open><summary><strong>Misión '+letter+'</strong><span class="gxt-chip">Personalizada</span></summary><div class="gxt-form-grid"><label class="gxt-field"><span>Nombre de la misión</span><input name="mission_title_'+i+'" maxlength="140" value="'+esc(m.title||'')+'" placeholder="Ej. LIVE temático"></label><label class="gxt-field"><span>Objetivo de la misión</span><input name="mission_objective_'+i+'" maxlength="240" value="'+esc(m.objective||'')+'" placeholder="Qué debe lograr el creador"></label></div><label class="gxt-field"><span>Descripción e instrucciones</span><textarea name="mission_description_'+i+'" maxlength="3000" placeholder="Explica cómo debe realizarla, condiciones y evidencias…">'+esc(m.description||'')+'</textarea></label><label class="gxt-field"><span>Enlaces (uno por línea)</span><textarea name="mission_links_'+i+'" maxlength="3000" placeholder="https://…">'+esc((m.links||[]).join('\n'))+'</textarea></label>'+(allowFiles?'<label class="gxt-field"><span>Archivos adjuntos</span><input type="file" name="mission_files_'+i+'" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt"><small>Archivos privados disponibles para los creadores asignados.</small></label>':'')+'<button type="button" class="gxt-btn danger" data-wp-remove-mission>Eliminar misión</button></details>';
+    return '<details class="gxt-card gx-wp-mission" data-wp-mission="'+i+'" open><summary><strong>Misión '+letter+'</strong><span class="gxt-chip">Personalizada</span></summary><div class="gxt-form-grid"><label class="gxt-field"><span>Nombre de la misión</span><input name="mission_title_'+i+'" maxlength="140" value="'+esc(m.title||'')+'" placeholder="Ej. LIVE temático"></label><label class="gxt-field"><span>Objetivo de la misión</span><input name="mission_objective_'+i+'" maxlength="240" value="'+esc(m.objective||'')+'" placeholder="Qué debe lograr el creador"></label></div><label class="gxt-field"><span>Descripción e instrucciones</span><textarea name="mission_description_'+i+'" maxlength="3000" placeholder="Explica cómo debe realizarla, condiciones y evidencias…">'+esc(m.description||'')+'</textarea></label><label class="gxt-field"><span>Enlaces (uno por línea)</span><textarea name="mission_links_'+i+'" maxlength="3000" placeholder="https://…">'+esc((m.links||[]).join('\n'))+'</textarea></label>'+(allowFiles?'<label class="gxt-field"><span>Archivos adjuntos</span><input type="file" name="mission_files_'+i+'" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx"><small>Archivos privados disponibles para los creadores asignados.</small></label>':'')+'<button type="button" class="gxt-btn danger" data-wp-remove-mission>Eliminar misión</button></details>';
   }
   function wpReadMissions(form,includeFormIndex=false){
     return [...form.querySelectorAll('.gx-wp-mission')].map((card,i)=>{
@@ -1133,7 +1133,13 @@
         return (title||objective||description||links||hasFiles)&&(!title||!objective);
       });
       if(incompleteMission)return toast('Completa el nombre y objetivo de cada misión personalizada.');
-      const filesByMission=missionsWithFormIndex.map(m=>({index:missionsWithFormIndex.filter(x=>x.formIndex<m.formIndex).length,files:[...(form.querySelector('.gx-wp-mission[data-wp-mission="'+m.formIndex+'"] input[type=file]')?.files||[])]})).filter(x=>x.files.length);
+      const allowedFileMimes=new Set(['image/jpeg','image/png','image/webp','application/pdf','text/plain','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+      const extensionMimes={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp','.pdf':'application/pdf','.txt':'text/plain','.doc':'application/msword','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.xls':'application/vnd.ms-excel','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+      const filesByMission=missionsWithFormIndex.map(m=>({index:missionsWithFormIndex.filter(x=>x.formIndex<m.formIndex).length,files:[...(form.querySelector('.gx-wp-mission[data-wp-mission="'+m.formIndex+'"] input[type=file]')?.files||[])].map(file=>({file,mimeType:file.type||extensionMimes['.'+file.name.split('.').pop().toLowerCase()]||''}))})).filter(x=>x.files.length);
+      for(const item of filesByMission)for(const {file,mimeType} of item.files){
+        if(file.size>20*1024*1024)throw new Error('El archivo '+file.name+' supera el límite de 20 MB.');
+        if(!allowedFileMimes.has(mimeType))throw new Error('El formato de '+file.name+' no está permitido. Usa JPG, PNG, WebP, PDF, TXT, DOC, DOCX, XLS o XLSX.');
+      }
       const {data:periodId,error}=await sb.rpc('gx_create_creator_work_plan_period_v2',{
         p_name:periodName,p_description:String(d.get('description')||'').trim(),p_start_date:startDate,p_end_date:endDate,p_template_id:templateId,p_creator_ids:creatorIds,
         p_objective:String(d.get('description')||'').trim()||'Objetivos del periodo '+periodName,p_targets:targets,p_missions:missions,p_reward:reward
@@ -1141,14 +1147,13 @@
       if(error||!periodId)return toast('No se pudo crear el periodo: '+(error?.message||'Error desconocido'));
       createdPeriodId=periodId;
       const attachments=[];
-      for(const item of filesByMission)for(const file of item.files){
-        if(file.size>20*1024*1024)throw new Error('El archivo '+file.name+' supera el límite de 20 MB.');
+      for(const item of filesByMission)for(const {file,mimeType} of item.files){
         const safeName=file.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9._-]/g,'_');
         const path='periods/'+periodId+'/'+crypto.randomUUID()+'-'+safeName;
-        const uploaded=await sb.storage.from('gx-creator-work-plan-files').upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});
+        const uploaded=await sb.storage.from('gx-creator-work-plan-files').upload(path,file,{contentType:mimeType,upsert:false});
         if(uploaded.error)throw new Error('No se pudo adjuntar '+file.name+': '+uploaded.error.message);
         uploadedPaths.push(path);
-        attachments.push({missionIndex:item.index,name:file.name,path,bucket:'gx-creator-work-plan-files',mime_type:file.type||'application/octet-stream',size:file.size});
+        attachments.push({missionIndex:item.index,name:file.name,path,bucket:'gx-creator-work-plan-files',mime_type:mimeType,size:file.size});
       }
       if(attachments.length){
         const enriched=missions.map((m,i)=>({...m,attachments:attachments.filter(a=>a.missionIndex===i).map(({missionIndex,...a})=>a)}));
