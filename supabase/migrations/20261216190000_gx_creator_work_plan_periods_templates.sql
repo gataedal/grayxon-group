@@ -42,8 +42,9 @@ create index if not exists gx_creator_work_plan_templates_owner_idx
   on public.gx_creator_work_plan_templates(created_by, updated_at desc);
 create index if not exists gx_creator_work_plan_templates_global_idx
   on public.gx_creator_work_plan_templates(is_global, updated_at desc);
-create index if not exists gx_creator_action_plans_period_idx
-  on public.gx_creator_action_plans(period_id, creator_user_id);
+create unique index if not exists gx_creator_action_plans_period_creator_uidx
+  on public.gx_creator_action_plans(period_id, creator_user_id)
+  where period_id is not null;
 
 alter table public.gx_creator_work_plan_periods enable row level security;
 alter table public.gx_creator_work_plan_templates enable row level security;
