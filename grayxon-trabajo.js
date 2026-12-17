@@ -1086,12 +1086,9 @@
     const host=document.getElementById('gxWpTemplateMissions');if(host)host.dataset.nextIndex=String(missions.length||1);
   }
   async function openWorkPlanPeriodForm(){
-    const [t,c]=await Promise.all([
-      sb.from('gx_creator_work_plan_templates').select('id,name,description,configuration').order('name'),
-      sb.from('profiles').select('id,username,full_name,tiktok_username,manager_id').eq('role','creator').eq('active',true).order('username')
-    ]);
-    if(t.error||c.error)return toast('No se pudieron cargar las plantillas o creadores.');
-    const templates=t.data||[],creators=(c.data||[]).filter(x=>state.isAdmin||x.manager_id===state.member.id);
+    let data;
+    try{data=await getWorkPlansData();}catch(error){return toast('No se pudieron cargar las plantillas o creadores: '+(error.message||''));}
+    const templates=data.templates||[],creators=data.creators||[];
     window.gxWpTemplateCache=templates;
     openModal('Crear periodo de trabajo','Puedes empezar desde cero o elegir una plantilla como punto de partida. Los objetivos predefinidos se mantienen y puedes sumar misiones.',
       '<form id="gxWpPeriodForm"><label class="gxt-field"><span>Nombre del periodo</span><input name="name" maxlength="160" required placeholder="Ej. Activación segunda quincena"></label><label class="gxt-field"><span>Descripción general del periodo</span><textarea name="description" maxlength="3000" placeholder="Contexto, instrucciones generales y condiciones…"></textarea></label><div class="gxt-form-grid"><label class="gxt-field"><span>Fecha inicial</span><input name="start_date" type="date" min="'+bogotaDateISO()+'" required></label><label class="gxt-field"><span>Fecha final</span><input name="end_date" type="date" required></label></div><label class="gxt-field"><span>Plantilla (opcional)</span><select name="template_id"><option value="">Empezar desde cero</option>'+templates.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')+'</select></label><h3>Objetivos predefinidos</h3><div class="gxt-form-grid" id="gxWpPeriodTargets">'+wpTargetsMarkup({})+'</div><h3>Misiones personalizadas</h3><div id="gxWpPeriodMissions">'+wpMissionMarkup({},0)+'</div><button type="button" class="gxt-btn" data-wp-add-mission="period">＋ Agregar misión</button><label class="gxt-field"><span><input type="checkbox" name="reward_enabled"> Incluir recompensa</span></label><div data-wp-reward-fields hidden><label class="gxt-field"><span>Nombre de la recompensa</span><input name="reward_label" maxlength="160"></label><label class="gxt-field"><span>Detalle de la recompensa</span><textarea name="reward_description" maxlength="1500"></textarea></label></div><h3>Creadores</h3><input type="search" id="gxWpCreatorSearch" placeholder="Buscar creador…"><div class="gxt-workplans-creators" id="gxWpCreatorList">'+creators.map(x=>'<label class="gxt-workplans-creator"><input type="checkbox" name="creator_ids" value="'+x.id+'"><span><strong>'+esc(x.full_name||x.tiktok_username||x.username)+'</strong><small>@'+esc(x.tiktok_username||x.username)+'</small></span></label>').join('')+'</div><div class="gxt-modal-actions"><button type="button" class="gxt-btn ghost" data-close-modal>Cancelar</button><button type="submit" class="gxt-btn primary">Crear periodo y asignar planes</button></div></form>',true);
@@ -1116,7 +1113,7 @@
     if(missions.some(m=>!m.title||!m.objective))return toast('Cada misión personalizada debe tener nombre y objetivo.');
     const result=id?await sb.from('gx_creator_work_plan_templates').update(payload).eq('id',id):await sb.from('gx_creator_work_plan_templates').insert({...payload,created_by:state.session.user.id});
     if(result.error)return toast('No se pudo guardar la plantilla: '+result.error.message);
-    closeModal();toast('Plantilla guardada.');await loadWorkPlansView('templates');
+    closeModal();invalidateWorkPlansCache(false);toast('Plantilla guardada.');await loadWorkPlansView('templates',true);
   }
   async function submitWorkPlanPeriod(form,event){
     event.preventDefault();const submitButton=form.querySelector('button[type="submit"]');if(submitButton?.disabled)return;if(submitButton)submitButton.disabled=true;
@@ -1149,7 +1146,7 @@
         const updated=await sb.from('gx_creator_action_plans').update({missions:enriched}).eq('period_id',periodId);
         if(updated.error)throw new Error('El periodo se creó, pero no se pudieron asociar los archivos: '+updated.error.message);
       }
-      closeModal();toast('Periodo creado y planes asignados a '+creatorIds.length+' creadores.');await loadWorkPlansView('periods');
+      closeModal();invalidateWorkPlansCache(false);toast('Periodo creado y planes asignados a '+creatorIds.length+' creadores.');await loadWorkPlansView('periods',true);
     }catch(error){console.error('[Gestión · Planes de trabajo] create period',error);toast('Ocurrió un error: '+(error?.message||'Error inesperado'));}
     finally{if(submitButton?.isConnected)submitButton.disabled=false;}
   }
@@ -1776,7 +1773,7 @@
     const wpOpenPlan=event.target.closest('[data-wp-open-plan]');if(wpOpenPlan){state.pendingWorkPlanOpen={creatorId:wpOpenPlan.dataset.wpCreator,planId:wpOpenPlan.dataset.wpOpenPlan};state.tab='followup';renderPage();return;}
     const wpView=event.target.closest('[data-wp-view]');if(wpView){loadWorkPlansView(wpView.dataset.wpView);return;}
     const wpEdit=event.target.closest('[data-wp-edit-template]');if(wpEdit){const host=document.getElementById('gxWpContent');const row=(JSON.parse(host?.dataset.wpTemplates||'[]')).find(x=>x.id===wpEdit.dataset.wpEditTemplate);if(row)openWorkPlanTemplateForm(row);return;}
-    const wpDelete=event.target.closest('[data-wp-delete-template]');if(wpDelete){if(!confirm('¿Eliminar esta plantilla? Los planes ya creados conservarán sus objetivos.'))return;const {error}=await sb.from('gx_creator_work_plan_templates').delete().eq('id',wpDelete.dataset.wpDeleteTemplate);if(error)return toast('No se pudo eliminar: '+error.message);toast('Plantilla eliminada.');await loadWorkPlansView('templates');return;}
+    const wpDelete=event.target.closest('[data-wp-delete-template]');if(wpDelete){if(!confirm('¿Eliminar esta plantilla? Los planes ya creados conservarán sus objetivos.'))return;const {error}=await sb.from('gx_creator_work_plan_templates').delete().eq('id',wpDelete.dataset.wpDeleteTemplate);if(error)return toast('No se pudo eliminar: '+error.message);toast('Plantilla eliminada.');invalidateWorkPlansCache(false);await loadWorkPlansView('templates',true);return;}
     if(event.target.closest('[data-followup-close]')){const section=document.getElementById('gxFollowupWorkspaceSection');section?.classList.remove('is-open');if(section)section.hidden=true;return;}
     if(event.target.closest('[data-followup-back]')){if(state.followupStep===1){const activity=document.getElementById('gxFollowupOperations');if(activity)activity.hidden=false;setFollowupStep(0);const creatorId=document.getElementById('gxFollowupCreator')?.value;const plan=(window.gxFollowupPlans||[]).find(item=>item.creator_user_id===creatorId&&item.status!=='cancelled')||null;renderSavedActionPlan(plan,(window.gxFollowupReminders||[]).find(r=>r.action_plan_id===plan?.id&&r.status!=='cancelled')||null);return;}const section=document.getElementById('gxFollowupWorkspaceSection');if(section){section.classList.remove('is-open');section.hidden=true;}return;}
     const openFollowup=event.target.closest('[data-followup-open-creator]');
