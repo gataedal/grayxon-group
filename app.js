@@ -559,6 +559,8 @@ function ensureHeaderNotificationsLayout(){
     #notificationsPanel .notification-item:hover{background:#ffffff06!important}
     #notificationsPanel .notification-item{transition:background .18s ease,border-color .18s ease,box-shadow .18s ease}
     #notificationsPanel .notification-item:hover{border-color:rgba(37,244,238,.35)!important;background:linear-gradient(90deg,rgba(37,244,238,.07),rgba(168,120,255,.055))!important;box-shadow:inset 3px 0 0 rgba(37,244,238,.8)}
+    #notificationsPanel .notification-item.notification-item--creator-removed{background:rgba(248,113,113,.055)!important;box-shadow:inset 3px 0 0 rgba(248,113,113,.34),inset 0 0 22px rgba(248,113,113,.035)!important}
+    #notificationsPanel .notification-item.notification-item--creator-removed:hover{border-color:rgba(248,113,113,.25)!important;background:linear-gradient(90deg,rgba(248,113,113,.10),rgba(248,113,113,.035))!important;box-shadow:inset 3px 0 0 rgba(248,113,113,.55),inset 0 0 24px rgba(248,113,113,.055)!important}
     #notificationsPanel .notification-icon{width:42px;height:42px;border:1px solid #2b3040;border-radius:12px;background:#1b2030;font-size:17px}
     #notificationsPanel .notification-copy{gap:4px}
     #notificationsPanel .notification-copy strong{font-size:13px!important;line-height:1.35;overflow-wrap:anywhere}
@@ -662,7 +664,7 @@ function renderNotificationsPanel() {
       <div class="notification-heading-copy"><strong>Notificaciones</strong><span>Todas tus notificaciones</span></div>
     </div>
     <div class="notification-list">
-      ${visibleItems.length ? visibleItems.map(n => `<button type="button" class="notification-item" data-notification-id="${esc(n.id)}">
+      ${visibleItems.length ? visibleItems.map(n => `<button type="button" class="notification-item${n.type === 'manager_assignment' && n.title === 'Creador retirado' ? ' notification-item--creator-removed' : ''}" data-notification-id="${esc(n.id)}">
         <span class="notification-icon">${notificationIcon(n.type)}</span>
         <span class="notification-copy"><strong>${esc(n.title)}</strong><span>${esc(n.message)}</span><small>${formatNotificationDate(n.created_at)}</small></span>
       </button>`).join('') : `<div class="notification-empty"><strong>No hay notificaciones recientes.</strong><span>Aquí aparecerán tus novedades y avisos.</span></div>`}
