@@ -9,7 +9,6 @@ on:
     paths:
       - 'grayxon-followup-*.js'
       - 'grayxon-trabajo.js'
-      - 'creator-deliveries.js'
       - 'grayxon-trabajo-entry.js'
       - 'tests/grayxon-followup-*.test.js'
       - 'tests/gestion-followup-migration.test.sql'
@@ -19,7 +18,6 @@ on:
       - 'supabase/migrations/20261127*.sql'
       - 'supabase/migrations/20261217*_gx_creator_work_plan_periods_templates.sql'
       - 'supabase/migrations/20261218*_gx_creator_work_plan_custom_missions.sql'
-      - 'tests/gestion-work-plans-custom-missions-migration.test.sql'
       - 'docs/gestion-preflight-backup-and-release.md'
       - '.github/workflows/gestion-followup-checks.yml'
   pull_request:
@@ -28,10 +26,12 @@ on:
     paths:
       - 'grayxon-followup-*.js'
       - 'grayxon-trabajo.js'
+      - 'creator-deliveries.js'
       - 'grayxon-trabajo-entry.js'
       - 'tests/grayxon-followup-*.test.js'
       - 'tests/gestion-followup-migration.test.sql'
       - 'tests/gestion-work-plans-migration.test.sql'
+      - 'tests/gestion-work-plans-custom-missions-migration.test.sql'
       - 'tests/fixtures/gestion-followup-schema.sql'
       - 'supabase/migrations/20261127*.sql'
       - 'supabase/migrations/20261217*_gx_creator_work_plan_periods_templates.sql'
@@ -87,6 +87,10 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f tests/gestion-work-plans-migration.test.sql
+      - name: Verify custom missions and private attachments
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d grayxon_test -v ON_ERROR_STOP=1 -f tests/gestion-work-plans-custom-missions-migration.test.sql
 
   node-tests:
     runs-on: ubuntu-latest
