@@ -202,4 +202,113 @@ grant select, insert
 on public.gx_creator_action_plans
 to authenticated;
 
+
+-- Crea el periodo y todos sus planes dentro de una única transacción RPC.
+-- SECURITY INVOKER conserva las políticas RLS existentes: no eleva privilegios.
+create or replace function public.gx_create_creator_work_plan_period(
+  p_name text,
+  p_start_date date,
+  p_end_date date,
+  p_template_id uuid,
+  p_creator_ids uuid[]
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $
+declare
+  v_period_id uuid;
+  v_manager_id uuid;
+  v_template public.gx_creator_work_plan_templates%rowtype;
+  v_creator_count integer;
+  v_today date := (now() at time zone 'America/Bogota')::date;
+begin
+  if auth.uid() is null then
+    raise exception 'Debes iniciar sesión para crear un periodo.';
+  end if;
+
+  if not public.is_admin() then
+    v_manager_id := public.current_manager_id();
+    if v_manager_id is null then
+      raise exception 'Solo un administrador o manager activo puede crear periodos.';
+    end if;
+  end if;
+
+  if length(btrim(coalesce(p_name, ''))) not between 2 and 160 then
+    raise exception 'El nombre del periodo debe tener entre 2 y 160 caracteres.';
+  end if;
+  if p_start_date is null or p_end_date is null
+     or p_end_date < p_start_date or p_start_date < v_today then
+    raise exception 'Define un rango de fechas válido desde hoy o una fecha futura.';
+  end if;
+  if p_template_id is null then
+    raise exception 'Selecciona una plantilla.';
+  end if;
+  if coalesce(cardinality(p_creator_ids), 0) = 0 then
+    raise exception 'Selecciona al menos un creador.';
+  end if;
+  if cardinality(p_creator_ids) <> (
+    select count(distinct creator_id)::integer
+    from unnest(p_creator_ids) as creator_id
+  ) then
+    raise exception 'La selección contiene creadores duplicados.';
+  end if;
+
+  select * into v_template
+  from public.gx_creator_work_plan_templates
+  where id = p_template_id;
+  if not found then
+    raise exception 'La plantilla no existe o no está disponible para tu cuenta.';
+  end if;
+
+  select count(*)::integer into v_creator_count
+  from public.profiles c
+  where c.id = any(p_creator_ids)
+    and c.role = 'creator'
+    and c.active is true
+    and (public.is_admin() or c.manager_id = v_manager_id);
+
+  if v_creator_count <> cardinality(p_creator_ids) then
+    raise exception 'Uno o más creadores no están activos o no pertenecen a tu equipo.';
+  end if;
+
+  insert into public.gx_creator_work_plan_periods (
+    name, start_date, end_date, status, manager_id, created_by
+  ) values (
+    btrim(p_name), p_start_date, p_end_date,
+    case when p_start_date = v_today then 'active' else 'scheduled' end,
+    v_manager_id, auth.uid()
+  )
+  returning id into v_period_id;
+
+  insert into public.gx_creator_action_plans (
+    creator_user_id, manager_id, created_by, title, objective,
+    start_date, target_date, targets, status, period_id, template_id, reward
+  )
+  select
+    c.id, c.manager_id, auth.uid(), v_template.name,
+    coalesce(v_template.description, 'Plan aplicado desde la plantilla ' || v_template.name),
+    p_start_date, p_end_date,
+    coalesce(v_template.configuration->'targets', '{}'::jsonb),
+    'active', v_period_id, v_template.id,
+    coalesce(v_template.configuration->'reward', '{}'::jsonb)
+  from public.profiles c
+  where c.id = any(p_creator_ids)
+    and c.role = 'creator'
+    and c.active is true
+    and (public.is_admin() or c.manager_id = v_manager_id);
+
+  get diagnostics v_creator_count = row_count;
+  if v_creator_count <> cardinality(p_creator_ids) then
+    raise exception 'No fue posible asignar todos los planes. No se guardó ningún cambio.';
+  end if;
+
+  return v_period_id;
+end;
+$;
+
+revoke all on function public.gx_create_creator_work_plan_period(text,date,date,uuid,uuid[]) from public;
+grant execute on function public.gx_create_creator_work_plan_period(text,date,date,uuid,uuid[]) to authenticated;
+
 commit;
